@@ -1,13 +1,17 @@
 require('dotenv').config();
 const mysql = require('mysql2/promise');
 
+let isSyncing = false;
+
 async function startSync() {
     console.log("==================================================");
     console.log("🚀 SINKRONISASI OFFLINE-FIRST AKTIF (XAMPP -> AIVEN)");
     console.log("==================================================");
 
-    // Looping terus menerus setiap 1 Menit (60.000 ms)
-    setInterval(async () => {
+    const runSync = async () => {
+        if (isSyncing) return;
+        isSyncing = true;
+
         try {
             // 1. Koneksi ke Lokal
             const localDb = await mysql.createConnection({
@@ -41,40 +45,43 @@ async function startSync() {
             );
             
             let absensiSynced = 0;
-            for (const a of absensiList) {
+            if (absensiList.length > 0) {
+                const aValues = absensiList.map(a => [a.id_absensi, a.id_karyawan, a.tanggal, a.jam_masuk, a.jam_keluar, a.status, a.keterangan, a.telat_menit, a.psw_menit]);
                 await cloudDb.query(
                     `INSERT INTO absensi (id_absensi, id_karyawan, tanggal, jam_masuk, jam_keluar, status, keterangan, telat_menit, psw_menit) 
-                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) 
+                     VALUES ? 
                      ON DUPLICATE KEY UPDATE 
                      jam_masuk = VALUES(jam_masuk), jam_keluar = VALUES(jam_keluar), status = VALUES(status), 
                      keterangan = VALUES(keterangan), telat_menit = VALUES(telat_menit), psw_menit = VALUES(psw_menit)`,
-                    [a.id_absensi, a.id_karyawan, a.tanggal, a.jam_masuk, a.jam_keluar, a.status, a.keterangan, a.telat_menit, a.psw_menit]
+                    [aValues]
                 );
-                absensiSynced++;
+                absensiSynced = absensiList.length;
             }
 
             // --- SYNC KARYAWAN (Jika ada pegawai baru/update foto) ---
             const [karyawanList] = await localDb.query("SELECT * FROM karyawan");
-            for (const k of karyawanList) {
+            if (karyawanList.length > 0) {
+                const kValues = karyawanList.map(k => [k.id_karyawan, k.nama, k.jabatan, k.face_descriptor, k.foto, k.tanggal_registrasi]);
                 await cloudDb.query(
                     `INSERT INTO karyawan (id_karyawan, nama, jabatan, face_descriptor, foto, tanggal_registrasi) 
-                     VALUES (?, ?, ?, ?, ?, ?) 
+                     VALUES ? 
                      ON DUPLICATE KEY UPDATE 
                      nama = VALUES(nama), jabatan = VALUES(jabatan), face_descriptor = VALUES(face_descriptor), foto = VALUES(foto)`,
-                    [k.id_karyawan, k.nama, k.jabatan, k.face_descriptor, k.foto, k.tanggal_registrasi]
+                    [kValues]
                 );
             }
 
             // --- SYNC AKUN ---
             try {
                 const [akunList] = await localDb.query("SELECT * FROM akun_pegawai");
-                for (const ak of akunList) {
+                if (akunList.length > 0) {
+                    const akValues = akunList.map(ak => [ak.id_akun, ak.id_karyawan, ak.username, ak.password, ak.created_at]);
                     await cloudDb.query(
                         `INSERT INTO akun_pegawai (id_akun, id_karyawan, username, password, created_at) 
-                         VALUES (?, ?, ?, ?, ?) 
+                         VALUES ? 
                          ON DUPLICATE KEY UPDATE 
                          username = VALUES(username), password = VALUES(password)`,
-                        [ak.id_akun, ak.id_karyawan, ak.username, ak.password, ak.created_at]
+                        [akValues]
                     );
                 }
             } catch (e) {
@@ -84,7 +91,6 @@ async function startSync() {
             // --- SYNC REQ UBAH PASSWORD (AIVEN <-> XAMPP) ---
             try {
                 // 1. Kirim status yang sudah 'approved'/'rejected' dari Lokal (XAMPP) ke Cloud (Aiven) TERLEBIH DAHULU
-                // Ini mencegah status 'pending' dari cloud menimpa status yang baru saja disetujui admin di lokal
                 const [reqSelesaiLokal] = await localDb.query("SELECT * FROM req_ubah_password WHERE status IN ('approved', 'rejected')");
                 for (const r of reqSelesaiLokal) {
                     await cloudDb.query(
@@ -95,13 +101,19 @@ async function startSync() {
 
                 // 2. Baru Tarik permintaan 'pending' dari Cloud (Aiven) ke Lokal (XAMPP)
                 const [reqPendingCloud] = await cloudDb.query("SELECT * FROM req_ubah_password WHERE status = 'pending'");
-                for (const r of reqPendingCloud) {
-                    await localDb.query(
-                        `INSERT INTO req_ubah_password (id_req, id_karyawan, password_baru, status, created_at) 
-                         VALUES (?, ?, ?, ?, ?) 
-                         ON DUPLICATE KEY UPDATE status = VALUES(status)`,
-                        [r.id_req, r.id_karyawan, r.password_baru, r.status, r.created_at]
-                    );
+                if (reqPendingCloud.length > 0) {
+                    for (const req of reqPendingCloud) {
+                        try {
+                            await localDb.query(
+                                `INSERT INTO req_ubah_password (id_req, id_karyawan, password_baru, status, created_at) 
+                                 VALUES (?, ?, ?, ?, ?) 
+                                 ON DUPLICATE KEY UPDATE status = VALUES(status)`,
+                                [req.id_req, req.id_karyawan, req.password_baru, req.status, req.created_at]
+                            );
+                        } catch (e) {
+                            // console.error(`⚠️ Abaikan req_ubah_password ID ${req.id_req} (Karyawan ${req.id_karyawan} tidak ada di lokal)`);
+                        }
+                    }
                 }
             } catch (e) {
                 // Ignore if table doesn't exist yet
@@ -113,10 +125,18 @@ async function startSync() {
             await cloudDb.end();
 
         } catch (error) {
-            console.error(`❌ Gagal Sinkronisasi (Mungkin internet terputus):`, error.message);
+            console.error(`❌ Gagal Sinkronisasi:`, error.message);
+        } finally {
+            isSyncing = false;
         }
+    };
 
-    }, 60000); // 60.000 ms = 1 Menit
+    // Jalankan pertama kali saat server start
+    runSync();
+
+    // Looping terus menerus setiap 1 Menit (60.000 ms)
+    setInterval(runSync, 60000);
 }
 
 startSync();
+
