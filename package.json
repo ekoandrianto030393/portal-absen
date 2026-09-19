@@ -27,6 +27,7 @@
     "face": "^1.0.0",
     "face-api.js": "^0.20.0",
     "init": "^0.1.2",
+    "jsonwebtoken": "^9.0.3",
     "lib": "^5.1.0",
     "microsoft-cognitiveservices-speech-sdk": "^1.48.0",
     "multer": "^1.4.5-lts.1",

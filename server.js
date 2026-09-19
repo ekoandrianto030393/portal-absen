@@ -20,6 +20,7 @@ const bodyParser = require('body-parser');
 const path = require('path');
 const cors = require('cors');
 const crypto = require('crypto');
+const jwt = require('jsonwebtoken'); // [NEW] JWT Authentication
 const { exec } = require('child_process'); // [NEW] Untuk menjalankan mysqldump
 const fs = require('fs'); // [NEW] Untuk manajemen file backup
 
@@ -30,6 +31,21 @@ function hashPassword(password) {
 
 const app = express();
 const port = 3000;
+const JWT_SECRET = process.env.JWT_SECRET || '12345-secret-key'; // [NEW] JWT Secret
+
+// Middleware Verifikasi JWT
+const authenticateToken = (req, res, next) => {
+    const authHeader = req.headers['authorization'];
+    const token = authHeader && authHeader.split(' ')[1]; // Format: "Bearer <token>"
+    
+    if (token == null) return res.status(401).json({ success: false, message: 'Token tidak ditemukan. Akses ditolak.' });
+    
+    jwt.verify(token, JWT_SECRET, (err, user) => {
+        if (err) return res.status(403).json({ success: false, message: 'Sesi telah kedaluwarsa atau token tidak valid. Silakan login ulang.' });
+        req.user = user; // Simpan info user ke request
+        next();
+    });
+};
 
 // --- HELPER: TIME SANITIZER ---
 // Memastikan format jam dari .env selalu HH:MM:SS (misal 7:30:00 -> 07:30:00)
@@ -937,7 +953,7 @@ app.get('/api/karyawan/descriptors', (req, res) => {
 });
 
 // [FIX] Endpoint: Get Detail Karyawan (Single) - Diperlukan untuk Modal Dashboard
-app.get('/api/karyawan/:id', (req, res) => {
+app.get('/api/karyawan/:id', authenticateToken, (req, res) => {
     const id = req.params.id;
     pool.query('SELECT id_karyawan, nama, jabatan, foto FROM karyawan WHERE id_karyawan = ?', [id], (err, results) => {
         if (err) return res.status(500).json({ success: false, message: err.message });
@@ -950,7 +966,7 @@ app.get('/api/karyawan/:id', (req, res) => {
 });
 
 // 3. API Hapus Akun Pegawai (Untuk reset akun portal)
-app.delete('/api/pegawai/akun/:id_karyawan', (req, res) => {
+app.delete('/api/pegawai/akun/:id_karyawan', authenticateToken, (req, res) => {
     const id = req.params.id_karyawan;
     pool.query('DELETE FROM akun_pegawai WHERE id_karyawan = ?', [id], (err, results) => {
         if (err) return res.status(500).json({ success: false, message: 'Terjadi kesalahan server.' });
@@ -960,7 +976,7 @@ app.delete('/api/pegawai/akun/:id_karyawan', (req, res) => {
 });
 
 // 4. API Riwayat Rekap Bulanan Karyawan
-app.get('/api/riwayat/rekap/:id_karyawan', (req, res) => {
+app.get('/api/riwayat/rekap/:id_karyawan', authenticateToken, (req, res) => {
     const id = req.params.id_karyawan;
     pool.query('SELECT * FROM view_rekap_bulanan WHERE id_karyawan = ? ORDER BY periode DESC', [id], (err, results) => {
         if (err) return res.status(500).json({ success: false, message: 'Server error' });
@@ -1672,7 +1688,15 @@ app.post('/api/pegawai/login', (req, res) => {
         if (err) return res.status(500).json({ success: false, message: 'Terjadi kesalahan server.' });
         if (results.length === 0) return res.status(401).json({ success: false, message: 'Username/ID atau Password salah!' });
         
-        res.json({ success: true, data: results[0] });
+        const userData = results[0];
+        // Generate JWT Token
+        const token = jwt.sign(
+            { id_karyawan: userData.id_karyawan, username: userData.username },
+            JWT_SECRET,
+            { expiresIn: '30d' } // Token berlaku 30 hari
+        );
+        
+        res.json({ success: true, token: token, data: userData });
     });
 });
 
@@ -1787,7 +1811,7 @@ app.post('/api/admin/lupa-password/reject/:id_req', (req, res) => {
 
 
 // 4. API Dashboard Pegawai (Data Hari Ini)
-app.get('/api/pegawai/dashboard/today/:id', (req, res) => {
+app.get('/api/pegawai/dashboard/today/:id', authenticateToken, (req, res) => {
     const id = req.params.id;
     const sql = `
         SELECT jam_masuk, jam_keluar, status, keterangan 
