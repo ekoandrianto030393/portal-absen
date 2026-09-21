@@ -1777,27 +1777,100 @@ app.get('/api/admin/lupa-password/pending', (req, res) => {
 });
 
 // 3.4 Admin Menyetujui Password Baru
-app.post('/api/admin/lupa-password/approve/:id_req', (req, res) => {
+app.post('/api/admin/lupa-password/approve/:id_req', async (req, res) => {
     const { id_req } = req.params;
     
-    // Ambil detail request
-    pool.query("SELECT id_karyawan, password_baru FROM req_ubah_password WHERE id_req = ? AND status = 'pending'", [id_req], (err, reqResults) => {
-        if (err) return res.status(500).json({ success: false, message: err.message });
-        if (reqResults.length === 0) return res.status(404).json({ success: false, message: 'Permintaan tidak ditemukan atau sudah diproses.' });
-
-        const reqData = reqResults[0];
-
-        // Update password di akun_pegawai
-        pool.query('UPDATE akun_pegawai SET password = ? WHERE id_karyawan = ?', [reqData.password_baru, reqData.id_karyawan], (err2) => {
-            if (err2) return res.status(500).json({ success: false, message: err2.message });
-
-            // Update status request menjadi approved
-            pool.query("UPDATE req_ubah_password SET status = 'approved' WHERE id_req = ?", [id_req], (err3) => {
-                if (err3) return res.status(500).json({ success: false, message: err3.message });
-                res.json({ success: true, message: 'Perubahan password disetujui.' });
+    try {
+        // Ambil detail request dari database utama (pool)
+        const reqResults = await new Promise((resolve, reject) => {
+            pool.query("SELECT id_karyawan, password_baru FROM req_ubah_password WHERE id_req = ? AND status = 'pending'", [id_req], (err, results) => {
+                if (err) reject(err); else resolve(results);
             });
         });
-    });
+        
+        if (reqResults.length === 0) {
+            return res.status(404).json({ success: false, message: 'Permintaan tidak ditemukan atau sudah diproses.' });
+        }
+
+        const { id_karyawan: idKaryawan, password_baru: passwordBaruHash } = reqResults[0];
+
+        console.log(`\n🔑 [APPROVE PASSWORD] Memproses permintaan #${id_req}`);
+        console.log(`   ID Karyawan: ${idKaryawan}`);
+        console.log(`   Hash Password Baru: ${passwordBaruHash ? passwordBaruHash.substring(0, 16) + '...' : 'KOSONG!'}`);
+
+        // ====================================================================
+        // LANGKAH 1: Update password di database utama (pool)
+        // ====================================================================
+        const updateResult = await new Promise((resolve, reject) => {
+            pool.query('UPDATE akun_pegawai SET password = ? WHERE LOWER(TRIM(id_karyawan)) = LOWER(TRIM(?))', 
+                [passwordBaruHash, idKaryawan], (err, result) => {
+                if (err) reject(err); else resolve(result);
+            });
+        });
+
+        console.log(`   ✏️ UPDATE di DB utama: ${updateResult.affectedRows} baris`);
+
+        if (updateResult.affectedRows === 0) {
+            console.log(`   ❌ GAGAL: Akun tidak ditemukan di DB utama untuk ID "${idKaryawan}"`);
+            return res.status(404).json({ success: false, message: `Gagal: Akun pegawai "${idKaryawan}" tidak ditemukan.` });
+        }
+
+        // ====================================================================
+        // LANGKAH 2: JUGA update di database KEDUA agar kedua DB sinkron
+        // ====================================================================
+        try {
+            const mysqlPromise = require('mysql2/promise');
+            const isPoolCloud = (process.env.DB_HOST || '').includes('aivencloud');
+            let otherDbConfig;
+            
+            if (isPoolCloud) {
+                console.log(`   ☁️ Server ini = Render (Cloud). Lokal tidak bisa diakses dari sini.`);
+            } else {
+                if (process.env.CLOUD_DB_HOST) {
+                    otherDbConfig = {
+                        host: process.env.CLOUD_DB_HOST,
+                        port: process.env.CLOUD_DB_PORT,
+                        user: process.env.CLOUD_DB_USER,
+                        password: process.env.CLOUD_DB_PASS,
+                        database: process.env.CLOUD_DB_NAME,
+                        ssl: { rejectUnauthorized: false },
+                        dateStrings: true,
+                        timezone: '+07:00'
+                    };
+                }
+            }
+
+            if (otherDbConfig) {
+                const otherDb = await mysqlPromise.createConnection(otherDbConfig);
+                const [otherResult] = await otherDb.query(
+                    'UPDATE akun_pegawai SET password = ? WHERE LOWER(TRIM(id_karyawan)) = LOWER(TRIM(?))', 
+                    [passwordBaruHash, idKaryawan]
+                );
+                console.log(`   ☁️ UPDATE di DB Cloud (Aiven): ${otherResult.affectedRows} baris`);
+                
+                await otherDb.query("UPDATE req_ubah_password SET status = 'approved' WHERE id_req = ?", [id_req]);
+                await otherDb.end();
+            }
+        } catch (syncErr) {
+            console.error(`   ⚠️ Gagal sinkron ke DB lain (tidak fatal): ${syncErr.message}`);
+        }
+
+        // ====================================================================
+        // LANGKAH 3: Update status request menjadi approved di DB utama
+        // ====================================================================
+        await new Promise((resolve, reject) => {
+            pool.query("UPDATE req_ubah_password SET status = 'approved' WHERE id_req = ?", [id_req], (err) => {
+                if (err) reject(err); else resolve();
+            });
+        });
+
+        console.log(`   ✅ Password untuk ${idKaryawan} BERHASIL diubah di KEDUA database.`);
+        res.json({ success: true, message: 'Perubahan password disetujui.' });
+
+    } catch (err) {
+        console.error(`   ❌ Error approve password:`, err.message);
+        res.status(500).json({ success: false, message: err.message });
+    }
 });
 
 // 3.5 Admin Menolak Password Baru

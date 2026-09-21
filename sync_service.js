@@ -71,8 +71,22 @@ async function startSync() {
                 );
             }
 
-            // --- SYNC AKUN ---
+            // --- SYNC AKUN (Bi-directional: Cloud -> Lokal DULU, baru Lokal -> Cloud) ---
             try {
+                // LANGKAH 1: Tarik dari Cloud ke Lokal
+                const [akunCloud] = await cloudDb.query("SELECT * FROM akun_pegawai");
+                if (akunCloud.length > 0) {
+                    const akCloudValues = akunCloud.map(ak => [ak.id_akun, ak.id_karyawan, ak.username, ak.password, ak.created_at]);
+                    await localDb.query(
+                        `INSERT INTO akun_pegawai (id_akun, id_karyawan, username, password, created_at) 
+                         VALUES ? 
+                         ON DUPLICATE KEY UPDATE 
+                         username = VALUES(username), password = VALUES(password)`,
+                        [akCloudValues]
+                    );
+                }
+
+                // LANGKAH 2: Dorong dari Lokal ke Cloud
                 const [akunList] = await localDb.query("SELECT * FROM akun_pegawai");
                 if (akunList.length > 0) {
                     const akValues = akunList.map(ak => [ak.id_akun, ak.id_karyawan, ak.username, ak.password, ak.created_at]);
