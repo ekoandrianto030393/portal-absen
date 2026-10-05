@@ -36,13 +36,18 @@ def tts():
 
         # Run Piper TTS
         # Command: piper.exe -m id_ID-news_tts-medium.onnx --output_file out.wav
+        
+        # 0x08000000 is CREATE_NO_WINDOW in Windows, preventing a cmd window from flashing and stealing focus
+        creation_flags = 0x08000000 if os.name == 'nt' else 0
+        
         process = subprocess.Popen(
             [PIPER_EXE, '-m', MODEL_FILE, '--output_file', temp_wav_path],
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             text=True,
-            encoding='utf-8' # Pastikan menggunakan utf-8
+            encoding='utf-8',
+            creationflags=creation_flags
         )
         
         stdout, stderr = process.communicate(input=text)

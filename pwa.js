@@ -78,6 +78,7 @@ function initPWA() {
 // Setup beforeinstallprompt EARLY and globally
 function setupBeforeInstallPrompt() {
     window.addEventListener('beforeinstallprompt', function(e) {
+        if (!installBtn) return;
         e.preventDefault();
         deferredPrompt = e;
         

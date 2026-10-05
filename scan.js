@@ -61,10 +61,10 @@ let employeeMap = {};
 let currentStream = null; // Variabel untuk stream kamera aktif
 const offscreenCanvas = document.createElement('canvas'); // [NEW] Canvas tersembunyi untuk pre-processing
 const offCtx = offscreenCanvas.getContext('2d', { willReadFrequently: true });
-// [OPTIMIZED] Naikkan interval untuk hemat CPU. 150ms = ~7fps deteksi, cukup untuk Absensi.
-const DETECTION_INTERVAL_MS     = 150; // Interval normal (ms)
-const DETECTION_INTERVAL_FAST   = 50;  // [NEW] Interval turbo saat wajah terdeteksi
-const DETECTION_INTERVAL_IDLE   = 300; // [NEW] Interval hemat CPU saat kamera kosong
+// [OPTIMIZED] Naikkan interval drastis untuk PC spesifikasi rendah (8GB RAM) agar browser tidak freeze.
+const DETECTION_INTERVAL_MS     = 800;  // Interval normal: 800ms (1.2 FPS)
+const DETECTION_INTERVAL_FAST   = 400;  // Interval turbo: 400ms (2.5 FPS) - cukup untuk mendeteksi tanpa membuat hang
+const DETECTION_INTERVAL_IDLE   = 2000; // Interval hemat CPU: 2 detik sekali saat tidak ada wajah
 const SUCCESS_COOLDOWN_MS = 10000; // Jeda 10 detik setelah berhasil scan
 const DEFAULT_PHOTO = ''; // Path ke foto default/placeholder
 
@@ -587,26 +587,13 @@ const SoundFX = {
             }
         };
 
-        // Jika Online, langsung gunakan bawaan browser (seperti Google Voice yg natural)
-        if (navigator.onLine) {
-            // Fix Chrome bug: getVoices() sering kosong saat dipanggil pertama kali
-            if (window.speechSynthesis.getVoices().length === 0) {
-                window.speechSynthesis.onvoiceschanged = runBrowserTTS;
-            } else {
-                runBrowserTTS();
-            }
-            return;
-        }
-
-        // --- FALLBACK OFFLINE ---
+        // --- SELALU COBA PIPER LOKAL DULU (berfungsi offline & online) ---
         try {
-            // Gunakan Local Python TTS Server (Piper)
             const response = await fetch('http://localhost:5002/tts', {
                 method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json'
-                },
-                body: JSON.stringify({ text: text })
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ text: text }),
+                signal: AbortSignal.timeout(15000) // Timeout 15 detik untuk laptop lama
             });
 
             if (!response.ok) {
@@ -621,17 +608,18 @@ const SoundFX = {
             source.buffer = audioBuffer;
             source.connect(audioAnalyser); // Terhubung ke visualisator gelombang suara
             source.start(0);
+            return; // Sukses pakai Piper, selesai
 
         } catch (e) {
-            logSystem(`VOICE MODULE: Local TTS failed (${e.message}). Menggunakan Browser TTS.`, 'text-sky-400');
-            console.warn("TTS fallback engaged:", e.message);
+            logSystem(`VOICE MODULE: Piper TTS tidak tersedia (${e.message}). Fallback ke Browser TTS.`, 'text-sky-400');
+            console.warn("Piper TTS fallback engaged:", e.message);
+        }
 
-            // Jika Piper mati saat offline, coba panggil Browser TTS lagi (pakai suara lokal spt Microsoft Gadis)
-            if (window.speechSynthesis.getVoices().length === 0) {
-                window.speechSynthesis.onvoiceschanged = runBrowserTTS;
-            } else {
-                runBrowserTTS();
-            }
+        // --- FALLBACK: Browser TTS (Google Voice online / Microsoft Gadis offline) ---
+        if (window.speechSynthesis.getVoices().length === 0) {
+            window.speechSynthesis.onvoiceschanged = runBrowserTTS;
+        } else {
+            runBrowserTTS();
         }
     }
 };
@@ -646,7 +634,8 @@ function initAudioVisualizer() {
 
     window.audioLevel = 0; // Init global var
     function renderFrame() {
-        requestAnimationFrame(renderFrame);
+        // [FIX] Kurangi kecepatan visualizer audio (tidak setiap frame)
+        setTimeout(() => requestAnimationFrame(renderFrame), 100);
         audioAnalyser.getByteFrequencyData(dataArray);
 
         ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -727,7 +716,7 @@ const NAME_HIGHLIGHT_COLOR = '#1a1500'; // Deep Gold Black
 const HEADER_COLOR = '#B8860B'; // Dark Goldenrod
 const ABSEN_GANDA_BG = 'linear-gradient(135deg, rgba(239,68,68,0.15) 0%, rgba(220,38,38,0.2) 100%)'; 
 const ABSEN_NORMAL_BG = 'linear-gradient(135deg, rgba(218,165,32,0.15) 0%, rgba(255,215,0,0.2) 100%)';
-const AGENCY_NAME = 'PUSKESMAS WANA'; // Nama Instansi Global
+let AGENCY_NAME = 'PUSKESMAS WANA'; // Nama Instansi Global
 
 // --- NEW FEATURE: DYNAMIC SYSTEM THEME ---
 function setSystemTheme(status) {
@@ -2523,6 +2512,8 @@ async function updatePersonnelRoster() {
             const isCuti = ['CUTI'].includes(statusRaw);
             const isIzin = ['IZIN', 'I', 'SAKIT', 'S', 'IJIN', 'SICK'].includes(statusRaw);
             const isOut = !!row.jam_keluar;
+            const isTelat = row.telat_menit > 0;
+            const isPSW = row.psw_menit > 0;
             
             let timeDisplay = '', statusColor, statusText = '', borderColor, bgHover, statusLabelHtml, bgGradient, glowColor = '', badgeStyle, timeGradient;
             let cardBorderClass = '';
@@ -2538,10 +2529,10 @@ async function updatePersonnelRoster() {
                 statusText = 'IZIN';
             } else if (isOut) {
                 timeDisplay = row.jam_keluar ? row.jam_keluar.substring(0,5) : '-';
-                statusText = 'PULANG';
+                statusText = isPSW ? 'PULANG CEPAT' : 'PULANG';
             } else {
                 timeDisplay = row.jam_masuk ? row.jam_masuk.substring(0,5) : '-';
-                statusText = 'HADIR';
+                statusText = isTelat ? 'TERLAMBAT' : 'HADIR';
             }
 
             // === BEYOND GOD-TIER CARD STYLING ===
@@ -2550,10 +2541,17 @@ async function updatePersonnelRoster() {
                 izin:  { glow: '#0ea5e9', accent: '#38bdf8', text: 'IZIN', bg1: 'rgba(14, 165, 233, 0.15)', bg2: 'rgba(14, 165, 233, 0.05)' },
                 dl:    { glow: '#8b5cf6', accent: '#c084fc', text: 'DINAS LUAR', bg1: 'rgba(139, 92, 246, 0.15)', bg2: 'rgba(139, 92, 246, 0.05)' },
                 out:   { glow: '#f43f5e', accent: '#fb7185', text: 'PULANG', bg1: 'rgba(244, 63, 94, 0.3)', bg2: 'rgba(244, 63, 94, 0.1)' },
-                hadir: { glow: '#10b981', accent: '#34d399', text: 'HADIR', bg1: 'rgba(16, 185, 129, 0.15)', bg2: 'rgba(16, 185, 129, 0.05)' }
+                out_psw: { glow: '#f59e0b', accent: '#fbbf24', text: 'PULANG CEPAT', bg1: 'rgba(245, 158, 11, 0.3)', bg2: 'rgba(245, 158, 11, 0.1)' },
+                hadir: { glow: '#10b981', accent: '#34d399', text: 'HADIR', bg1: 'rgba(16, 185, 129, 0.15)', bg2: 'rgba(16, 185, 129, 0.05)' },
+                hadir_telat: { glow: '#f59e0b', accent: '#fbbf24', text: 'TERLAMBAT', bg1: 'rgba(245, 158, 11, 0.15)', bg2: 'rgba(245, 158, 11, 0.05)' }
             };
 
-            const cfg = isCuti ? statusConfig.cuti : isIzin ? statusConfig.izin : isDL ? statusConfig.dl : isOut ? statusConfig.out : statusConfig.hadir;
+            let cfg;
+            if (isCuti) cfg = statusConfig.cuti;
+            else if (isIzin) cfg = statusConfig.izin;
+            else if (isDL) cfg = statusConfig.dl;
+            else if (isOut) cfg = isPSW ? statusConfig.out_psw : statusConfig.out;
+            else cfg = isTelat ? statusConfig.hadir_telat : statusConfig.hadir;
             
             glowColor = cfg.glow;
 
@@ -3824,7 +3822,7 @@ async function processAttendance(karyawanId, imageBase64) {
                 if (result.telat_menit > 0) {
                     SoundFX.speak(`${display_name}, Anda terlambat ${result.telat_menit} menit. Mohon lebih disiplin lagi besok.`);
                 } else {
-                    SoundFX.speak(`Selamat datang di Puskesmas Wana, ${display_name}. Data kehadiran masuk atas nama ${display_name} berhasil dicatat. terima kasih.`);
+                    SoundFX.speak(`Selamat datang di ${AGENCY_NAME}, ${display_name}. Data kehadiran masuk atas nama ${display_name} berhasil dicatat. terima kasih.`);
                 }
             }
             
@@ -3849,12 +3847,12 @@ async function processAttendance(karyawanId, imageBase64) {
                     if (result.telat_menit > 0) {
                         finalStatusText = `TERLAMBAT`;
                         finalMessageHTML = `<div style="font-size: 1.1rem; opacity: 0.9; margin-bottom: 5px;">Absensi masuk tetap dicatat.</div><span style="font-weight:950; font-size: 2.8rem; line-height: 1.1; display:block; margin-top:10px; text-shadow: 0 1px 0 #555, 0 2px 0 #444, 0 10px 20px rgba(0,0,0,0.5); transform: perspective(500px) rotateX(15deg); letter-spacing: 2px;">+ ${result.telat_menit} MENIT</span>`;
-                        finalStatusColor = '#10B981'; // Diubah dari Kuning Emas menjadi Hijau
+                        finalStatusColor = '#F59E0B'; // Amber untuk terlambat
                         finalBackground = ABSEN_NORMAL_BG;
                     } else {
                         finalStatusText = 'TEPAT WAKTU';
                         finalStatusText = 'ABSEN MASUK BERHASIL';
-                        finalMessageHTML = `<div style="font-size: 1.1rem; opacity: 0.9; margin-bottom: 5px;">Absensi MASUK Terkonfirmasi.</div><span style="font-weight:950; font-size: 2.2rem; display:block; margin-top:10px; text-shadow: 0 1px 0 #555, 0 2px 0 #444, 0 10px 20px rgba(0,0,0,0.5); transform: perspective(500px) rotateX(15deg); letter-spacing: 4px;">SELAMAT BEKERJA</span>`; // Restored
+                        finalMessageHTML = `<div style="font-size: 1.1rem; opacity: 0.9; margin-bottom: 5px;">Absensi MASUK Terkonfirmasi.</div><span style="font-weight:950; font-size: 2.2rem; line-height: 1.2; white-space: nowrap; display:block; margin-top:10px; text-shadow: 0 1px 0 #555, 0 2px 0 #444, 0 10px 20px rgba(0,0,0,0.5); transform: perspective(500px) rotateX(15deg); letter-spacing: 4px;">SELAMAT BEKERJA</span>`; // Restored
                         finalBackground = ABSEN_NORMAL_BG;
                         finalStatusColor = '#10B981'; // Hijau Spring
                     }
@@ -3869,7 +3867,7 @@ async function processAttendance(karyawanId, imageBase64) {
                         finalStatusText = 'PULANG CEPAT (PSW)';
                         // Gunakan pesan dari server yang berisi detail menit PSW
                         finalMessageHTML = `<span style="font-weight:bold; text-shadow: 0 0 15px rgba(255,255,255,0.3);">${cleanMessage}</span>`; // Restored
-                        finalStatusColor = '#10B981'; // Diubah dari Kuning Emas menjadi Hijau
+                        finalStatusColor = '#F59E0B'; // Amber untuk PSW
                         finalBackground = ABSEN_NORMAL_BG;
                     } else {
                         finalStatusText = 'CHECK-OUT BERHASIL';
@@ -3898,8 +3896,8 @@ async function processAttendance(karyawanId, imageBase64) {
             const centerSuccessPopup = document.getElementById('centerSuccessPopup');
             if (centerSuccessPopup) {
                 const photoSrc = employeeData.foto ? `data:image/jpeg;base64,${employeeData.foto}` : 'logo.jpg'; // Restored
-                const statusColorPop = result.result_code === 'CHECK_IN_SUCCESS' || result.result_code === 'ALREADY_IN_CONFIRMATION' ? 'bg-[#10B981]' : 'bg-[#f43f5e]';
-                const glowColorPop = result.result_code === 'CHECK_IN_SUCCESS' || result.result_code === 'ALREADY_IN_CONFIRMATION' ? '#10B981' : '#f43f5e';
+                const statusColorPop = `bg-[${finalStatusColor}]`;
+                const glowColorPop = finalStatusColor;
                 
                 centerSuccessPopup.innerHTML = `
                     <div class="flex items-center p-4 rounded-xl border border-emerald-600/50 bg-emerald-900/95 backdrop-blur-xl shadow-[0_15px_40px_rgba(0,0,0,0.5),0_0_20px_${glowColorPop}40] overflow-hidden relative w-full">
@@ -4108,7 +4106,7 @@ async function processAttendance(karyawanId, imageBase64) {
         if (successOverlay) {
             // --- [NEW] Academic & Advanced Stamp SVGs ---
             const guillocheSvg = `<svg width='100' height='100' xmlns='http://www.w3.org/2000/svg'><path d='M 0,50 C 25,0 75,100 100,50 M 0,50 C 25,100 75,0 100,50' stroke='${finalStatusColor}' stroke-width='0.5' fill='none' opacity='0.2'/><path d='M 50,0 C 0,25 100,75 50,100 M 50,0 C 100,25 0,75 50,100' stroke='${finalStatusColor}' stroke-width='0.5' fill='none' opacity='0.2'/></svg>`; // Restored
-            const watermarkSvg = `<svg width='300' height='300' xmlns='http://www.w3.org/2000/svg'><text x='50%' y='50%' dominant-baseline='middle' text-anchor='middle' font-family='"Times New Roman", serif' font-size='30' font-weight='bold' fill='${finalStatusColor}' opacity='0.06' transform='rotate(-45 150 150)'>PUSKESMAS WANA</text></svg>`;
+            const watermarkSvg = `<svg width='300' height='300' xmlns='http://www.w3.org/2000/svg'><text x='50%' y='50%' dominant-baseline='middle' text-anchor='middle' font-family='"Times New Roman", serif' font-size='30' font-weight='bold' fill='${finalStatusColor}' opacity='0.06' transform='rotate(-45 150 150)'>${AGENCY_NAME}</text></svg>`;
 
             // [IDE BARU] DNA Pulse Curve with Glitch & Color Shift (God-Level Custom)
             const dnaHelixStampHTML = `
@@ -4234,7 +4232,7 @@ async function processAttendance(karyawanId, imageBase64) {
                                 <img src="logo.jpg" class="w-full h-full object-cover rounded-full opacity-90">
                             </div>
                             <div class="z-10">
-                                <h2 class="text-xl font-black text-white tracking-wider uppercase leading-none whitespace-nowrap" style="font-family: 'Times New Roman', serif; text-shadow: 2px 2px 0px #000;">PUSKESMAS WANA</h2>
+                                <h2 class="text-xl font-black text-white tracking-wider uppercase leading-none whitespace-nowrap" style="font-family: 'Times New Roman', serif; text-shadow: 2px 2px 0px #000;">${AGENCY_NAME}</h2>
                                 <div class="flex items-center gap-2 mt-2">
                                     <div class="h-[2px] w-8 bg-[#FFD700]"></div>
                                     <p class="text-[11px] text-[#FFD700] tracking-[0.3em] uppercase font-black" style="text-shadow: 1px 1px 0px #000;">KARTU IDENTITAS PEGAWAI</p>
@@ -4310,7 +4308,7 @@ async function processAttendance(karyawanId, imageBase64) {
                             <!-- Subtle carbon pattern for footer -->
                             <div class="absolute inset-0 opacity-10" style="background-image: repeating-linear-gradient(45deg, #FFD700 0, #FFD700 1px, transparent 0, transparent 5px); background-size: 10px 10px;"></div>
                             
-                            <span class="text-[11px] text-[#FFD700] tracking-[0.25em] font-serif uppercase relative z-10 font-black" style="text-shadow: 1px 1px 0px #000;">KARTU INI MILIK UPTD PUSKESMAS WANA</span>
+                            <span class="text-[11px] text-[#FFD700] tracking-[0.25em] font-serif uppercase relative z-10 font-black" style="text-shadow: 1px 1px 0px #000;">KARTU INI MILIK UPTD ${AGENCY_NAME}</span>
                         </div>
                     </div>
                 </div>
@@ -5662,7 +5660,7 @@ async function processAttendance(karyawanId, imageBase64) {
                                     <img src="logo.jpg" alt="Logo" style="border-radius:50%; width: 50px; height: 50px; object-fit: cover;" onerror="this.style.display='none'">
                                 </div>
                                 <div class="emblem-text" style="font-family: 'Rajdhani', sans-serif; display: flex; flex-direction: column; align-items: flex-start; gap: 2px;">
-                                    <span style="font-size: 1.3rem; font-weight: 800; background: linear-gradient(90deg, #DAA520, #DAA520); -webkit-background-clip: text; color: transparent; letter-spacing: 1px; text-shadow: 0 0 20px rgba(255,215,0,0.3);">UPTD PUSKESMAS WANA</span>
+                                    <span style="font-size: 1.3rem; font-weight: 800; background: linear-gradient(90deg, #DAA520, #DAA520); -webkit-background-clip: text; color: transparent; letter-spacing: 1px; text-shadow: 0 0 20px rgba(255,215,0,0.3);">UPTD ${AGENCY_NAME}</span>
                                     <div style="font-size: 0.55rem; color: #94a3b8; letter-spacing: 5px; text-transform: uppercase; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 4px;">Biometric Clearance System</div>
                                 </div>
                             </div>
@@ -5987,6 +5985,7 @@ function isAutofixEnabled() {
 
 // --- FITUR BARU: GLOBAL MATRIX RAIN ---
 function initMatrixRain() {
+    return; // DISABLED FOR PERFORMANCE
     const canvas = document.getElementById('matrixCanvas');
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
@@ -6019,7 +6018,7 @@ function initMatrixRain() {
             drops[i]++;
         }
     }
-    setInterval(draw, 50);
+    // setInterval(draw, 50); // DISABLED FOR PERFORMANCE
     
     window.addEventListener('resize', () => {
         canvas.width = window.innerWidth;
@@ -6029,6 +6028,7 @@ function initMatrixRain() {
 
 // --- BABYLON.JS BACKGROUND LOGIC (Dipindahkan dari scan.html) ---
 function initBackground3D() {
+    return; // [FIX] Dinonaktifkan total agar tidak tabrakan WebGL dengan face-api.js (penyebab freeze)
     // Safety check: Pastikan BABYLON sudah terload sebelum inisialisasi
     if (typeof BABYLON === 'undefined' || !BABYLON.Engine) {
         console.warn("Babylon.js resources failed to load. 3D Background disabled.");
@@ -6249,6 +6249,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const telePing = document.getElementById('telePing');
 
     setInterval(() => {
+        // DISABLED FOR PERFORMANCE
+        /*
         if (teleKey) {
             const randHex = '0x' + Math.floor(Math.random() * 65536).toString(16).toUpperCase().padStart(4, '0');
             teleKey.textContent = randHex;
@@ -6265,7 +6267,8 @@ document.addEventListener('DOMContentLoaded', () => {
             const randPing = Math.floor(Math.random() * 15 + 8) + 'ms';
             telePing.textContent = randPing;
         }
-    }, 300);
+        */
+    }, 1000); // Diperlambat dari 300ms ke 1000ms dan isinya dimatikan
 
     // CSS ADJUSTMENT: Geser area scan (Video Container) sedikit ke atas
     if (videoContainer) {

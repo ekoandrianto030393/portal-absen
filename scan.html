@@ -10,7 +10,7 @@
     <meta name="theme-color" content="#0f172a">
     <link rel="manifest" href="/manifest.json">
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MTIgNTEyIj48cGF0aCBmaWxsPSIjMTBCOTgxIiBkPSJNMjU2IDMyQzExNC42IDMyIDAgMTQ2LjYgMCAyODh2MTkyYzAgMTcuNyAxNC4zIDMyIDMyIDMySDQ4MGMxNy43IDAgMzItMTQuMyAzMi0zMlYyODhjMC0xNDEuNC0xMTQuNi0yNTYtMjU2LTI1NnpNMTEyIDM1MmMtMTcuNyAwLTMyLTE0LjMtMzItMzJWMjI0YzAtMTcuNyAxNC4zLTMyIDMyLTMyczMyIDE0LjMgMzIgMzJ2OTZjMCAxNy43LTE0LjMgMzItMzIgMzJ6bTE0NC0xNDR2OTZjMCAxNy43LTE0LjMgMzItMzIgMzJzLTMyLTE0LjMtMzItMzJWMjA4YzAtMTcuNyAxNC4zLTMyIDMyLTMyczMyIDE0LjMgMzIgMzJ6bTE0NCAxNDRjLTE3LjcgMC0zMi0xNC4zLTMyLTMyVjI1NmMwLTE3LjcgMTQuMy0zMiAzMi0zMnMzMiAxNC4zIDMyIDMyOThjMCAxNy43LTE0LjMgMzItMzIgMzJ6Ii8+PC9zdmc+">
-    <title>Gerbang Biometrik - Puskesmas Wana</title>
+    <title>Gerbang Biometrik - <span class="dynamic-instansi-nama">Puskesmas Wana</span></title>
 
     <!-- RESOURCE HINTS FOR PRODUCTION -->
     <link rel="preconnect" href="https://cdn.babylonjs.com">
@@ -139,21 +139,23 @@
         background-position: 0 0, 12.5px 12.5px;
     }
 
-    /* === ROYAL OBSIDIAN & GOLD BACKGROUND === */
+    /* === ROYAL ROSE PINK BACKGROUND === */
     body {
         font-family: 'Outfit', sans-serif;
-        background-color: #030712;
+        background-color: #9f1239;
         background-image:
-            /* Warm gold haze top-left */
-            radial-gradient(ellipse 65% 50% at 8% 12%, rgba(218, 165, 32, 0.07) 0%, transparent 65%),
-            /* Deep amber glow bottom-right */
-            radial-gradient(ellipse 55% 50% at 92% 88%, rgba(184, 134, 11, 0.06) 0%, transparent 60%),
-            /* Champagne center bloom */
-            radial-gradient(ellipse 70% 35% at 50% 45%, rgba(255, 215, 0, 0.035) 0%, transparent 70%),
-            /* Warm ivory accent top-right */
-            radial-gradient(ellipse 35% 25% at 82% 8%, rgba(255, 248, 225, 0.03) 0%, transparent 55%),
-            /* Deep obsidian base */
-            linear-gradient(160deg, #030712 0%, #0a0f1a 25%, #111827 50%, #0a0f1a 75%, #030712 100%);
+            /* Soft rose bloom top-left */
+            radial-gradient(ellipse 65% 50% at 8% 12%, rgba(244, 114, 182, 0.3) 0%, transparent 65%),
+            /* Deep magenta glow bottom-right */
+            radial-gradient(ellipse 55% 50% at 92% 88%, rgba(136, 19, 55, 0.5) 0%, transparent 60%),
+            /* Center fuchsia bloom */
+            radial-gradient(ellipse 70% 35% at 50% 45%, rgba(219, 39, 119, 0.3) 0%, transparent 70%),
+            /* Rose gold accent top-right */
+            radial-gradient(ellipse 35% 25% at 82% 8%, rgba(251, 113, 133, 0.25) 0%, transparent 55%),
+            /* Subtle warm highlight center-top */
+            radial-gradient(ellipse 40% 30% at 50% 10%, rgba(253, 164, 175, 0.15) 0%, transparent 50%),
+            /* Premium rose base gradient */
+            linear-gradient(160deg, #881337 0%, #9f1239 18%, #be123c 35%, #e11d48 50%, #be123c 65%, #9f1239 82%, #881337 100%);
         color: #ffffff;
         margin: 0;
         overflow: hidden;
@@ -446,58 +448,20 @@
         letter-spacing: 0.2em;
         line-height: 1.1;
         text-align: center;
-        background: linear-gradient(
-            90deg,
-            #c084fc 0%,
-            #f472b6 8%,
-            #fb923c 14%,
-            #fbbf24 20%,
-            #ffffff 28%,
-            #34d399 36%,
-            #22d3ee 44%,
-            #ffffff 50%,
-            #38bdf8 56%,
-            #a78bfa 64%,
-            #ffffff 72%,
-            #fbbf24 80%,
-            #fb923c 86%,
-            #f472b6 92%,
-            #c084fc 100%
-        );
-        background-size: 500% auto;
-        -webkit-background-clip: text;
-        background-clip: text;
-        color: transparent;
-        -webkit-text-fill-color: transparent;
-        animation: prismaticShine 6s linear infinite;
-        filter:
-            drop-shadow(0 0 25px rgba(56, 189, 248, 0.7))
-            drop-shadow(0 4px 10px rgba(0, 0, 0, 0.9));
+        color: #ffffff;
+        -webkit-text-fill-color: #ffffff;
+        text-shadow:
+            0 0 10px rgba(255, 255, 255, 0.9),
+            0 0 30px rgba(255, 255, 255, 0.5),
+            0 2px 4px rgba(0, 0, 0, 0.8),
+            0 4px 15px rgba(0, 0, 0, 0.6);
         position: relative;
         z-index: 10;
-        animation: prismaticShine 6s linear infinite, holographicShift 10s ease-in-out infinite, textGlitch 8s ease infinite;
+        animation: floatSubtle 4s ease-in-out infinite;
     }
 
     .god-title-main::before {
-        content: attr(data-text);
-        position: absolute;
-        inset: 0;
-        background: linear-gradient(
-            90deg,
-            transparent 0%,
-            rgba(255,255,255,0.15) 45%,
-            rgba(255,255,255,0.35) 50%,
-            rgba(255,255,255,0.15) 55%,
-            transparent 100%
-        );
-        background-size: 300% auto;
-        -webkit-background-clip: text;
-        background-clip: text;
-        color: transparent;
-        -webkit-text-fill-color: transparent;
-        animation: prismaticShine 3s linear infinite;
-        z-index: 11;
-        pointer-events: none;
+        display: none !important;
     }
 
     .god-subtitle {
@@ -506,23 +470,14 @@
         font-weight: 800;
         text-transform: uppercase;
         letter-spacing: 0.5em;
-        background: linear-gradient(
-            90deg,
-            #c084fc 0%,
-            #22d3ee 15%,
-            #fde68a 35%,
-            #ffffff 50%,
-            #fde68a 65%,
-            #22d3ee 85%,
-            #c084fc 100%
-        );
-        background-size: 300% auto;
-        -webkit-background-clip: text;
-        background-clip: text;
-        color: transparent;
-        -webkit-text-fill-color: transparent;
-        animation: prismaticShine 4s reverse linear infinite, floatSubtle 4s ease-in-out infinite;
-        filter: drop-shadow(0 0 20px rgba(251, 191, 36, 0.8)) drop-shadow(0 0 40px rgba(34, 211, 238, 0.6)) drop-shadow(0 4px 10px rgba(0,0,0,0.9));
+        color: #FFF8E1;
+        -webkit-text-fill-color: #FFF8E1;
+        text-shadow:
+            0 0 10px rgba(255, 255, 255, 0.8),
+            0 0 25px rgba(255, 248, 225, 0.5),
+            0 2px 4px rgba(0, 0, 0, 0.8),
+            0 4px 15px rgba(0, 0, 0, 0.5);
+        animation: floatSubtle 4s ease-in-out infinite;
         position: relative;
         z-index: 10;
     }
@@ -533,14 +488,13 @@
         font-weight: 700;
         text-transform: uppercase;
         letter-spacing: 0.7em;
-        background: linear-gradient(90deg, #67e8f9, #fde68a, #a78bfa, #fde68a, #67e8f9);
-        background-size: 300% auto;
-        -webkit-background-clip: text;
-        background-clip: text;
-        color: transparent;
-        -webkit-text-fill-color: transparent;
-        animation: prismaticShine 8s linear infinite, floatSubtle 5s ease-in-out infinite reverse;
-        filter: drop-shadow(0 0 15px rgba(6, 182, 212, 0.7)) drop-shadow(0 0 30px rgba(168, 85, 247, 0.3));
+        color: rgba(255, 255, 255, 0.95);
+        -webkit-text-fill-color: rgba(255, 255, 255, 0.95);
+        text-shadow:
+            0 0 8px rgba(255, 255, 255, 0.6),
+            0 2px 4px rgba(0, 0, 0, 0.7),
+            0 4px 12px rgba(0, 0, 0, 0.4);
+        animation: floatSubtle 5s ease-in-out infinite reverse;
         position: relative;
         z-index: 10;
     }
@@ -1036,8 +990,21 @@
         text-shadow: 0 0 12px rgba(255, 215, 0, 0.7);
         box-shadow: 0 0 18px rgba(218, 165, 32, 0.12);
         animation: breathingGlow 3s ease-in-out infinite;
+    /* === PERFORMANCE OPTIMIZATION: DISABLE ALL ANIMATIONS === */
+    * {
+        animation: none !important;
+        /* transition-duration: 0.1s !important; */
     }
-
+    
+    /* [RESTORED] Pengecualian: Biarkan Auto-scroll roster tetap berjalan sesuai permintaan */
+    .roster-ticker-container, .roster-ticker-container * {
+        animation: inherit !important;
+    }
+    #personnelRoster { animation: rosterTickerVertical 30s linear infinite !important; }
+    #dlRoster { animation: rosterTickerVertical 30s linear infinite !important; }
+    #cutiRoster { animation: rosterTickerVertical 18s linear infinite !important; }
+    .roster-ticker-container:hover > div { animation-play-state: paused !important; }
+    /* Removed rule disabling animations for .roster-ticker-container, #personnelRoster, #dlRoster, #cutiRoster */
 </style>
 
 </head>
@@ -1096,7 +1063,7 @@
                 <span class="mx-6 text-[#DAA520]/60 text-[8px]"><i class="fa-solid fa-diamond"></i></span> 
                 <span>Memberikan pelayanan kesehatan terbaik dengan integritas dan profesionalisme</span> 
                 <span class="mx-6 text-[#DAA520]/60 text-[8px]"><i class="fa-solid fa-diamond"></i></span> 
-                <span>Puskesmas Wana, mitra terpercaya menuju hidup sehat</span> 
+                <span><span class="dynamic-instansi-nama">Puskesmas Wana</span>, mitra terpercaya menuju hidup sehat</span> 
                 <span class="mx-6 text-[#DAA520]/60 text-[8px]"><i class="fa-solid fa-diamond"></i></span> 
                 <span>Kepuasan Anda, kebahagiaan kami</span> 
                 <span class="mx-6 text-[#DAA520]/60 text-[8px]"><i class="fa-solid fa-diamond"></i></span> 
@@ -1137,7 +1104,7 @@
                             <span class="text-[10px] text-white/60 font-bold tracking-widest mt-1 uppercase">Cuti/Izin</span>
                             <div class="w-12 h-[1px] mt-1" style="background: rgba(245,158,11,0.3);"></div>
                         </div>
-                        <div class="text-[10px] font-black tracking-[0.25em] uppercase text-white" style="text-shadow: 0 2px 4px rgba(0,0,0,0.9), 0 0 10px rgba(245,158,11,0.6);">PUSKESMAS WANA</div>
+                        <div class="text-[10px] font-black tracking-[0.25em] uppercase text-white" style="text-shadow: 0 2px 4px rgba(0,0,0,0.9), 0 0 10px rgba(245,158,11,0.6);"><span class="dynamic-instansi-nama">PUSKESMAS WANA</span></div>
                     </div>
                     <div class="roster-ticker-container h-24 relative z-10">
                         <div id="cutiRoster" class="pr-1 text-white font-medium"></div>
@@ -1166,7 +1133,7 @@
                             <span class="text-xs text-white/60 font-bold tracking-widest mt-2 uppercase">Pegawai</span>
                             <div class="w-16 h-[1px] mt-1" style="background: rgba(139,92,246,0.3);"></div>
                         </div>
-                        <div class="text-[10px] font-black tracking-[0.25em] uppercase text-white" style="text-shadow: 0 2px 4px rgba(0,0,0,0.9), 0 0 10px rgba(139,92,246,0.6);">PUSKESMAS WANA</div>
+                        <div class="text-[10px] font-black tracking-[0.25em] uppercase text-white" style="text-shadow: 0 2px 4px rgba(0,0,0,0.9), 0 0 10px rgba(139,92,246,0.6);"><span class="dynamic-instansi-nama">PUSKESMAS WANA</span></div>
                         <div class="w-24 h-[1px] mt-1.5 mb-1" style="background: rgba(139,92,246,0.15);"></div>
                     </div>
                     <div class="roster-ticker-container h-32 relative z-10">
@@ -1196,7 +1163,7 @@
                             <span class="text-xs text-white/60 font-bold tracking-widest mt-2 uppercase">Pegawai</span>
                             <div class="w-16 h-[1px] mt-1" style="background: rgba(14,165,233,0.3);"></div>
                         </div>
-                        <div class="text-[10px] font-black tracking-[0.25em] uppercase text-white" style="text-shadow: 0 2px 4px rgba(0,0,0,0.9), 0 0 10px rgba(14,165,233,0.6);">PUSKESMAS WANA</div>
+                        <div class="text-[10px] font-black tracking-[0.25em] uppercase text-white" style="text-shadow: 0 2px 4px rgba(0,0,0,0.9), 0 0 10px rgba(14,165,233,0.6);"><span class="dynamic-instansi-nama">PUSKESMAS WANA</span></div>
                         <div class="w-24 h-[1px] mt-1.5 mb-1" style="background: rgba(14,165,233,0.15);"></div>
                     </div>
                     <div class="roster-ticker-container h-32 relative z-10">
@@ -1288,11 +1255,11 @@
                 </div>
             </div>
 
-            <div class="col-span-1 lg:col-span-2 flex flex-col items-center justify-start gap-3 order-1 lg:order-2 relative z-50">
+            <div class="col-span-1 lg:col-span-2 flex flex-col items-center justify-start gap-0 order-1 lg:order-2 relative z-50">
                 <!-- POPUP KARTU SUKSES (Tengah Atas Kamera) -->
                 <div id="centerSuccessPopup" class="absolute top-8 left-1/2 transform -translate-x-1/2 z-[300] w-full max-w-[360px] pointer-events-none transition-all duration-[600ms] ease-out opacity-0 scale-50 -translate-y-12"></div>
                 
-                <div class="w-full text-center flex flex-col items-center justify-center pt-0 pb-0 mb-1 mt-1 lg:mt-2 relative god-title-container">
+                <div class="w-full text-center flex flex-col items-center justify-center pt-0 pb-0 mb-1 -mt-2 lg:-mt-4 relative god-title-container">
                     <!-- Multi-layer Corona Backglow -->
                     <div class="god-corona"></div>
                     <div class="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-[60%] h-[120%] rounded-full pointer-events-none z-0" style="background: radial-gradient(ellipse at center, rgba(251,191,36,0.06) 0%, rgba(59,130,246,0.1) 25%, rgba(168,85,247,0.06) 50%, transparent 70%); animation: coronaBreath 7s ease-in-out infinite reverse;"></div>
@@ -1335,7 +1302,7 @@
                             </div>
 
                             <h2 class="god-subtitle px-4">
-                                PUSKESMAS WANA
+                                <span class="dynamic-instansi-nama">PUSKESMAS WANA</span>
                             </h2>
 
                             <div class="god-diamond-separator">
@@ -1347,7 +1314,7 @@
                         
                         <!-- Location -->
                         <h3 class="god-location mb-1">
-                            KABUPATEN LAMPUNG TIMUR
+                            <span class="dynamic-instansi-lokasi">KABUPATEN LAMPUNG TIMUR</span>
                         </h3>
 
                         <!-- Bottom Ornament -->
@@ -1360,7 +1327,7 @@
                         </div>
                     </div>
                 </div>
-                <div class="camera-frame-outer relative w-full max-w-[900px] mt-0 overflow-hidden">
+                <div class="camera-frame-outer relative w-full max-w-[900px] -mt-4 lg:-mt-8 overflow-hidden z-20">
                     <div class="glass-sweep-layer"></div>
                     <div class="absolute top-0 left-10 right-10 h-[2px] bg-gradient-to-r from-transparent via-[#FFD700] to-transparent opacity-80 shadow-[0_0_10px_rgba(255,215,0,0.4)]"></div>
                     <div id="videoContainer" class="relative w-full pt-[56.25%] bg-white/5 backdrop-blur-[30px] rounded-[18px] overflow-hidden shadow-[inset_0_0_40px_rgba(0,0,0,0.9)] border border-white/5">
@@ -1432,7 +1399,7 @@
                             <span class="text-xs text-white/60 font-bold tracking-widest mt-2 uppercase">Pegawai</span>
                             <div class="w-16 h-[1px] mt-1" style="background: rgba(218,165,32,0.3);"></div>
                         </div>
-                        <div class="text-[10px] font-black tracking-[0.25em] uppercase text-white" style="text-shadow: 0 2px 4px rgba(0,0,0,0.9), 0 0 10px rgba(16,185,129,0.6);">PUSKESMAS WANA</div>
+                        <div class="text-[10px] font-black tracking-[0.25em] uppercase text-white" style="text-shadow: 0 2px 4px rgba(0,0,0,0.9), 0 0 10px rgba(16,185,129,0.6);"><span class="dynamic-instansi-nama">PUSKESMAS WANA</span></div>
                         <div class="w-24 h-[1px] mt-1.5 mb-1" style="background: rgba(16,185,129,0.15);"></div>
                     </div>
                     <div class="roster-ticker-container h-[26rem] relative z-10">
@@ -1491,7 +1458,7 @@
             <div class="flex flex-col min-w-0">
                 <div class="flex items-center gap-2 mb-0.5">
                     <div class="w-5 h-5 rounded-full flex items-center justify-center text-teal-600 bg-white/20"><i class="fa-solid fa-hospital"></i></div>
-                    <div class="text-[9px] text-[#DAA520] font-bold tracking-widest uppercase">PUSKESMAS WANA</div>
+                    <div class="text-[9px] text-[#DAA520] font-bold tracking-widest uppercase"><span class="dynamic-instansi-nama">PUSKESMAS WANA</span></div>
                 </div>
                 <h3 id="corner-name" class="text-lg font-bold text-white font-sans leading-tight truncate">NAMA</h3>
                 <p id="corner-jabatan" class="text-xs text-white/70 font-sans truncate mt-0.5">JABATAN</p>
@@ -1673,5 +1640,6 @@
             runBoot();
         });
     </script>
+    <script src="instansi_config.js"></script>
 </body>
 </html>

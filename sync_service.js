@@ -73,30 +73,46 @@ async function startSync() {
 
             // --- SYNC AKUN (Bi-directional: Cloud -> Lokal DULU, baru Lokal -> Cloud) ---
             try {
-                // LANGKAH 1: Tarik dari Cloud ke Lokal
+                // LANGKAH 1: Tarik dari Cloud ke Lokal (Satu-per-satu agar kegagalan 1 ID tidak menggagalkan seluruh baris)
                 const [akunCloud] = await cloudDb.query("SELECT * FROM akun_pegawai");
                 if (akunCloud.length > 0) {
-                    const akCloudValues = akunCloud.map(ak => [ak.id_akun, ak.id_karyawan, ak.username, ak.password, ak.created_at]);
-                    await localDb.query(
-                        `INSERT INTO akun_pegawai (id_akun, id_karyawan, username, password, created_at) 
-                         VALUES ? 
-                         ON DUPLICATE KEY UPDATE 
-                         username = VALUES(username), password = VALUES(password)`,
-                        [akCloudValues]
-                    );
+                    const [karyawanLokal] = await localDb.query("SELECT id_karyawan FROM karyawan");
+                    const localIdMap = new Map(karyawanLokal.map(k => [k.id_karyawan.toLowerCase().trim(), k.id_karyawan]));
+
+                    for (const ak of akunCloud) {
+                        try {
+                            const matchedId = localIdMap.get((ak.id_karyawan || '').toLowerCase().trim());
+                            if (!matchedId) continue; // Skip jika pegawai tidak ada di lokal
+
+                            await localDb.query(
+                                `INSERT INTO akun_pegawai (id_karyawan, username, password, created_at) 
+                                 VALUES (?, ?, ?, ?) 
+                                 ON DUPLICATE KEY UPDATE 
+                                 username = VALUES(username), password = VALUES(password)`,
+                                [matchedId, ak.username, ak.password, ak.created_at]
+                            );
+                        } catch (e) {
+                            // Ignore single row constraint error
+                        }
+                    }
                 }
 
                 // LANGKAH 2: Dorong dari Lokal ke Cloud
                 const [akunList] = await localDb.query("SELECT * FROM akun_pegawai");
                 if (akunList.length > 0) {
-                    const akValues = akunList.map(ak => [ak.id_akun, ak.id_karyawan, ak.username, ak.password, ak.created_at]);
-                    await cloudDb.query(
-                        `INSERT INTO akun_pegawai (id_akun, id_karyawan, username, password, created_at) 
-                         VALUES ? 
-                         ON DUPLICATE KEY UPDATE 
-                         username = VALUES(username), password = VALUES(password)`,
-                        [akValues]
-                    );
+                    for (const ak of akunList) {
+                        try {
+                            await cloudDb.query(
+                                `INSERT INTO akun_pegawai (id_karyawan, username, password, created_at) 
+                                 VALUES (?, ?, ?, ?) 
+                                 ON DUPLICATE KEY UPDATE 
+                                 username = VALUES(username), password = VALUES(password)`,
+                                [ak.id_karyawan, ak.username, ak.password, ak.created_at]
+                            );
+                        } catch (e) {
+                            // Ignore single row error
+                        }
+                    }
                 }
             } catch (e) {
                 // Ignore if table doesn't exist

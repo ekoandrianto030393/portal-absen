@@ -17,6 +17,10 @@ echo [2] Menyalakan Server Python (InsightFace ^& Anti-Spoof)...
 start "PYTHON SERVER (ANTI-SPOOFING)" cmd /k "%~dp0run_python.bat"
 
 echo.
+echo [3] Menyalakan Python TTS Fallback (Local Offline Voice)...
+start "TTS FALLBACK SERVER" cmd /k "venv\Scripts\activate.bat && python tts_server.py"
+
+echo.
 echo =======================================================
 echo SELESAI! DUA JENDELA TERMINAL TELAH TERBUKA!
 echo.
