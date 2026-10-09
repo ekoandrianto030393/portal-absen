@@ -2262,7 +2262,7 @@ function animateTitle() {
                 </div>
 
                 <!-- TELEMETRY & IMAGE (ACADEMIC) -->
-                <div style="flex: 2.2; height: 125px; position: relative; border: 1px solid rgba(255,215,0,0.5); overflow: hidden; background: #022c22; border-radius: 8px; box-shadow: inset 0 0 20px rgba(0,0,0,0.8);">
+                <div style="flex: 2.2; height: 125px; position: relative; border: 1px solid rgba(255,215,0,0.5); overflow: hidden; background: #172554; border-radius: 8px; box-shadow: inset 0 0 20px rgba(0,0,0,0.8);">
                     <img src="pkm.jpg" alt="PKM" style="width: 100%; height: 100%; object-fit: cover; opacity: 0.85; filter: contrast(1.1) sepia(0.2) hue-rotate(-10deg);">
                 </div>
             </div>
@@ -2609,14 +2609,14 @@ async function updatePersonnelRoster() {
                     
                     <p class="text-xs font-bold truncate uppercase tracking-widest mt-0.5 drop-shadow-md" style="color: ${glowColor};">${row.jabatan || '-'}</p>
 
-                    <div class="flex items-center gap-1.5 mt-2.5">
-                        <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-md border shadow-inner" style="background: rgba(0,0,0,0.6); border-color: ${glowColor}50;">
-                            <i class="${isOut ? 'fa-solid fa-arrow-right-from-bracket' : isDL || isCuti || isIzin ? 'fa-solid fa-calendar-check' : 'fa-solid fa-arrow-right-to-bracket'} text-[10px]" style="color: ${glowColor};"></i>
-                            <span class="text-[11px] font-mono font-bold tracking-widest text-white">${timeDisplay}</span>
+                    <div class="flex items-center gap-1 mt-2.5">
+                        <div class="flex items-center gap-1 px-1.5 py-1 rounded-md border shadow-inner flex-shrink-0" style="background: rgba(0,0,0,0.6); border-color: ${glowColor}50;">
+                            <i class="${isOut ? 'fa-solid fa-arrow-right-from-bracket' : isDL || isCuti || isIzin ? 'fa-solid fa-calendar-check' : 'fa-solid fa-arrow-right-to-bracket'} text-[9px]" style="color: ${glowColor};"></i>
+                            <span class="text-[10px] font-mono font-bold tracking-wider text-white">${timeDisplay}</span>
                         </div>
                         
-                        <div class="flex items-center px-2 py-1 rounded-md shadow-lg border border-white/20 ml-auto" style="background: ${glowColor};">
-                            <span class="text-[9px] font-black tracking-widest uppercase text-white drop-shadow-md" style="text-shadow: 1px 1px 2px rgba(0,0,0,0.8);">
+                        <div class="flex items-center px-1.5 py-1 rounded-md shadow-lg border border-white/20 ml-auto flex-shrink-0 whitespace-nowrap" style="background: ${glowColor};">
+                            <span class="text-[8.5px] font-black tracking-wide uppercase text-white drop-shadow-md" style="text-shadow: 1px 1px 2px rgba(0,0,0,0.8);">
                                 ${statusText === 'SUDAH PULANG' ? 'PULANG' : statusText}
                             </span>
                         </div>
@@ -3176,54 +3176,131 @@ function checkFaceGeometry(landmarks) {
 // --- [NEW] FITUR: SCI-FI HUD RENDERER ---
 function drawSciFiHUD(ctx, box, landmarks, color, label, status) {
     const { x, y, width, height } = box;
-    const cx = x + width / 2;
-    const cy = y + height / 2;
-    const time = Date.now() / 1000;
-    const radius = Math.max(width, height) * 0.65;
+    const padding = 20;
+    const bx = x - padding;
+    const by = y - padding;
+    const bw = width + padding * 2;
+    const bh = height + padding * 2;
+    const time = Date.now() / 250; // Anim speed
 
     ctx.save();
     ctx.strokeStyle = color;
     ctx.fillStyle = color;
     ctx.shadowColor = color;
-    ctx.shadowBlur = 8;
+    ctx.shadowBlur = 12;
+    ctx.lineCap = 'square';
+    ctx.lineJoin = 'miter';
 
-    // 1. Cincin Luar Berputar (Terputus-putus)
-    ctx.beginPath();
-    const segments = 3;
-    const segLen = (Math.PI * 2) / segments;
-    for (let i = 0; i < segments; i++) {
-        const start = (time * 0.5) + i * segLen; // Rotasi pelan
-        const end = start + segLen * 0.4; // Celah antar segmen
-        ctx.arc(cx, cy, radius, start, end);
-    }
-    ctx.lineWidth = 1;
-    ctx.stroke();
+    // 1. Futuristic Corner Brackets (Thick Tech Style)
+    const cornerLength = 35;
+    const cornerWidth = 4;
+    ctx.lineWidth = cornerWidth;
 
-    // 2. Cincin Dalam Berlawanan Arah
-    ctx.beginPath();
-    ctx.arc(cx, cy, radius * 0.85, -time, -time + Math.PI * 1.5);
-    ctx.lineWidth = 1;
-    ctx.setLineDash([2, 8]); // Garis putus-putus halus
-    ctx.stroke();
-    ctx.setLineDash([]);
-
-    // 3. Bracket Sudut Taktis
-    const bLen = 25;
-    const bGap = 15; // Jarak dari wajah
-    ctx.lineWidth = 1.5;
-    
-    // Gambar 4 Sudut
-    const drawCorner = (px, py, dx, dy) => {
+    const drawTechCorner = (px, py, dx, dy) => {
         ctx.beginPath();
-        ctx.moveTo(px + (dx * bLen), py);
+        ctx.moveTo(px + (dx * cornerLength), py);
         ctx.lineTo(px, py);
-        ctx.lineTo(px, py + (dy * bLen));
+        ctx.lineTo(px, py + (dy * cornerLength));
         ctx.stroke();
+        
+        // Inner detail dot
+        ctx.fillRect(px + (dx * 8), py + (dy * 8), 4, 4);
     };
-    drawCorner(x - bGap, y - bGap, 1, 1);           // Kiri Atas
-    drawCorner(x + width + bGap, y - bGap, -1, 1);  // Kanan Atas
-    drawCorner(x + width + bGap, y + height + bGap, -1, -1); // Kanan Bawah
-    drawCorner(x - bGap, y + height + bGap, 1, -1); // Kiri Bawah
+
+    drawTechCorner(bx, by, 1, 1); // Top Left
+    drawTechCorner(bx + bw, by, -1, 1); // Top Right
+    drawTechCorner(bx + bw, by + bh, -1, -1); // Bottom Right
+    drawTechCorner(bx, by + bh, 1, -1); // Bottom Left
+
+    // 2. Animated Edge Scanners (Moving lines on the borders)
+    ctx.lineWidth = 1.5;
+    const offset = (Math.sin(time) + 1) / 2; // 0 to 1
+    
+    // Top border scanner
+    ctx.beginPath();
+    ctx.moveTo(bx + bw * 0.2 + (bw * 0.4 * offset), by);
+    ctx.lineTo(bx + bw * 0.4 + (bw * 0.4 * offset), by);
+    ctx.stroke();
+
+    // Bottom border scanner
+    ctx.beginPath();
+    ctx.moveTo(bx + bw * 0.6 - (bw * 0.4 * offset), by + bh);
+    ctx.lineTo(bx + bw * 0.8 - (bw * 0.4 * offset), by + bh);
+    ctx.stroke();
+
+    // Left border scanner
+    ctx.beginPath();
+    ctx.moveTo(bx, by + bh * 0.2 + (bh * 0.4 * offset));
+    ctx.lineTo(bx, by + bh * 0.4 + (bh * 0.4 * offset));
+    ctx.stroke();
+
+    // Right border scanner
+    ctx.beginPath();
+    ctx.moveTo(bx + bw, by + bh * 0.6 - (bh * 0.4 * offset));
+    ctx.lineTo(bx + bw, by + bh * 0.8 - (bh * 0.4 * offset));
+    ctx.stroke();
+
+    // 3. Target Crosshair (Center)
+    const cx = x + width / 2;
+    const cy = y + height / 2;
+    ctx.lineWidth = 1.5;
+    ctx.globalAlpha = 0.6;
+    
+    ctx.beginPath();
+    ctx.moveTo(cx - 20, cy); ctx.lineTo(cx - 8, cy);
+    ctx.moveTo(cx + 8, cy); ctx.lineTo(cx + 20, cy);
+    ctx.moveTo(cx, cy - 20); ctx.lineTo(cx, cy - 8);
+    ctx.moveTo(cx, cy + 8); ctx.lineTo(cx, cy + 20);
+    ctx.stroke();
+    
+    // Tiny center dot & ring
+    ctx.fillRect(cx - 1.5, cy - 1.5, 3, 3);
+    ctx.beginPath();
+    ctx.arc(cx, cy, 5, 0, Math.PI * 2);
+    ctx.lineWidth = 0.5;
+    ctx.stroke();
+
+    // 4. Data Block Decorations & Labels
+    ctx.globalAlpha = 0.9;
+    ctx.font = 'bold 11px "Courier New", monospace';
+    ctx.textAlign = 'left';
+    ctx.fillText(`TGT: ${label || 'SCAN'}`, bx, by - 12);
+    ctx.textAlign = 'right';
+    ctx.fillText(`[${status || 'OK'}]`, bx + bw, by - 12);
+
+    // Decorative bars at bottom
+    ctx.fillRect(bx, by + bh + 10, bw * 0.25, 4);
+    ctx.globalAlpha = 0.3;
+    ctx.fillRect(bx + bw * 0.3, by + bh + 10, bw * 0.7, 4);
+
+    // 5. High-Tech Wireframe for Face Landmarks
+    if (landmarks) {
+        ctx.globalAlpha = 0.35;
+        ctx.lineWidth = 1;
+        ctx.setLineDash([2, 3]); // Techy dashed lines
+        
+        // Jawline connection
+        const jaw = landmarks.getJawOutline();
+        ctx.beginPath();
+        jaw.forEach((pt, i) => {
+            if (i === 0) ctx.moveTo(pt.x, pt.y);
+            else ctx.lineTo(pt.x, pt.y);
+        });
+        ctx.stroke();
+        
+        // Connect eyes & nose for a cool triangulated effect
+        const nose = landmarks.getNose()[3];
+        const leftEye = landmarks.getLeftEye()[0];
+        const rightEye = landmarks.getRightEye()[3];
+        
+        ctx.beginPath();
+        ctx.moveTo(leftEye.x, leftEye.y);
+        ctx.lineTo(nose.x, nose.y);
+        ctx.lineTo(rightEye.x, rightEye.y);
+        ctx.stroke();
+
+        ctx.setLineDash([]);
+    }
 
     ctx.restore();
 }
@@ -3347,7 +3424,7 @@ async function detectFace() {
         // --- LOGIKA BARU: RECOGNITION DULU -> BARU LIVENESS ---
         // 1. Lakukan Pengenalan Wajah Terlebih Dahulu (Agar nama langsung muncul)
         let faceLabel = 'UNKNOWN';
-        let faceColor = '#E2E8F0'; // Platinum/Silver
+        let faceColor = '#0EA5E9'; // Sky Blue (Scanning)
         let confidence = 0;
         let recognizedId = null;
         let employee = null;
@@ -3401,7 +3478,7 @@ async function detectFace() {
         } else {
             // DB Offline
             faceLabel = 'DB OFFLINE'; // Restored
-            faceColor = '#B59A72'; // Brushed Brass
+            faceColor = '#3B82F6'; // Solid Blue
             updateSystemDiagnostics(0);
         }
 
@@ -3447,7 +3524,7 @@ async function detectFace() {
             
             employee = employeeMap[recognizedId] || { nama: `ID:${recognizedId}`, jabatan: 'N/A' };
             faceLabel = employee.nama;
-            faceColor = '#10B981'; // Mint Green (Match)
+            faceColor = '#00E5FF'; // Neon Cyan (Match)
         } else {
             // [NEW] Grace Period Logic (Anti-Acak)
             // Jika hasil jadi unknown tapi kita punya lock baru-baru ini, pertahankan hasil lama sebentar
@@ -3457,7 +3534,7 @@ async function detectFace() {
                 
                 employee = employeeMap[recognizedId] || { nama: `ID:${recognizedId}`, jabatan: 'N/A' };
                 faceLabel = employee.nama; // Tetap tampilkan nama (Stabil)
-                faceColor = '#10B981'; // Mint Green
+                faceColor = '#00E5FF'; // Neon Cyan
             } else {
                 // Benar-benar unknown atau grace period habis
                 recognizedId = null;
@@ -3465,7 +3542,7 @@ async function detectFace() {
                 
                 if (maxCount > 1) {
                     faceLabel = "VERIFYING...";
-                    faceColor = "#B59A72"; // Brushed Brass
+                    faceColor = "#3B82F6"; // Solid Blue
                 }
             }
         }
@@ -3568,8 +3645,8 @@ async function detectFace() {
                     window.LivenessCheck.drawLivenessOverlay(context, box);
                 }
                 
-                // Ubah warna HUD jadi Kuning (Waiting)
-                faceColor = '#E6D0A8'; // Soft Gold for Liveness waiting
+                // Ubah warna HUD
+                faceColor = '#60A5FA'; // Light Blue for Liveness waiting
             }
 
         } else {
@@ -3604,10 +3681,10 @@ async function detectFace() {
                     setStatusVisual('SCANNING..', 'text-sky-400');
                     userStatusDisplay.textContent = 'UNKNOWN TARGET';
                     faceLabel = 'UNKNOWN';
-                    faceColor = '#B59A72'; // Brushed Brass for Unknown
+                    faceColor = '#3B82F6'; // Solid Blue for Unknown
                     
                     // Gunakan warna Cyan stabil untuk status Unknown
-                    faceColor = '#B59A72'; // Restored
+                    faceColor = '#3B82F6'; // Restored
 
                     // Trigger Glitch Effect on Unknown Face (Interference)
                     if (Math.random() < 0.15) triggerGlitch();
