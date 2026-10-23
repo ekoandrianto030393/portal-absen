@@ -36,6 +36,7 @@ function hashPassword(password) {
 }
 
 const app = express();
+app.set('trust proxy', 1); // [FIX] Render/Cloud: Baca IP asli dari X-Forwarded-For header
 const port = 3000;
 const JWT_SECRET = process.env.JWT_SECRET; // [SECURITY] JWT Secret dari .env (WAJIB diisi)
 
@@ -103,8 +104,24 @@ app.use((req, res, next) => {
 // [SECURITY] Rate Limiter untuk endpoint login & register
 const loginLimiter = rateLimit({
     windowMs: 15 * 60 * 1000, // 15 menit
-    max: 10, // Maksimal 10 percobaan per 15 menit per IP
-    message: { success: false, message: 'Terlalu banyak percobaan login. Coba lagi setelah 15 menit.' },
+    max: 30, // Maksimal 30 percobaan per 15 menit per IP
+    keyGenerator: (req) => {
+        // [FIX] Gunakan IP asli client (bukan IP proxy Render)
+        return req.ip || req.headers['x-forwarded-for'] || req.connection.remoteAddress || 'unknown';
+    },
+    skip: (req) => {
+        // Lewati rate limit untuk localhost (pengembang/admin lokal)
+        const ip = req.ip || req.connection.remoteAddress || '';
+        return ip === '127.0.0.1' || ip === '::1' || ip === '::ffff:127.0.0.1';
+    },
+    handler: (req, res) => {
+        const retryAfter = Math.ceil(req.rateLimit.resetTime / 1000 / 60);
+        res.status(429).json({ 
+            success: false, 
+            message: `Terlalu banyak percobaan login. Coba lagi dalam ${retryAfter} menit.`,
+            retry_after_minutes: retryAfter
+        });
+    },
     standardHeaders: true,
     legacyHeaders: false,
 });

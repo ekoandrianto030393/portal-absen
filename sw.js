@@ -1,4 +1,4 @@
-const CACHE_NAME = 'portal-absen-v56';
+const CACHE_NAME = 'portal-absen-v57';
 const urlsToCache = [
   '/portal.html',
   '/portal.js',
