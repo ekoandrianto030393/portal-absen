@@ -1,4 +1,4 @@
-const API_BASE = '/api';
+﻿const API_BASE = '/api';
 
 // Helper fungsi untuk JWT
 function getAuthHeader(extraHeaders = {}) {
@@ -127,9 +127,14 @@ function toggleAuth(type) {
 async function login() {
     const username = document.getElementById('login-username').value;
     const password = document.getElementById('login-password').value;
-    
+
     if(!username || !password) return alert('Isi username dan password');
-    
+
+    // Cegah double-submit
+    const btn = document.querySelector('#login-form button');
+    const origText = btn ? btn.textContent : '';
+    if (btn) { btn.disabled = true; btn.textContent = 'Memeriksa...'; }
+
     try {
         const res = await fetch(`${API_BASE}/pegawai/login`, {
             method: 'POST',
@@ -137,7 +142,13 @@ async function login() {
             body: JSON.stringify({username, password})
         });
         const data = await res.json();
-        
+
+        if (res.status === 429) {
+            const menit = data.retry_after_minutes || 15;
+            alert(`Terlalu banyak percobaan login.\n\nCoba lagi dalam ${menit} menit.\n(Sistem membatasi percobaan login untuk keamanan)`);
+            return;
+        }
+
         if(data.success) {
             localStorage.setItem('pegawai_session', JSON.stringify(data.data));
             localStorage.setItem('pegawai_token', data.token);
@@ -146,7 +157,13 @@ async function login() {
             alert(data.message);
         }
     } catch (e) {
-        alert("Gagal koneksi ke server");
+        if (e instanceof TypeError) {
+            alert('Tidak dapat terhubung ke server.\n\nPastikan:\n- Server biometrik sedang berjalan\n- Koneksi jaringan Anda aktif\n\nHubungi Admin jika masalah berlanjut.');
+        } else {
+            alert('Gagal koneksi ke server: ' + e.message);
+        }
+    } finally {
+        if (btn) { btn.disabled = false; btn.textContent = origText || 'Masuk'; }
     }
 }
 
@@ -218,6 +235,7 @@ async function checkStatusPassword() {
 
 function logout() {
     localStorage.removeItem('pegawai_session');
+    localStorage.removeItem('pegawai_token');
     window.location.reload();
 }
 

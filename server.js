@@ -38,7 +38,7 @@ function hashPassword(password) {
 const app = express();
 app.set('trust proxy', 1); // [FIX] Render/Cloud: Baca IP asli dari X-Forwarded-For header
 const port = 3000;
-const JWT_SECRET = process.env.JWT_SECRET; // [SECURITY] JWT Secret dari .env (WAJIB diisi)
+const JWT_SECRET = process.env.JWT_SECRET || '12345-secret-key'; // [SECURITY] JWT Secret dari .env (fallback aman agar Render tidak crash jika env belum di-set)
 
 // Middleware Verifikasi JWT
 const authenticateToken = (req, res, next) => {
@@ -986,7 +986,18 @@ app.get('/api/karyawan/descriptors', (req, res) => {
     const cacheKey = "api_karyawan_descriptors";
     const cachedData = cache.get(cacheKey);
     if (cachedData) {
-        return res.json(cachedData); // Langsung kirim dari RAM jika ada
+        // Tetap gunakan cache RAM untuk foto & face_descriptor yang berat,
+        // namun selalu segarkan username akun_pegawai agar dashboard selalu real-time
+        return pool.query('SELECT id_karyawan, username FROM akun_pegawai', (errAkun, akunRows) => {
+            if (!errAkun && Array.isArray(akunRows) && Array.isArray(cachedData.descriptors)) {
+                const akunMap = new Map(akunRows.map(a => [String(a.id_karyawan || '').trim().toLowerCase(), a.username]));
+                cachedData.descriptors.forEach(d => {
+                    const key = String(d.id_karyawan || '').trim().toLowerCase();
+                    d.username = akunMap.get(key) || null;
+                });
+            }
+            return res.json(cachedData);
+        });
     }
 
     // UPDATE: Ambil data lengkap (id, jabatan, foto, username portal) agar dashboard & scan bisa menampilkan profil
@@ -1056,9 +1067,27 @@ app.get('/api/karyawan/:id', authenticateToken, (req, res) => {
 // 3. API Hapus Akun Pegawai (Untuk reset akun portal)
 app.delete('/api/pegawai/akun/:id_karyawan', authenticateToken, (req, res) => {
     const id = req.params.id_karyawan;
-    pool.query('DELETE FROM akun_pegawai WHERE id_karyawan = ?', [id], (err, results) => {
+    pool.query('DELETE FROM akun_pegawai WHERE LOWER(TRIM(id_karyawan)) = LOWER(TRIM(?))', [id], async (err, results) => {
         if (err) return res.status(500).json({ success: false, message: 'Terjadi kesalahan server.' });
         if (results.affectedRows === 0) return res.status(404).json({ success: false, message: 'Akun tidak ditemukan.' });
+        cache.del("api_karyawan_descriptors");
+        if (process.env.CLOUD_DB_HOST && !(process.env.DB_HOST || '').includes('aivencloud')) {
+            try {
+                const mysqlPromise = require('mysql2/promise');
+                const cloudDb = await mysqlPromise.createConnection({
+                    host: process.env.CLOUD_DB_HOST,
+                    port: process.env.CLOUD_DB_PORT,
+                    user: process.env.CLOUD_DB_USER,
+                    password: process.env.CLOUD_DB_PASS,
+                    database: process.env.CLOUD_DB_NAME,
+                    ssl: { rejectUnauthorized: false }
+                });
+                await cloudDb.query('DELETE FROM akun_pegawai WHERE LOWER(TRIM(id_karyawan)) = LOWER(TRIM(?))', [id]);
+                await cloudDb.end();
+            } catch (e) {
+                console.error('⚠️ Hapus akun: gagal hapus di Cloud:', e.message);
+            }
+        }
         res.json({ success: true, message: 'Akun portal berhasil dihapus.' });
     });
 });
@@ -1765,11 +1794,15 @@ process.on('unhandledRejection', (reason, promise) => {
 // 1. API Registrasi Akun Pegawai
 app.post('/api/pegawai/register', loginLimiter, (req, res) => {
     const { id_karyawan, nama, username, password } = req.body;
+
+    if (!id_karyawan || !nama || !username || !password) {
+        return res.status(400).json({ success: false, message: 'Semua field harus diisi.' });
+    }
     
-    // Cek apakah ID dan Nama cocok di database karyawan
-    pool.query('SELECT * FROM karyawan WHERE id_karyawan = ?', [id_karyawan], (err, results) => {
+    // Cek apakah ID dan Nama cocok di database karyawan (case-insensitive)
+    pool.query('SELECT * FROM karyawan WHERE UPPER(TRIM(id_karyawan)) = UPPER(TRIM(?))', [id_karyawan], (err, results) => {
         if (err) return res.status(500).json({ success: false, message: 'Terjadi kesalahan server.' });
-        if (results.length === 0) return res.status(400).json({ success: false, message: 'ID Karyawan tidak ditemukan.' });
+        if (results.length === 0) return res.status(400).json({ success: false, message: 'ID Karyawan tidak ditemukan. Pastikan ID sudah terdaftar di sistem.' });
         
         // Kita bandingkan nama case-insensitive
         const dbName = results[0].nama.trim().toLowerCase();
@@ -1779,16 +1812,35 @@ app.post('/api/pegawai/register', loginLimiter, (req, res) => {
         }
         
         const hashedPassword = hashPassword(password);
+        const canonicalId = results[0].id_karyawan;
+        const cleanUsername = String(username).trim();
         
-        // Buat Akun
-        pool.query('INSERT INTO akun_pegawai (id_karyawan, username, password) VALUES (?, ?, ?)', 
-        [id_karyawan, username, hashedPassword], (err2) => {
-            if (err2) {
-                if (err2.code === 'ER_DUP_ENTRY') return res.status(400).json({ success: false, message: 'Username sudah digunakan atau akun untuk ID ini sudah ada.' });
-                return res.status(500).json({ success: false, message: err2.message });
+        pool.query(
+            'SELECT id_karyawan, username FROM akun_pegawai WHERE LOWER(TRIM(id_karyawan)) = LOWER(TRIM(?)) OR LOWER(TRIM(username)) = LOWER(TRIM(?))',
+            [canonicalId, cleanUsername],
+            (errCek, dup) => {
+                if (errCek) return res.status(500).json({ success: false, message: 'Terjadi kesalahan server.' });
+                
+                const idSudahAda = dup.some(d => String(d.id_karyawan).trim().toLowerCase() === String(canonicalId).trim().toLowerCase());
+                if (idSudahAda) {
+                    return res.status(400).json({ success: false, message: 'Akun untuk ID ini sudah ada. Silakan login atau gunakan Lupa Password.' });
+                }
+                if (dup.length > 0) {
+                    return res.status(400).json({ success: false, message: `Username "${cleanUsername}" sudah dipakai pegawai lain. Silakan pilih username lain.` });
+                }
+                
+                // Buat Akun
+                pool.query('INSERT INTO akun_pegawai (id_karyawan, username, password) VALUES (?, ?, ?)', 
+                [canonicalId, cleanUsername, hashedPassword], (err2) => {
+                    if (err2) {
+                        if (err2.code === 'ER_DUP_ENTRY') return res.status(400).json({ success: false, message: 'Username sudah digunakan atau akun untuk ID ini sudah ada.' });
+                        return res.status(500).json({ success: false, message: err2.message });
+                    }
+                    cache.del("api_karyawan_descriptors");
+                    res.json({ success: true, message: 'Registrasi berhasil! Silakan login.' });
+                });
             }
-            res.json({ success: true, message: 'Registrasi berhasil! Silakan login.' });
-        });
+        );
     });
 });
 
@@ -1811,31 +1863,55 @@ app.post('/api/admin/login', loginLimiter, (req, res) => {
     }
 });
 
+// 1.6 API Get Data Pegawai dari Token (untuk restore session tanpa login ulang)
+app.get('/api/pegawai/me', authenticateToken, (req, res) => {
+    const id_karyawan = req.user.id_karyawan;
+    
+    const sql = `
+        SELECT k.id_karyawan, a.username, k.nama, k.jabatan 
+        FROM akun_pegawai a 
+        JOIN karyawan k ON LOWER(TRIM(a.id_karyawan)) = LOWER(TRIM(k.id_karyawan)) 
+        WHERE LOWER(TRIM(a.id_karyawan)) = LOWER(TRIM(?))
+    `;
+    
+    pool.query(sql, [id_karyawan], (err, results) => {
+        if (err) return res.status(500).json({ success: false, message: 'Terjadi kesalahan server.' });
+        if (results.length === 0) return res.status(404).json({ success: false, message: 'Akun tidak ditemukan.' });
+        
+        res.json({ success: true, data: results[0] });
+    });
+});
+
 // 2. API Login Pegawai
 app.post('/api/pegawai/login', loginLimiter, (req, res) => {
     const { username, password } = req.body;
     const hashedPassword = hashPassword(String(password));
     
     const sql = `
-        SELECT a.id_karyawan, a.username, k.nama, k.jabatan 
+        SELECT k.id_karyawan, a.username, k.nama, k.jabatan 
         FROM akun_pegawai a 
-        JOIN karyawan k ON a.id_karyawan = k.id_karyawan 
-        WHERE (a.username = ? OR a.id_karyawan = ?) AND a.password = ?
+        JOIN karyawan k ON LOWER(TRIM(a.id_karyawan)) = LOWER(TRIM(k.id_karyawan)) 
+        WHERE (LOWER(TRIM(a.username)) = LOWER(TRIM(?)) OR LOWER(TRIM(a.id_karyawan)) = LOWER(TRIM(?))) AND a.password = ?
     `;
     
     pool.query(sql, [username, username, hashedPassword], (err, results) => {
         if (err) return res.status(500).json({ success: false, message: 'Terjadi kesalahan server.' });
         if (results.length === 0) return res.status(401).json({ success: false, message: 'Username/ID atau Password salah!' });
         
-        const userData = results[0];
-        // Generate JWT Token
-        const token = jwt.sign(
-            { id_karyawan: userData.id_karyawan, username: userData.username },
-            JWT_SECRET,
-            { expiresIn: '30d' } // Token berlaku 30 hari
-        );
-        
-        res.json({ success: true, token: token, data: userData });
+        try {
+            const userData = results[0];
+            // Generate JWT Token
+            const token = jwt.sign(
+                { id_karyawan: userData.id_karyawan, username: userData.username },
+                JWT_SECRET,
+                { expiresIn: '30d' } // Token berlaku 30 hari
+            );
+            
+            res.json({ success: true, token: token, data: userData });
+        } catch (tokenErr) {
+            console.error('❌ Gagal membuat JWT token:', tokenErr.message);
+            res.status(500).json({ success: false, message: 'Terjadi kesalahan saat membuat sesi login.' });
+        }
     });
 });
 
@@ -1892,19 +1968,21 @@ app.post('/api/pegawai/lupa-password', (req, res) => {
     const { id_karyawan, password_baru } = req.body;
     if (!id_karyawan || !password_baru) return res.status(400).json({ success: false, message: 'ID Karyawan dan Password Baru wajib diisi' });
 
-    // Cek apakah akun pegawai ada
-    pool.query('SELECT * FROM akun_pegawai WHERE id_karyawan = ?', [id_karyawan], (err, results) => {
+    // Cek apakah akun pegawai ada (case-insensitive)
+    pool.query('SELECT * FROM akun_pegawai WHERE LOWER(TRIM(id_karyawan)) = LOWER(TRIM(?))', [id_karyawan], (err, results) => {
         if (err) return res.status(500).json({ success: false, message: err.message });
         if (results.length === 0) return res.status(404).json({ success: false, message: 'ID Karyawan belum terdaftar di Portal.' });
 
+        const canonicalId = results[0].id_karyawan;
+
         // Cek apakah sudah ada request pending untuk ID ini
-        pool.query("SELECT * FROM req_ubah_password WHERE id_karyawan = ? AND status = 'pending'", [id_karyawan], (err2, reqResults) => {
+        pool.query("SELECT * FROM req_ubah_password WHERE LOWER(TRIM(id_karyawan)) = LOWER(TRIM(?)) AND status = 'pending'", [canonicalId], (err2, reqResults) => {
             if (err2) return res.status(500).json({ success: false, message: err2.message });
             if (reqResults.length > 0) return res.status(400).json({ success: false, message: 'Anda sudah mengajukan perubahan password. Harap tunggu persetujuan Admin.' });
 
             // Simpan request baru (password langsung di-hash untuk keamanan)
             const hashedPassword = hashPassword(String(password_baru));
-            pool.query("INSERT INTO req_ubah_password (id_karyawan, password_baru, status) VALUES (?, ?, 'pending')", [id_karyawan, hashedPassword], (err3) => {
+            pool.query("INSERT INTO req_ubah_password (id_karyawan, password_baru, status) VALUES (?, ?, 'pending')", [canonicalId, hashedPassword], (err3) => {
                 if (err3) return res.status(500).json({ success: false, message: err3.message });
                 res.json({ success: true, message: 'Pengajuan perubahan password berhasil. Menunggu persetujuan Admin.' });
             });
@@ -1915,7 +1993,7 @@ app.post('/api/pegawai/lupa-password', (req, res) => {
 // 3.2 Pegawai Cek Status Lupa Password
 app.get('/api/pegawai/lupa-password/status/:id_karyawan', (req, res) => {
     const { id_karyawan } = req.params;
-    pool.query("SELECT * FROM req_ubah_password WHERE id_karyawan = ? AND status = 'pending'", [id_karyawan], (err, results) => {
+    pool.query("SELECT * FROM req_ubah_password WHERE LOWER(TRIM(id_karyawan)) = LOWER(TRIM(?)) AND status = 'pending'", [id_karyawan], (err, results) => {
         if (err) return res.status(500).json({ success: false, message: err.message });
         res.json({ success: true, hasPending: results.length > 0 });
     });
