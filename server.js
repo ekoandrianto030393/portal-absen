@@ -1854,8 +1854,29 @@ app.put('/api/pegawai/reset_password/:id', authenticateToken, (req, res) => {
         }
         
         // Update password
-        pool.query('UPDATE akun_pegawai SET password = ? WHERE LOWER(TRIM(id_karyawan)) = LOWER(TRIM(?))', [hashedPassword, id_karyawan], (err2, result) => {
+        pool.query('UPDATE akun_pegawai SET password = ? WHERE LOWER(TRIM(id_karyawan)) = LOWER(TRIM(?))', [hashedPassword, id_karyawan], async (err2, result) => {
             if (err2) return res.status(500).json({ success: false, message: 'Gagal mereset password.' });
+            
+            // [FIX] Portal login memakai DB Cloud -> wajib ikut diupdate,
+            // kalau tidak, sync Cloud->Lokal akan mengembalikan password lama.
+            if (process.env.CLOUD_DB_HOST) {
+                try {
+                    const mysqlPromise = require('mysql2/promise');
+                    const cloudDb = await mysqlPromise.createConnection({
+                        host: process.env.CLOUD_DB_HOST,
+                        port: process.env.CLOUD_DB_PORT,
+                        user: process.env.CLOUD_DB_USER,
+                        password: process.env.CLOUD_DB_PASS,
+                        database: process.env.CLOUD_DB_NAME,
+                        ssl: { rejectUnauthorized: false }
+                    });
+                    await cloudDb.query('UPDATE akun_pegawai SET password = ? WHERE LOWER(TRIM(id_karyawan)) = LOWER(TRIM(?))', [hashedPassword, id_karyawan]);
+                    await cloudDb.end();
+                } catch (e) {
+                    console.error('⚠️ Reset password: gagal update Cloud:', e.message);
+                    return res.status(500).json({ success: false, message: 'Password lokal direset, tapi gagal update ke Cloud (cek internet).' });
+                }
+            }
             
             res.json({ success: true, message: 'Password portal berhasil direset menjadi 123456' });
         });

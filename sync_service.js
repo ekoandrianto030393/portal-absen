@@ -71,35 +71,63 @@ async function startSync() {
                 );
             }
 
-            // --- SYNC AKUN (Bi-directional: Cloud -> Lokal DULU, baru Lokal -> Cloud) ---
+            // --- SYNC AKUN PORTAL (per baris, dicocokkan lewat id_karyawan) ---
+            // [FIX] Dulu memakai 1 INSERT massal yang membawa id_akun Cloud ke Lokal.
+            // id_akun di kedua DB berbeda, sehingga 1 bentrok saja membuat SELURUH statement gagal
+            // (dan error-nya disembunyikan) -> akun baru dari Portal tidak pernah muncul di dashboard lokal.
+            // Sekarang: Cloud (Portal) = sumber kebenaran akun & password.
             try {
-                // LANGKAH 1: Tarik dari Cloud ke Lokal
-                const [akunCloud] = await cloudDb.query("SELECT * FROM akun_pegawai");
-                if (akunCloud.length > 0) {
-                    const akCloudValues = akunCloud.map(ak => [ak.id_akun, ak.id_karyawan, ak.username, ak.password, ak.created_at]);
-                    await localDb.query(
-                        `INSERT INTO akun_pegawai (id_akun, id_karyawan, username, password, created_at) 
-                         VALUES ? 
-                         ON DUPLICATE KEY UPDATE 
-                         username = VALUES(username), password = VALUES(password)`,
-                        [akCloudValues]
-                    );
+                const norm = (v) => String(v || '').trim().toLowerCase();
+                const [akunCloud] = await cloudDb.query("SELECT id_karyawan, username, password, created_at FROM akun_pegawai");
+                const [akunLocal] = await localDb.query("SELECT id_akun, id_karyawan, username, password FROM akun_pegawai");
+                const [karyawanLokal] = await localDb.query("SELECT id_karyawan FROM karyawan");
+
+                const localKaryawanMap = new Map(karyawanLokal.map(k => [norm(k.id_karyawan), k.id_karyawan]));
+                const localAkunMap = new Map(akunLocal.map(a => [norm(a.id_karyawan), a]));
+                const cloudAkunSet = new Set(akunCloud.map(a => norm(a.id_karyawan)));
+
+                let akunMasuk = 0, akunUpdate = 0, akunGagal = 0;
+
+                // LANGKAH 1: Cloud -> Lokal
+                for (const ak of akunCloud) {
+                    const key = norm(ak.id_karyawan);
+                    const localId = localKaryawanMap.get(key);
+                    if (!localId) continue; // pegawai tidak ada di lokal
+                    const existing = localAkunMap.get(key);
+                    try {
+                        if (existing) {
+                            if (existing.username !== ak.username || existing.password !== ak.password) {
+                                await localDb.query('UPDATE akun_pegawai SET username = ?, password = ? WHERE id_akun = ?',
+                                    [ak.username, ak.password, existing.id_akun]);
+                                akunUpdate++;
+                            }
+                        } else {
+                            await localDb.query('INSERT INTO akun_pegawai (id_karyawan, username, password, created_at) VALUES (?, ?, ?, ?)',
+                                [localId, ak.username, ak.password, ak.created_at]);
+                            akunMasuk++;
+                        }
+                    } catch (e) {
+                        akunGagal++;
+                        console.error(`⚠️ Sync akun ${ak.id_karyawan} (${ak.username}) ke lokal gagal: ${e.message}`);
+                    }
                 }
 
-                // LANGKAH 2: Dorong dari Lokal ke Cloud
-                const [akunList] = await localDb.query("SELECT * FROM akun_pegawai");
-                if (akunList.length > 0) {
-                    const akValues = akunList.map(ak => [ak.id_akun, ak.id_karyawan, ak.username, ak.password, ak.created_at]);
-                    await cloudDb.query(
-                        `INSERT INTO akun_pegawai (id_akun, id_karyawan, username, password, created_at) 
-                         VALUES ? 
-                         ON DUPLICATE KEY UPDATE 
-                         username = VALUES(username), password = VALUES(password)`,
-                        [akValues]
-                    );
+                // LANGKAH 2: Lokal -> Cloud (hanya akun yang BELUM ada di Cloud, tidak menimpa password Cloud)
+                for (const ak of akunLocal) {
+                    if (cloudAkunSet.has(norm(ak.id_karyawan))) continue;
+                    try {
+                        await cloudDb.query('INSERT INTO akun_pegawai (id_karyawan, username, password) VALUES (?, ?, ?)',
+                            [ak.id_karyawan, ak.username, ak.password]);
+                    } catch (e) {
+                        console.error(`⚠️ Sync akun ${ak.id_karyawan} (${ak.username}) ke cloud gagal: ${e.message}`);
+                    }
+                }
+
+                if (akunMasuk || akunUpdate || akunGagal) {
+                    console.log(`👤 Sync akun portal: ${akunMasuk} baru, ${akunUpdate} diperbarui, ${akunGagal} gagal`);
                 }
             } catch (e) {
-                // Ignore if table doesn't exist
+                console.error('⚠️ Sync akun portal error:', e.message);
             }
 
             // --- SYNC REQ UBAH PASSWORD (AIVEN <-> XAMPP) ---
