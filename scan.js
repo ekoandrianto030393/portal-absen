@@ -61,10 +61,10 @@ let employeeMap = {};
 let currentStream = null; // Variabel untuk stream kamera aktif
 const offscreenCanvas = document.createElement('canvas'); // [NEW] Canvas tersembunyi untuk pre-processing
 const offCtx = offscreenCanvas.getContext('2d', { willReadFrequently: true });
-// [OPTIMIZED] Naikkan interval drastis untuk PC spesifikasi rendah (8GB RAM) agar browser tidak freeze.
-const DETECTION_INTERVAL_MS     = 800;  // Interval normal: 800ms (1.2 FPS)
-const DETECTION_INTERVAL_FAST   = 400;  // Interval turbo: 400ms (2.5 FPS) - cukup untuk mendeteksi tanpa membuat hang
-const DETECTION_INTERVAL_IDLE   = 2000; // Interval hemat CPU: 2 detik sekali saat tidak ada wajah
+// [OPTIMIZED] Naikkan interval untuk hemat CPU. 150ms = ~7fps deteksi, cukup untuk Absensi.
+const DETECTION_INTERVAL_MS     = 150; // Interval normal (ms)
+const DETECTION_INTERVAL_FAST   = 50;  // [NEW] Interval turbo saat wajah terdeteksi
+const DETECTION_INTERVAL_IDLE   = 300; // [NEW] Interval hemat CPU saat kamera kosong
 const SUCCESS_COOLDOWN_MS = 10000; // Jeda 10 detik setelah berhasil scan
 const DEFAULT_PHOTO = ''; // Path ke foto default/placeholder
 
@@ -556,14 +556,8 @@ const SoundFX = {
             mod.stop(t + 0.3); osc.stop(t + 0.3);
         }
     },
-    // --- ELEVENLABS TTS ENGINE CONFIG ---
-    elevenLabs: {
-        // PERINGATAN: Pastikan API Key di bawah ini valid dari Dashboard ElevenLabs
-        apiKey: "12d381ffd65727d06fc3f0dd0c704ad6b8d80b19ff742e577ab3b59994234c06",
-        voiceId: "21m00Tcm4TlvDq8ikWAM", // Menggunakan ID Suara standar "George" (Pre-made) yang lebih stabil
-        quotaExceeded: false // [FIX] Flag untuk skip ElevenLabs setelah error 402
-    },
-    cfWorkerUrl: null, // [NEW] Endpoint Cloudflare Worker TTS
+    // [SECURITY] Kredensial TTS (ElevenLabs / Cloudflare Worker) TIDAK disimpan di browser.
+    // Semua kredensial rahasia hanya ada di file .env server.
     speak: async (text) => {
         if (isStealthMode) return; // Mute jika Stealth Mode aktif
 
@@ -587,13 +581,26 @@ const SoundFX = {
             }
         };
 
-        // --- SELALU COBA PIPER LOKAL DULU (berfungsi offline & online) ---
+        // Jika Online, langsung gunakan bawaan browser (seperti Google Voice yg natural)
+        if (navigator.onLine) {
+            // Fix Chrome bug: getVoices() sering kosong saat dipanggil pertama kali
+            if (window.speechSynthesis.getVoices().length === 0) {
+                window.speechSynthesis.onvoiceschanged = runBrowserTTS;
+            } else {
+                runBrowserTTS();
+            }
+            return;
+        }
+
+        // --- FALLBACK OFFLINE ---
         try {
+            // Gunakan Local Python TTS Server (Piper)
             const response = await fetch('http://localhost:5002/tts', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ text: text }),
-                signal: AbortSignal.timeout(15000) // Timeout 15 detik untuk laptop lama
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({ text: text })
             });
 
             if (!response.ok) {
@@ -608,18 +615,17 @@ const SoundFX = {
             source.buffer = audioBuffer;
             source.connect(audioAnalyser); // Terhubung ke visualisator gelombang suara
             source.start(0);
-            return; // Sukses pakai Piper, selesai
 
         } catch (e) {
-            logSystem(`VOICE MODULE: Piper TTS tidak tersedia (${e.message}). Fallback ke Browser TTS.`, 'text-sky-400');
-            console.warn("Piper TTS fallback engaged:", e.message);
-        }
+            logSystem(`VOICE MODULE: Local TTS failed (${e.message}). Menggunakan Browser TTS.`, 'text-sky-400');
+            console.warn("TTS fallback engaged:", e.message);
 
-        // --- FALLBACK: Browser TTS (Google Voice online / Microsoft Gadis offline) ---
-        if (window.speechSynthesis.getVoices().length === 0) {
-            window.speechSynthesis.onvoiceschanged = runBrowserTTS;
-        } else {
-            runBrowserTTS();
+            // Jika Piper mati saat offline, coba panggil Browser TTS lagi (pakai suara lokal spt Microsoft Gadis)
+            if (window.speechSynthesis.getVoices().length === 0) {
+                window.speechSynthesis.onvoiceschanged = runBrowserTTS;
+            } else {
+                runBrowserTTS();
+            }
         }
     }
 };
@@ -634,8 +640,7 @@ function initAudioVisualizer() {
 
     window.audioLevel = 0; // Init global var
     function renderFrame() {
-        // [FIX] Kurangi kecepatan visualizer audio (tidak setiap frame)
-        setTimeout(() => requestAnimationFrame(renderFrame), 100);
+        requestAnimationFrame(renderFrame);
         audioAnalyser.getByteFrequencyData(dataArray);
 
         ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -2262,7 +2267,7 @@ function animateTitle() {
                 </div>
 
                 <!-- TELEMETRY & IMAGE (ACADEMIC) -->
-                <div style="flex: 2.2; height: 125px; position: relative; border: 1px solid rgba(255,215,0,0.5); overflow: hidden; background: #172554; border-radius: 8px; box-shadow: inset 0 0 20px rgba(0,0,0,0.8);">
+                <div style="flex: 2.2; height: 125px; position: relative; border: 1px solid rgba(255,215,0,0.5); overflow: hidden; background: #022c22; border-radius: 8px; box-shadow: inset 0 0 20px rgba(0,0,0,0.8);">
                     <img src="pkm.jpg" alt="PKM" style="width: 100%; height: 100%; object-fit: cover; opacity: 0.85; filter: contrast(1.1) sepia(0.2) hue-rotate(-10deg);">
                 </div>
             </div>
@@ -2512,8 +2517,6 @@ async function updatePersonnelRoster() {
             const isCuti = ['CUTI'].includes(statusRaw);
             const isIzin = ['IZIN', 'I', 'SAKIT', 'S', 'IJIN', 'SICK'].includes(statusRaw);
             const isOut = !!row.jam_keluar;
-            const isTelat = row.telat_menit > 0;
-            const isPSW = row.psw_menit > 0;
             
             let timeDisplay = '', statusColor, statusText = '', borderColor, bgHover, statusLabelHtml, bgGradient, glowColor = '', badgeStyle, timeGradient;
             let cardBorderClass = '';
@@ -2529,10 +2532,10 @@ async function updatePersonnelRoster() {
                 statusText = 'IZIN';
             } else if (isOut) {
                 timeDisplay = row.jam_keluar ? row.jam_keluar.substring(0,5) : '-';
-                statusText = isPSW ? 'PULANG CEPAT' : 'PULANG';
+                statusText = 'PULANG';
             } else {
                 timeDisplay = row.jam_masuk ? row.jam_masuk.substring(0,5) : '-';
-                statusText = isTelat ? 'TERLAMBAT' : 'HADIR';
+                statusText = 'HADIR';
             }
 
             // === BEYOND GOD-TIER CARD STYLING ===
@@ -2541,17 +2544,10 @@ async function updatePersonnelRoster() {
                 izin:  { glow: '#0ea5e9', accent: '#38bdf8', text: 'IZIN', bg1: 'rgba(14, 165, 233, 0.15)', bg2: 'rgba(14, 165, 233, 0.05)' },
                 dl:    { glow: '#8b5cf6', accent: '#c084fc', text: 'DINAS LUAR', bg1: 'rgba(139, 92, 246, 0.15)', bg2: 'rgba(139, 92, 246, 0.05)' },
                 out:   { glow: '#f43f5e', accent: '#fb7185', text: 'PULANG', bg1: 'rgba(244, 63, 94, 0.3)', bg2: 'rgba(244, 63, 94, 0.1)' },
-                out_psw: { glow: '#f59e0b', accent: '#fbbf24', text: 'PULANG CEPAT', bg1: 'rgba(245, 158, 11, 0.3)', bg2: 'rgba(245, 158, 11, 0.1)' },
-                hadir: { glow: '#10b981', accent: '#34d399', text: 'HADIR', bg1: 'rgba(16, 185, 129, 0.15)', bg2: 'rgba(16, 185, 129, 0.05)' },
-                hadir_telat: { glow: '#f59e0b', accent: '#fbbf24', text: 'TERLAMBAT', bg1: 'rgba(245, 158, 11, 0.15)', bg2: 'rgba(245, 158, 11, 0.05)' }
+                hadir: { glow: '#10b981', accent: '#34d399', text: 'HADIR', bg1: 'rgba(16, 185, 129, 0.15)', bg2: 'rgba(16, 185, 129, 0.05)' }
             };
 
-            let cfg;
-            if (isCuti) cfg = statusConfig.cuti;
-            else if (isIzin) cfg = statusConfig.izin;
-            else if (isDL) cfg = statusConfig.dl;
-            else if (isOut) cfg = isPSW ? statusConfig.out_psw : statusConfig.out;
-            else cfg = isTelat ? statusConfig.hadir_telat : statusConfig.hadir;
+            const cfg = isCuti ? statusConfig.cuti : isIzin ? statusConfig.izin : isDL ? statusConfig.dl : isOut ? statusConfig.out : statusConfig.hadir;
             
             glowColor = cfg.glow;
 
@@ -2609,14 +2605,14 @@ async function updatePersonnelRoster() {
                     
                     <p class="text-xs font-bold truncate uppercase tracking-widest mt-0.5 drop-shadow-md" style="color: ${glowColor};">${row.jabatan || '-'}</p>
 
-                    <div class="flex items-center gap-1 mt-2.5">
-                        <div class="flex items-center gap-1 px-1.5 py-1 rounded-md border shadow-inner flex-shrink-0" style="background: rgba(0,0,0,0.6); border-color: ${glowColor}50;">
-                            <i class="${isOut ? 'fa-solid fa-arrow-right-from-bracket' : isDL || isCuti || isIzin ? 'fa-solid fa-calendar-check' : 'fa-solid fa-arrow-right-to-bracket'} text-[9px]" style="color: ${glowColor};"></i>
-                            <span class="text-[10px] font-mono font-bold tracking-wider text-white">${timeDisplay}</span>
+                    <div class="flex items-center gap-1.5 mt-2.5">
+                        <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-md border shadow-inner" style="background: rgba(0,0,0,0.6); border-color: ${glowColor}50;">
+                            <i class="${isOut ? 'fa-solid fa-arrow-right-from-bracket' : isDL || isCuti || isIzin ? 'fa-solid fa-calendar-check' : 'fa-solid fa-arrow-right-to-bracket'} text-[10px]" style="color: ${glowColor};"></i>
+                            <span class="text-[11px] font-mono font-bold tracking-widest text-white">${timeDisplay}</span>
                         </div>
                         
-                        <div class="flex items-center px-1.5 py-1 rounded-md shadow-lg border border-white/20 ml-auto flex-shrink-0 whitespace-nowrap" style="background: ${glowColor};">
-                            <span class="text-[8.5px] font-black tracking-wide uppercase text-white drop-shadow-md" style="text-shadow: 1px 1px 2px rgba(0,0,0,0.8);">
+                        <div class="flex items-center px-2 py-1 rounded-md shadow-lg border border-white/20 ml-auto" style="background: ${glowColor};">
+                            <span class="text-[9px] font-black tracking-widest uppercase text-white drop-shadow-md" style="text-shadow: 1px 1px 2px rgba(0,0,0,0.8);">
                                 ${statusText === 'SUDAH PULANG' ? 'PULANG' : statusText}
                             </span>
                         </div>
@@ -2916,7 +2912,36 @@ async function startCamera(deviceId = null) {
             }
         };
 
-        const stream = await navigator.mediaDevices.getUserMedia(constraints);
+        window.currentCameraFacingMode = window.currentCameraFacingMode || 'user';
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+            throw new Error('Browser/APK memblokir akses kamera (MediaDevices tidak tersedia).');
+        }
+        let stream = null;
+        const constraintList = deviceId
+            ? [
+                { video: { deviceId: { exact: deviceId }, width: { ideal: 640 }, height: { ideal: 480 } }, audio: false },
+                { video: { deviceId: { exact: deviceId } }, audio: false }
+              ]
+            : [
+                { video: { facingMode: { ideal: window.currentCameraFacingMode }, width: { ideal: 640 }, height: { ideal: 480 } }, audio: false },
+                { video: { facingMode: window.currentCameraFacingMode }, audio: false },
+                { video: true, audio: false }
+              ];
+        let lastCamErr = null;
+        for (const c of constraintList) {
+            try {
+                stream = await navigator.mediaDevices.getUserMedia(c);
+                if (stream) break;
+            } catch (e) {
+                lastCamErr = e;
+            }
+        }
+        if (!stream) throw (lastCamErr || new Error('Kamera tidak dapat diakses'));
+        const camOverlay = document.getElementById('mobileCameraOverlay');
+        if (camOverlay) camOverlay.classList.add('hidden');
+        video.setAttribute('playsinline', '');
+        video.setAttribute('webkit-playsinline', '');
+        video.muted = true;
         currentStream = stream;
         video.srcObject = stream;
         
@@ -2925,17 +2950,155 @@ async function startCamera(deviceId = null) {
         
         logSystem(`Camera Stream Established.`, 'text-green-500');
 
-        await new Promise(resolve => video.onloadedmetadata = resolve);
+        await Promise.race([new Promise(resolve => { if (video.readyState >= 1) resolve(); else video.onloadedmetadata = resolve; }), new Promise(resolve => setTimeout(resolve, 1500))]);
         video.play();
         resizeCanvas(); 
     } catch (err) {
-        setStatusVisual(`❌ Gagal Start Kamera: Pastikan Izin Diberikan.`, 'text-red-500');
+        setStatusVisual(`❌ Gagal Start Kamera: Klik tombol Aktifkan / Buka di Chrome.`, 'text-red-500');
+        const camOverlay = document.getElementById('mobileCameraOverlay');
+        const titleEl = document.getElementById('camOverlayTitle');
+        const descEl = document.getElementById('camOverlayDesc');
+        const isWebViewApk = /; wv\)|WebIntoApp|Version\/4\.0.*Chrome/i.test(navigator.userAgent || '');
+        if (camOverlay) camOverlay.classList.remove('hidden');
+        if (titleEl && descEl) {
+            if (isWebViewApk) {
+                titleEl.textContent = '⚠️ Izin Kamera APK (WebIntoApp) Belum Diaktifkan';
+                descEl.innerHTML = 'APK dari <b>WebIntoApp</b> belum dinyalakan fitur <b>Camera Permission</b>-nya sehingga tidak meminta izin kamera.<br>Klik <b>"Buka Kamera di Chrome HP"</b> (otomatis login) atau <b>"Scan via Kamera Selfie HP"</b> di bawah ini:';
+            } else {
+                titleEl.textContent = '📷 Izinkan Akses Kamera HP';
+                descEl.innerHTML = `Kamera belum diizinkan (${err.name || err.message}). Klik <b>"Izinkan & Aktifkan Kamera Live"</b>, atau klik ikon 🔒 di kiri atas alamat browser ➔ <b>Izin Kamera: Izinkan</b>, atau gunakan <b>Scan via Kamera Selfie HP</b>.`;
+            }
+        }
         logSystem(`FATAL: Camera failure. ${err.message}.`, 'text-red-500');
     }
 }
 
 async function switchCamera(deviceId) {
     return; // Fungsi ganti kamera dihapus.
+}
+
+window.requestAndStartMobileCamera = async function () {
+    await startCamera(null);
+};
+
+window.toggleMobileCameraFacing = async function () {
+    window.currentCameraFacingMode = (window.currentCameraFacingMode === 'environment') ? 'user' : 'environment';
+    await startCamera(null);
+};
+
+window.openScanInChromeBrowser = function () {
+    let empId = window.PORTAL_LOCKED_EMPLOYEE_ID || '';
+    let empNama = '';
+    try {
+        const raw = localStorage.getItem('pegawai_session');
+        if (raw) {
+            const u = JSON.parse(raw);
+            if (u && u.id_karyawan) empId = u.id_karyawan;
+            if (u && u.nama) empNama = u.nama;
+        }
+    } catch (e) {}
+    const q = new URLSearchParams(window.location.search);
+    q.set('from', 'portal');
+    if (empId) q.set('emp_id', empId);
+    if (empNama) q.set('emp_nama', empNama);
+    const pathWithQuery = window.location.pathname + '?' + q.toString();
+    const fullUrl = window.location.origin + pathWithQuery;
+    const isAndroid = /Android/i.test(navigator.userAgent || '');
+    if (isAndroid) {
+        const scheme = window.location.protocol.replace(':', '') || 'https';
+        const intentUrl = `intent://${window.location.host}${pathWithQuery}#Intent;scheme=${scheme};package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(fullUrl)};end`;
+        window.location.href = intentUrl;
+    } else {
+        window.open(fullUrl, '_blank');
+    }
+};
+
+window.handleNativeSelfieScan = async function (inputEl) {
+    if (!inputEl || !inputEl.files || !inputEl.files[0]) return;
+    const file = inputEl.files[0];
+    const camOverlay = document.getElementById('mobileCameraOverlay');
+    if (camOverlay) camOverlay.classList.add('hidden');
+
+    setStatusVisual('MEMPROSES FOTO KAMERA HP...', 'text-sky-400', true);
+    try {
+        if (window.faceModelLoadPromise) {
+            await window.faceModelLoadPromise;
+        }
+        if (window.faceModelLoadPromise) { try { await window.faceModelLoadPromise; } catch (e) {} }
+    if (!labeledDescriptors) {
+            labeledDescriptors = await loadLabeledImages();
+        }
+        const dataUrl = await new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = e => resolve(e.target.result);
+            reader.onerror = reject;
+            reader.readAsDataURL(file);
+        });
+        const img = await new Promise((resolve, reject) => {
+            const image = new Image();
+            image.onload = () => resolve(image);
+            image.onerror = reject;
+            image.src = dataUrl;
+        });
+
+        // Tampilkan hasil tangkapan kamera ke layar canvas
+        const ctx = canvas.getContext('2d');
+        canvas.width = videoContainer.clientWidth || 640;
+        canvas.height = videoContainer.clientHeight || 480;
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+        const det = await faceapi
+            .detectSingleFace(img, new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.35 }))
+            .withFaceLandmarks()
+            .withFaceDescriptor();
+
+        if (!det) {
+            setStatusVisual('❌ Wajah Tidak Terdeteksi. Coba Foto Ulang Lebih Jelas.', 'text-red-500');
+            if (camOverlay) camOverlay.classList.remove('hidden');
+            inputEl.value = '';
+            return;
+        }
+
+        if (!labeledDescriptors || labeledDescriptors.length === 0) {
+            setStatusVisual('❌ Data Wajah Pegawai Belum Terdaftar.', 'text-red-500');
+            if (camOverlay) camOverlay.classList.remove('hidden');
+            inputEl.value = '';
+            return;
+        }
+
+        const faceMatcher = new faceapi.FaceMatcher(labeledDescriptors, Math.max(FACE_MATCHING_THRESHOLD || 0.42, 0.45));
+        const bestMatch = faceMatcher.findBestMatch(det.descriptor);
+
+        if (bestMatch.label === 'unknown') {
+            setStatusVisual('❌ Wajah Tidak Cocok dengan Akun Pegawai Ini.', 'text-red-500');
+            if (camOverlay) camOverlay.classList.remove('hidden');
+            inputEl.value = '';
+            return;
+        }
+
+        const recognizedId = bestMatch.label;
+        const employee = employeeMap[recognizedId] || { nama: recognizedId, jabatan: 'Pegawai' };
+        if (userIdDisplay) userIdDisplay.textContent = employee.nama;
+        if (userJabatanDisplay) userJabatanDisplay.textContent = employee.jabatan || 'Pegawai';
+        if (userPhotoDisplay && employee.foto) userPhotoDisplay.src = `data:image/jpeg;base64,${employee.foto}`;
+
+        // Downscale gambar untuk dikirim ke server
+        const captureCanvas = document.createElement('canvas');
+        const scale = Math.min(1, 640 / img.width);
+        captureCanvas.width = Math.round(img.width * scale);
+        captureCanvas.height = Math.round(img.height * scale);
+        captureCanvas.getContext('2d').drawImage(img, 0, 0, captureCanvas.width, captureCanvas.height);
+        const imageBase64 = captureCanvas.toDataURL('image/jpeg', 0.65);
+
+        setStatusVisual(`✅ WAJAH COCOK: ${employee.nama}. MENYIMPAN ABSENSI...`, 'text-emerald-400', true);
+        await processAttendance(recognizedId, imageBase64);
+    } catch (err) {
+        console.error('Error handleNativeSelfieScan:', err);
+        setStatusVisual(`❌ Gagal Memproses Foto: ${err.message}`, 'text-red-500');
+        if (camOverlay) camOverlay.classList.remove('hidden');
+    } finally {
+        inputEl.value = '';
+    }
 }
 
 async function loadTodayAttendance() {
@@ -2981,14 +3144,17 @@ async function initializeApp() {
         // Sebelumnya berurutan (model selesai → kamera → data).
         // Sekarang semua jalan paralel → boot time turun drastis.
         // =====================================================================
+        // Model sudah dimuat di bawah
+        const cameraStartPromise = startCamera(null);
         const modelLoad = Promise.all([
             faceapi.nets.tinyFaceDetector.loadFromUri('./models'),
             faceapi.nets.faceLandmark68Net.loadFromUri('./models'),
             faceapi.nets.faceRecognitionNet.loadFromUri('./models')
         ]);
+        window.faceModelLoadPromise = modelLoad;
 
         // Muat BlazeFace PARALEL dengan model lain (tidak perlu tunggu)
-        const blazeLoad = blazeface.load({ modelUrl: './models/blazeface/model.json' })
+        const blazeLoad = (typeof blazeface !== 'undefined' && blazeface.load) ? blazeface.load({ modelUrl: './models/blazeface/model.json' }) : Promise.reject(new Error('BlazeFace unavailable'))
             .then(model => {
                 blazeModel = model;
                 logSystem('ENGINE: BLAZEFACE ACCELERATOR ONLINE', 'text-purple-400');
@@ -3002,10 +3168,8 @@ async function initializeApp() {
         const configLoad = api.getConfig()
             .then(configData => {
                 if (configData && configData.success) {
-                    SoundFX.elevenLabs.apiKey = configData.config.elevenlabs_api_key || SoundFX.elevenLabs.apiKey;
-                    SoundFX.elevenLabs.voiceId = configData.config.elevenlabs_voice_id || SoundFX.elevenLabs.voiceId;
-                    SoundFX.cfWorkerUrl = configData.config.cf_worker_tts_url || null;
-                    logSystem(`VOICE MODULE: Sync OK (Voice: ${SoundFX.elevenLabs.voiceId.substring(0, 6)}...)`, 'text-purple-400');
+                    if (configData.config.nama_instansi) AGENCY_NAME = configData.config.nama_instansi;
+                    logSystem('CONFIG: Sync OK', 'text-purple-400');
                 }
             })
             .catch(() => {});
@@ -3019,7 +3183,7 @@ async function initializeApp() {
         setStatusVisual('Models Loaded. Starting Camera...', 'text-sky-400', true);
 
         // Kamera bisa start sekarang (tidak perlu tunggu blaze & config)
-        await startCamera(null);
+        await Promise.all([modelLoad, cameraStartPromise]);
 
         // Tunggu sisanya di background (tidak bloking UI)
         Promise.all([blazeLoad, configLoad, attendanceLoad]).catch(() => {});
@@ -3043,6 +3207,7 @@ async function initializeApp() {
 video.addEventListener('play', async () => {
     resizeCanvas();
 
+    if (window.faceModelLoadPromise) { try { await window.faceModelLoadPromise; } catch (e) {} }
     if (!labeledDescriptors) {
         // [OPTIMIZED] Load labeled images PARALEL — tidak bloking UI
         labeledDescriptors = await loadLabeledImages();
@@ -3178,131 +3343,54 @@ function checkFaceGeometry(landmarks) {
 // --- [NEW] FITUR: SCI-FI HUD RENDERER ---
 function drawSciFiHUD(ctx, box, landmarks, color, label, status) {
     const { x, y, width, height } = box;
-    const padding = 20;
-    const bx = x - padding;
-    const by = y - padding;
-    const bw = width + padding * 2;
-    const bh = height + padding * 2;
-    const time = Date.now() / 250; // Anim speed
+    const cx = x + width / 2;
+    const cy = y + height / 2;
+    const time = Date.now() / 1000;
+    const radius = Math.max(width, height) * 0.65;
 
     ctx.save();
     ctx.strokeStyle = color;
     ctx.fillStyle = color;
     ctx.shadowColor = color;
-    ctx.shadowBlur = 12;
-    ctx.lineCap = 'square';
-    ctx.lineJoin = 'miter';
+    ctx.shadowBlur = 8;
 
-    // 1. Futuristic Corner Brackets (Thick Tech Style)
-    const cornerLength = 35;
-    const cornerWidth = 4;
-    ctx.lineWidth = cornerWidth;
-
-    const drawTechCorner = (px, py, dx, dy) => {
-        ctx.beginPath();
-        ctx.moveTo(px + (dx * cornerLength), py);
-        ctx.lineTo(px, py);
-        ctx.lineTo(px, py + (dy * cornerLength));
-        ctx.stroke();
-        
-        // Inner detail dot
-        ctx.fillRect(px + (dx * 8), py + (dy * 8), 4, 4);
-    };
-
-    drawTechCorner(bx, by, 1, 1); // Top Left
-    drawTechCorner(bx + bw, by, -1, 1); // Top Right
-    drawTechCorner(bx + bw, by + bh, -1, -1); // Bottom Right
-    drawTechCorner(bx, by + bh, 1, -1); // Bottom Left
-
-    // 2. Animated Edge Scanners (Moving lines on the borders)
-    ctx.lineWidth = 1.5;
-    const offset = (Math.sin(time) + 1) / 2; // 0 to 1
-    
-    // Top border scanner
+    // 1. Cincin Luar Berputar (Terputus-putus)
     ctx.beginPath();
-    ctx.moveTo(bx + bw * 0.2 + (bw * 0.4 * offset), by);
-    ctx.lineTo(bx + bw * 0.4 + (bw * 0.4 * offset), by);
-    ctx.stroke();
-
-    // Bottom border scanner
-    ctx.beginPath();
-    ctx.moveTo(bx + bw * 0.6 - (bw * 0.4 * offset), by + bh);
-    ctx.lineTo(bx + bw * 0.8 - (bw * 0.4 * offset), by + bh);
-    ctx.stroke();
-
-    // Left border scanner
-    ctx.beginPath();
-    ctx.moveTo(bx, by + bh * 0.2 + (bh * 0.4 * offset));
-    ctx.lineTo(bx, by + bh * 0.4 + (bh * 0.4 * offset));
-    ctx.stroke();
-
-    // Right border scanner
-    ctx.beginPath();
-    ctx.moveTo(bx + bw, by + bh * 0.6 - (bh * 0.4 * offset));
-    ctx.lineTo(bx + bw, by + bh * 0.8 - (bh * 0.4 * offset));
-    ctx.stroke();
-
-    // 3. Target Crosshair (Center)
-    const cx = x + width / 2;
-    const cy = y + height / 2;
-    ctx.lineWidth = 1.5;
-    ctx.globalAlpha = 0.6;
-    
-    ctx.beginPath();
-    ctx.moveTo(cx - 20, cy); ctx.lineTo(cx - 8, cy);
-    ctx.moveTo(cx + 8, cy); ctx.lineTo(cx + 20, cy);
-    ctx.moveTo(cx, cy - 20); ctx.lineTo(cx, cy - 8);
-    ctx.moveTo(cx, cy + 8); ctx.lineTo(cx, cy + 20);
-    ctx.stroke();
-    
-    // Tiny center dot & ring
-    ctx.fillRect(cx - 1.5, cy - 1.5, 3, 3);
-    ctx.beginPath();
-    ctx.arc(cx, cy, 5, 0, Math.PI * 2);
-    ctx.lineWidth = 0.5;
-    ctx.stroke();
-
-    // 4. Data Block Decorations & Labels
-    ctx.globalAlpha = 0.9;
-    ctx.font = 'bold 11px "Courier New", monospace';
-    ctx.textAlign = 'left';
-    ctx.fillText(`TGT: ${label || 'SCAN'}`, bx, by - 12);
-    ctx.textAlign = 'right';
-    ctx.fillText(`[${status || 'OK'}]`, bx + bw, by - 12);
-
-    // Decorative bars at bottom
-    ctx.fillRect(bx, by + bh + 10, bw * 0.25, 4);
-    ctx.globalAlpha = 0.3;
-    ctx.fillRect(bx + bw * 0.3, by + bh + 10, bw * 0.7, 4);
-
-    // 5. High-Tech Wireframe for Face Landmarks
-    if (landmarks) {
-        ctx.globalAlpha = 0.35;
-        ctx.lineWidth = 1;
-        ctx.setLineDash([2, 3]); // Techy dashed lines
-        
-        // Jawline connection
-        const jaw = landmarks.getJawOutline();
-        ctx.beginPath();
-        jaw.forEach((pt, i) => {
-            if (i === 0) ctx.moveTo(pt.x, pt.y);
-            else ctx.lineTo(pt.x, pt.y);
-        });
-        ctx.stroke();
-        
-        // Connect eyes & nose for a cool triangulated effect
-        const nose = landmarks.getNose()[3];
-        const leftEye = landmarks.getLeftEye()[0];
-        const rightEye = landmarks.getRightEye()[3];
-        
-        ctx.beginPath();
-        ctx.moveTo(leftEye.x, leftEye.y);
-        ctx.lineTo(nose.x, nose.y);
-        ctx.lineTo(rightEye.x, rightEye.y);
-        ctx.stroke();
-
-        ctx.setLineDash([]);
+    const segments = 3;
+    const segLen = (Math.PI * 2) / segments;
+    for (let i = 0; i < segments; i++) {
+        const start = (time * 0.5) + i * segLen; // Rotasi pelan
+        const end = start + segLen * 0.4; // Celah antar segmen
+        ctx.arc(cx, cy, radius, start, end);
     }
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    // 2. Cincin Dalam Berlawanan Arah
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius * 0.85, -time, -time + Math.PI * 1.5);
+    ctx.lineWidth = 1;
+    ctx.setLineDash([2, 8]); // Garis putus-putus halus
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // 3. Bracket Sudut Taktis
+    const bLen = 25;
+    const bGap = 15; // Jarak dari wajah
+    ctx.lineWidth = 1.5;
+    
+    // Gambar 4 Sudut
+    const drawCorner = (px, py, dx, dy) => {
+        ctx.beginPath();
+        ctx.moveTo(px + (dx * bLen), py);
+        ctx.lineTo(px, py);
+        ctx.lineTo(px, py + (dy * bLen));
+        ctx.stroke();
+    };
+    drawCorner(x - bGap, y - bGap, 1, 1);           // Kiri Atas
+    drawCorner(x + width + bGap, y - bGap, -1, 1);  // Kanan Atas
+    drawCorner(x + width + bGap, y + height + bGap, -1, -1); // Kanan Bawah
+    drawCorner(x - bGap, y + height + bGap, 1, -1); // Kiri Bawah
 
     ctx.restore();
 }
@@ -3426,7 +3514,7 @@ async function detectFace() {
         // --- LOGIKA BARU: RECOGNITION DULU -> BARU LIVENESS ---
         // 1. Lakukan Pengenalan Wajah Terlebih Dahulu (Agar nama langsung muncul)
         let faceLabel = 'UNKNOWN';
-        let faceColor = '#0EA5E9'; // Sky Blue (Scanning)
+        let faceColor = '#E2E8F0'; // Platinum/Silver
         let confidence = 0;
         let recognizedId = null;
         let employee = null;
@@ -3480,7 +3568,7 @@ async function detectFace() {
         } else {
             // DB Offline
             faceLabel = 'DB OFFLINE'; // Restored
-            faceColor = '#3B82F6'; // Solid Blue
+            faceColor = '#B59A72'; // Brushed Brass
             updateSystemDiagnostics(0);
         }
 
@@ -3526,7 +3614,7 @@ async function detectFace() {
             
             employee = employeeMap[recognizedId] || { nama: `ID:${recognizedId}`, jabatan: 'N/A' };
             faceLabel = employee.nama;
-            faceColor = '#00E5FF'; // Neon Cyan (Match)
+            faceColor = '#10B981'; // Mint Green (Match)
         } else {
             // [NEW] Grace Period Logic (Anti-Acak)
             // Jika hasil jadi unknown tapi kita punya lock baru-baru ini, pertahankan hasil lama sebentar
@@ -3536,7 +3624,7 @@ async function detectFace() {
                 
                 employee = employeeMap[recognizedId] || { nama: `ID:${recognizedId}`, jabatan: 'N/A' };
                 faceLabel = employee.nama; // Tetap tampilkan nama (Stabil)
-                faceColor = '#00E5FF'; // Neon Cyan
+                faceColor = '#10B981'; // Mint Green
             } else {
                 // Benar-benar unknown atau grace period habis
                 recognizedId = null;
@@ -3544,7 +3632,7 @@ async function detectFace() {
                 
                 if (maxCount > 1) {
                     faceLabel = "VERIFYING...";
-                    faceColor = "#3B82F6"; // Solid Blue
+                    faceColor = "#B59A72"; // Brushed Brass
                 }
             }
         }
@@ -3647,8 +3735,8 @@ async function detectFace() {
                     window.LivenessCheck.drawLivenessOverlay(context, box);
                 }
                 
-                // Ubah warna HUD
-                faceColor = '#60A5FA'; // Light Blue for Liveness waiting
+                // Ubah warna HUD jadi Kuning (Waiting)
+                faceColor = '#E6D0A8'; // Soft Gold for Liveness waiting
             }
 
         } else {
@@ -3683,10 +3771,10 @@ async function detectFace() {
                     setStatusVisual('SCANNING..', 'text-sky-400');
                     userStatusDisplay.textContent = 'UNKNOWN TARGET';
                     faceLabel = 'UNKNOWN';
-                    faceColor = '#3B82F6'; // Solid Blue for Unknown
+                    faceColor = '#B59A72'; // Brushed Brass for Unknown
                     
                     // Gunakan warna Cyan stabil untuk status Unknown
-                    faceColor = '#3B82F6'; // Restored
+                    faceColor = '#B59A72'; // Restored
 
                     // Trigger Glitch Effect on Unknown Face (Interference)
                     if (Math.random() < 0.15) triggerGlitch();
@@ -3793,7 +3881,7 @@ async function processAttendance(karyawanId, imageBase64) {
                 </div>
             </div>
         `;
-        successOverlay.style.background = `rgba(2, 24, 28, 0.92)`;
+        successOverlay.style.background = `rgba(4, 30, 20, 0.9)`;
         successOverlay.style.opacity = 1;
     }
 
@@ -3926,12 +4014,12 @@ async function processAttendance(karyawanId, imageBase64) {
                     if (result.telat_menit > 0) {
                         finalStatusText = `TERLAMBAT`;
                         finalMessageHTML = `<div style="font-size: 1.1rem; opacity: 0.9; margin-bottom: 5px;">Absensi masuk tetap dicatat.</div><span style="font-weight:950; font-size: 2.8rem; line-height: 1.1; display:block; margin-top:10px; text-shadow: 0 1px 0 #555, 0 2px 0 #444, 0 10px 20px rgba(0,0,0,0.5); transform: perspective(500px) rotateX(15deg); letter-spacing: 2px;">+ ${result.telat_menit} MENIT</span>`;
-                        finalStatusColor = '#F59E0B'; // Amber untuk terlambat
+                        finalStatusColor = '#10B981'; // Diubah dari Kuning Emas menjadi Hijau
                         finalBackground = ABSEN_NORMAL_BG;
                     } else {
                         finalStatusText = 'TEPAT WAKTU';
                         finalStatusText = 'ABSEN MASUK BERHASIL';
-                        finalMessageHTML = `<div style="font-size: 1.1rem; opacity: 0.9; margin-bottom: 5px;">Absensi MASUK Terkonfirmasi.</div><span style="font-weight:950; font-size: 2.2rem; line-height: 1.2; white-space: nowrap; display:block; margin-top:10px; text-shadow: 0 1px 0 #555, 0 2px 0 #444, 0 10px 20px rgba(0,0,0,0.5); transform: perspective(500px) rotateX(15deg); letter-spacing: 4px;">SELAMAT BEKERJA</span>`; // Restored
+                        finalMessageHTML = `<div style="font-size: 1.1rem; opacity: 0.9; margin-bottom: 5px;">Absensi MASUK Terkonfirmasi.</div><span style="font-weight:950; font-size: 2.2rem; display:block; margin-top:10px; text-shadow: 0 1px 0 #555, 0 2px 0 #444, 0 10px 20px rgba(0,0,0,0.5); transform: perspective(500px) rotateX(15deg); letter-spacing: 4px;">SELAMAT BEKERJA</span>`; // Restored
                         finalBackground = ABSEN_NORMAL_BG;
                         finalStatusColor = '#10B981'; // Hijau Spring
                     }
@@ -3946,7 +4034,7 @@ async function processAttendance(karyawanId, imageBase64) {
                         finalStatusText = 'PULANG CEPAT (PSW)';
                         // Gunakan pesan dari server yang berisi detail menit PSW
                         finalMessageHTML = `<span style="font-weight:bold; text-shadow: 0 0 15px rgba(255,255,255,0.3);">${cleanMessage}</span>`; // Restored
-                        finalStatusColor = '#F59E0B'; // Amber untuk PSW
+                        finalStatusColor = '#10B981'; // Diubah dari Kuning Emas menjadi Hijau
                         finalBackground = ABSEN_NORMAL_BG;
                     } else {
                         finalStatusText = 'CHECK-OUT BERHASIL';
@@ -3975,8 +4063,8 @@ async function processAttendance(karyawanId, imageBase64) {
             const centerSuccessPopup = document.getElementById('centerSuccessPopup');
             if (centerSuccessPopup) {
                 const photoSrc = employeeData.foto ? `data:image/jpeg;base64,${employeeData.foto}` : 'logo.jpg'; // Restored
-                const statusColorPop = `bg-[${finalStatusColor}]`;
-                const glowColorPop = finalStatusColor;
+                const statusColorPop = result.result_code === 'CHECK_IN_SUCCESS' || result.result_code === 'ALREADY_IN_CONFIRMATION' ? 'bg-[#10B981]' : 'bg-[#f43f5e]';
+                const glowColorPop = result.result_code === 'CHECK_IN_SUCCESS' || result.result_code === 'ALREADY_IN_CONFIRMATION' ? '#10B981' : '#f43f5e';
                 
                 centerSuccessPopup.innerHTML = `
                     <div class="flex items-center p-4 rounded-xl border border-emerald-600/50 bg-emerald-900/95 backdrop-blur-xl shadow-[0_15px_40px_rgba(0,0,0,0.5),0_0_20px_${glowColorPop}40] overflow-hidden relative w-full">
@@ -4393,7 +4481,7 @@ async function processAttendance(karyawanId, imageBase64) {
                 </div>
             `;
             // Latar belakang dikembalikan ke mode high-tech gelap (agar rumus fisika & nadi terlihat kontras)
-            successOverlay.style.backgroundImage = 'linear-gradient(rgba(2, 22, 28, 0.88), rgba(1, 9, 14, 0.96)), url("medis.jpg")';
+            successOverlay.style.backgroundImage = 'linear-gradient(rgba(5, 10, 20, 0.8), rgba(0, 0, 0, 0.95)), url("medis.jpg")';
             successOverlay.style.backgroundSize = 'cover'; // Restored
             successOverlay.style.backgroundPosition = 'center';
             successOverlay.style.backgroundRepeat = 'no-repeat';
@@ -6064,7 +6152,6 @@ function isAutofixEnabled() {
 
 // --- FITUR BARU: GLOBAL MATRIX RAIN ---
 function initMatrixRain() {
-    return; // DISABLED FOR PERFORMANCE
     const canvas = document.getElementById('matrixCanvas');
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
@@ -6097,7 +6184,7 @@ function initMatrixRain() {
             drops[i]++;
         }
     }
-    // setInterval(draw, 50); // DISABLED FOR PERFORMANCE
+    setInterval(draw, 50);
     
     window.addEventListener('resize', () => {
         canvas.width = window.innerWidth;
@@ -6107,7 +6194,6 @@ function initMatrixRain() {
 
 // --- BABYLON.JS BACKGROUND LOGIC (Dipindahkan dari scan.html) ---
 function initBackground3D() {
-    return; // [FIX] Dinonaktifkan total agar tidak tabrakan WebGL dengan face-api.js (penyebab freeze)
     // Safety check: Pastikan BABYLON sudah terload sebelum inisialisasi
     if (typeof BABYLON === 'undefined' || !BABYLON.Engine) {
         console.warn("Babylon.js resources failed to load. 3D Background disabled.");
@@ -6328,8 +6414,6 @@ document.addEventListener('DOMContentLoaded', () => {
     const telePing = document.getElementById('telePing');
 
     setInterval(() => {
-        // DISABLED FOR PERFORMANCE
-        /*
         if (teleKey) {
             const randHex = '0x' + Math.floor(Math.random() * 65536).toString(16).toUpperCase().padStart(4, '0');
             teleKey.textContent = randHex;
@@ -6346,8 +6430,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const randPing = Math.floor(Math.random() * 15 + 8) + 'ms';
             telePing.textContent = randPing;
         }
-        */
-    }, 1000); // Diperlambat dari 300ms ke 1000ms dan isinya dimatikan
+    }, 300);
 
     // CSS ADJUSTMENT: Geser area scan (Video Container) sedikit ke atas
     if (videoContainer) {
