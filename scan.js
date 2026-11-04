@@ -2757,7 +2757,8 @@ const api = {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ 
-                    id_karyawan: karyawanId
+                    id_karyawan: karyawanId,
+                    from_portal: Boolean(window.IS_PORTAL_SCAN_MODE || new URLSearchParams(window.location.search).get('from') === 'portal')
                 })
             });
             if (!response.ok) throw new Error(`Server Error (${response.status})`);
@@ -2827,7 +2828,8 @@ async function loadLabeledImages() {
                 hasFace: !!item.face_descriptor // Flag punya wajah atau tidak
             };
 
-            // 2. Hanya masukkan ke Engine Deteksi jika punya data wajah
+            // 2. Hanya masukkan ke Engine Deteksi jika punya data wajah (dan jika dari akun Portal, kunci hanya ke ID pemilik akun)
+            if (window.PORTAL_LOCKED_EMPLOYEE_ID && String(item.id_karyawan).trim().toLowerCase() !== String(window.PORTAL_LOCKED_EMPLOYEE_ID).trim().toLowerCase()) return;
             if (item.face_descriptor) {
                 const rawData = typeof item.face_descriptor === 'string' ? JSON.parse(item.face_descriptor) : item.face_descriptor;
                 let float32Arrays = [];
@@ -3791,7 +3793,7 @@ async function processAttendance(karyawanId, imageBase64) {
                 </div>
             </div>
         `;
-        successOverlay.style.background = `rgba(4, 30, 20, 0.9)`;
+        successOverlay.style.background = `rgba(2, 24, 28, 0.92)`;
         successOverlay.style.opacity = 1;
     }
 
@@ -4391,7 +4393,7 @@ async function processAttendance(karyawanId, imageBase64) {
                 </div>
             `;
             // Latar belakang dikembalikan ke mode high-tech gelap (agar rumus fisika & nadi terlihat kontras)
-            successOverlay.style.backgroundImage = 'linear-gradient(rgba(5, 10, 20, 0.8), rgba(0, 0, 0, 0.95)), url("medis.jpg")';
+            successOverlay.style.backgroundImage = 'linear-gradient(rgba(2, 22, 28, 0.88), rgba(1, 9, 14, 0.96)), url("medis.jpg")';
             successOverlay.style.backgroundSize = 'cover'; // Restored
             successOverlay.style.backgroundPosition = 'center';
             successOverlay.style.backgroundRepeat = 'no-repeat';

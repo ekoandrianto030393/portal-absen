@@ -355,6 +355,20 @@ pool.getConnection((err, connection) => {
                         connection.query(createAbsensiSql, (err) => {
                             if (err) console.error('⚠️ Init Tabel Absensi:', err.message);
                             else {
+                                const createAksesScanPortalSql = `
+                                    CREATE TABLE IF NOT EXISTS akses_scan_portal (
+                                        id_karyawan VARCHAR(50) NOT NULL PRIMARY KEY,
+                                        aktif TINYINT(1) DEFAULT 0,
+                                        hari_diizinkan VARCHAR(100) DEFAULT '',
+                                        tanggal_khusus VARCHAR(20) DEFAULT NULL,
+                                        mode_kehadiran VARCHAR(30) DEFAULT 'SCAN_FULL_HADIR',
+                                        keterangan_default VARCHAR(255) DEFAULT 'Jadwal Libur Mingguan (Tetap Masuk via Portal)',
+                                        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+                                    ) ENGINE=InnoDB;
+                                `;
+                                connection.query(createAksesScanPortalSql, (errAkses) => {
+                                    if (errAkses) console.error('⚠️ Init Tabel Akses Scan Portal:', errAkses.message);
+                                });
                                 connection.query(createReqPasswordSql, (err) => {
                                     if (err) console.error('⚠️ Init Tabel Req Password:', err.message);
                                     
@@ -1002,9 +1016,9 @@ app.get('/api/karyawan/descriptors', (req, res) => {
 
     // UPDATE: Ambil data lengkap (id, jabatan, foto, username portal) agar dashboard & scan bisa menampilkan profil
     const sql = `
-        SELECT k.id_karyawan, k.nama, k.jabatan, k.foto, k.face_descriptor, k.no_urut, a.username 
+        SELECT k.id_karyawan, k.nama, k.jabatan, k.foto, k.face_descriptor, k.no_urut, (SELECT a.username FROM akun_pegawai a WHERE LOWER(TRIM(a.id_karyawan)) = LOWER(TRIM(k.id_karyawan)) LIMIT 1) AS username 
         FROM karyawan k 
-        LEFT JOIN akun_pegawai a ON LOWER(TRIM(k.id_karyawan)) = LOWER(TRIM(a.id_karyawan))
+
         ORDER BY k.no_urut ASC, k.nama ASC
     `;
 
@@ -1156,12 +1170,485 @@ app.put('/api/karyawan/:id/reset_biometric', authenticateToken, (req, res) => {
 // Endpoint: Hapus Karyawan (Beserta data absensinya karena CASCADE)
 app.delete('/api/karyawan/:id', authenticateToken, (req, res) => {
     const id = req.params.id;
-    pool.query('DELETE FROM karyawan WHERE id_karyawan = ?', [id], (err, result) => {
+    pool.query('DELETE FROM karyawan WHERE id_karyawan = ?', [id], async (err, result) => {
         if (err) return res.status(500).json({ success: false, message: err.message });
         if (result.affectedRows === 0) return res.status(404).json({ success: false, message: 'ID tidak ditemukan' });
         
         cache.del("api_karyawan_descriptors"); // [NEW] Invalidate cache
+
+        if (process.env.CLOUD_DB_HOST && !(process.env.DB_HOST || '').includes('aivencloud')) {
+            try {
+                const mysqlPromise = require('mysql2/promise');
+                const cloudDb = await mysqlPromise.createConnection({
+                    host: process.env.CLOUD_DB_HOST,
+                    port: process.env.CLOUD_DB_PORT,
+                    user: process.env.CLOUD_DB_USER,
+                    password: process.env.CLOUD_DB_PASS,
+                    database: process.env.CLOUD_DB_NAME,
+                    ssl: { rejectUnauthorized: false }
+                });
+                await cloudDb.query('DELETE FROM karyawan WHERE id_karyawan = ?', [id]);
+                await cloudDb.end();
+            } catch (e) {
+                console.error('⚠️ Hapus karyawan: gagal hapus di Cloud:', e.message);
+            }
+        }
+
         res.json({ success: true, message: 'Data karyawan dan absensi berhasil dihapus.' });
+    });
+});
+
+// =========================================================================
+// [NEW] SISTEM AKSES SCAN PORTAL ONLINE & JADWAL LIBUR MINGGUAN (TETAP MASUK)
+// =========================================================================
+const HARI_INDONESIA_LIST = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+
+function getLocalTodayInfo() {
+    const now = new Date();
+    const year = now.getFullYear();
+    const month = String(now.getMonth() + 1).padStart(2, '0');
+    const day = String(now.getDate()).padStart(2, '0');
+    const today = `${year}-${month}-${day}`;
+    const currentTime = now.toTimeString().split(' ')[0];
+    const dayIndex = now.getDay();
+    const dayName = HARI_INDONESIA_LIST[dayIndex];
+    let jamPulangEfektif = JAM_PULANG_START;
+    if (dayIndex === 5) jamPulangEfektif = JAM_PULANG_JUMAT;
+    else if (dayIndex === 6) jamPulangEfektif = JAM_PULANG_SABTU;
+    return { now, today, currentTime, dayIndex, dayName, jamPulangEfektif };
+}
+
+function isAksesScanAllowedToday(aksesRow, todayStr, dayName) {
+    if (!aksesRow || Number(aksesRow.aktif) !== 1) return false;
+    const tanggalKhusus = String(aksesRow.tanggal_khusus || '').trim();
+    if (tanggalKhusus && tanggalKhusus === todayStr) return true;
+
+    const rawHari = String(aksesRow.hari_diizinkan || '').trim();
+    if (!rawHari) return false;
+    const tokens = rawHari.split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
+    if (tokens.includes('semua') || tokens.includes('setiap hari') || tokens.includes('all')) return true;
+    return tokens.includes(String(dayName || '').toLowerCase());
+}
+
+async function replicateAksesScanToCloud(row) {
+    if (!process.env.CLOUD_DB_HOST || (process.env.DB_HOST || '').includes('aivencloud')) return;
+    try {
+        const mysqlPromise = require('mysql2/promise');
+        const cloudDb = await mysqlPromise.createConnection({
+            host: process.env.CLOUD_DB_HOST,
+            port: process.env.CLOUD_DB_PORT,
+            user: process.env.CLOUD_DB_USER,
+            password: process.env.CLOUD_DB_PASS,
+            database: process.env.CLOUD_DB_NAME,
+            ssl: { rejectUnauthorized: false },
+            dateStrings: true,
+            timezone: '+07:00'
+        });
+        await cloudDb.query(`
+            CREATE TABLE IF NOT EXISTS akses_scan_portal (
+                id_karyawan VARCHAR(50) NOT NULL PRIMARY KEY,
+                aktif TINYINT(1) DEFAULT 0,
+                hari_diizinkan VARCHAR(100) DEFAULT '',
+                tanggal_khusus VARCHAR(20) DEFAULT NULL,
+                mode_kehadiran VARCHAR(30) DEFAULT 'SCAN_FULL_HADIR',
+                keterangan_default VARCHAR(255) DEFAULT 'Jadwal Libur Mingguan (Tetap Masuk via Portal)',
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+            ) ENGINE=InnoDB
+        `);
+        await cloudDb.query(
+            `INSERT INTO akses_scan_portal (id_karyawan, aktif, hari_diizinkan, tanggal_khusus, mode_kehadiran, keterangan_default)
+             VALUES (?, ?, ?, ?, ?, ?)
+             ON DUPLICATE KEY UPDATE
+             aktif = VALUES(aktif),
+             hari_diizinkan = VALUES(hari_diizinkan),
+             tanggal_khusus = VALUES(tanggal_khusus),
+             mode_kehadiran = VALUES(mode_kehadiran),
+             keterangan_default = VALUES(keterangan_default)`,
+            [
+                row.id_karyawan,
+                Number(row.aktif) ? 1 : 0,
+                row.hari_diizinkan || '',
+                row.tanggal_khusus || null,
+                row.mode_kehadiran || 'SCAN_FULL_HADIR',
+                row.keterangan_default || 'Jadwal Libur Mingguan (Tetap Masuk via Portal)'
+            ]
+        );
+        await cloudDb.end();
+    } catch (e) {
+        console.error('⚠️ Replikasi akses_scan_portal ke Cloud gagal:', e.message);
+    }
+}
+
+async function replicateAbsensiRowToCloud(id_karyawan, tanggal, jam_masuk, jam_keluar, status, keterangan, telat_menit, psw_menit) {
+    if (!process.env.CLOUD_DB_HOST || (process.env.DB_HOST || '').includes('aivencloud')) return;
+    try {
+        const mysqlPromise = require('mysql2/promise');
+        const cloudDb = await mysqlPromise.createConnection({
+            host: process.env.CLOUD_DB_HOST,
+            port: process.env.CLOUD_DB_PORT,
+            user: process.env.CLOUD_DB_USER,
+            password: process.env.CLOUD_DB_PASS,
+            database: process.env.CLOUD_DB_NAME,
+            ssl: { rejectUnauthorized: false },
+            dateStrings: true,
+            timezone: '+07:00'
+        });
+        await cloudDb.query(
+            `INSERT INTO absensi (id_karyawan, tanggal, jam_masuk, jam_keluar, status, keterangan, telat_menit, psw_menit)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+             ON DUPLICATE KEY UPDATE
+             jam_masuk = COALESCE(VALUES(jam_masuk), jam_masuk),
+             jam_keluar = COALESCE(VALUES(jam_keluar), jam_keluar),
+             status = VALUES(status),
+             keterangan = VALUES(keterangan),
+             telat_menit = VALUES(telat_menit),
+             psw_menit = VALUES(psw_menit)`,
+            [id_karyawan, tanggal, jam_masuk, jam_keluar, status || 'HADIR', keterangan || null, telat_menit || 0, psw_menit || 0]
+        );
+        await cloudDb.end();
+    } catch (e) {
+        console.error('⚠️ Replikasi absensi ke Cloud gagal:', e.message);
+    }
+}
+
+function ensureAutoHadirForScheduledEmployees(callback) {
+    const { today, dayName, jamPulangEfektif } = getLocalTodayInfo();
+    pool.query('SELECT * FROM akses_scan_portal WHERE aktif = 1 AND mode_kehadiran = ?', ['AUTO_HADIR'], (err, rows) => {
+        if (err || !rows || rows.length === 0) {
+            if (callback) callback();
+            return;
+        }
+        const eligible = rows.filter(r => isAksesScanAllowedToday(r, today, dayName));
+        if (eligible.length === 0) {
+            if (callback) callback();
+            return;
+        }
+        let pending = eligible.length;
+        const doneOne = () => {
+            pending--;
+            if (pending <= 0 && callback) callback();
+        };
+        eligible.forEach(r => {
+            const ket = r.keterangan_default || `Hadir Otomatis (Jadwal Libur/Khusus Hari ${dayName})`;
+            pool.query('SELECT id_absensi FROM absensi WHERE id_karyawan = ? AND tanggal = ?', [r.id_karyawan, today], (errCheck, existRows) => {
+                if (errCheck || (existRows && existRows.length > 0)) {
+                    return doneOne();
+                }
+                const sqlIns = `INSERT INTO absensi (id_karyawan, tanggal, jam_masuk, jam_keluar, status, keterangan, telat_menit, psw_menit)
+                                VALUES (?, ?, ?, ?, 'HADIR', ?, 0, 0)`;
+                pool.query(sqlIns, [r.id_karyawan, today, JAM_KERJA_MULAI, jamPulangEfektif, ket], (errIns) => {
+                    if (!errIns) {
+                        cache.del("api_absensi_today");
+                        replicateAbsensiRowToCloud(r.id_karyawan, today, JAM_KERJA_MULAI, jamPulangEfektif, 'HADIR', ket, 0, 0);
+                    }
+                    doneOne();
+                });
+            });
+        });
+    });
+}
+
+// Endpoint: Ambil Daftar Pegawai beserta Konfigurasi Akses Scan Portal (Untuk Tabel di Dashboard Admin)
+app.get('/api/akses-scan-portal', (req, res) => {
+    ensureAutoHadirForScheduledEmployees(() => {
+        const { today, dayName } = getLocalTodayInfo();
+        const sql = `
+            SELECT 
+                k.id_karyawan,
+                k.nama,
+                k.jabatan,
+                k.no_urut,
+                k.face_descriptor IS NOT NULL AS has_biometric,
+                ap.username AS username_portal,
+                COALESCE(asp.aktif, 0) AS aktif,
+                COALESCE(asp.hari_diizinkan, '') AS hari_diizinkan,
+                asp.tanggal_khusus,
+                COALESCE(asp.mode_kehadiran, 'SCAN_FULL_HADIR') AS mode_kehadiran,
+                COALESCE(asp.keterangan_default, 'Jadwal Libur Mingguan (Tetap Masuk via Portal)') AS keterangan_default,
+                asp.updated_at,
+                ab.jam_masuk AS absen_hari_ini_masuk,
+                ab.jam_keluar AS absen_hari_ini_keluar,
+                ab.status AS absen_hari_ini_status,
+                ab.keterangan AS absen_hari_ini_keterangan
+            FROM karyawan k
+            LEFT JOIN akun_pegawai ap ON LOWER(TRIM(k.id_karyawan)) = LOWER(TRIM(ap.id_karyawan))
+            LEFT JOIN akses_scan_portal asp ON LOWER(TRIM(k.id_karyawan)) = LOWER(TRIM(asp.id_karyawan))
+            LEFT JOIN absensi ab ON LOWER(TRIM(k.id_karyawan)) = LOWER(TRIM(ab.id_karyawan)) AND ab.tanggal = ?
+            ORDER BY COALESCE(k.no_urut, 9999) ASC, k.nama ASC
+        `;
+        pool.query(sql, [today], (err, results) => {
+            if (err) return res.status(500).json({ success: false, message: err.message });
+            const seen = new Set();
+            const data = [];
+            (results || []).forEach(row => {
+                const key = String(row.id_karyawan || '').trim().toLowerCase();
+                if (!key || seen.has(key)) return;
+                seen.add(key);
+                const allowedToday = isAksesScanAllowedToday(row, today, dayName);
+                data.push({
+                    ...row,
+                    aktif: Number(row.aktif) === 1 ? 1 : 0,
+                    has_biometric: Boolean(row.has_biometric),
+                    allowed_today: allowedToday
+                });
+            });
+            res.json({
+                success: true,
+                today,
+                day_name: dayName,
+                data
+            });
+        });
+    });
+});
+
+// Endpoint: Simpan / Toggle Konfigurasi Akses Scan Portal (Klik Nama / Pilih Hari)
+app.post('/api/akses-scan-portal', (req, res) => {
+    const { id_karyawan, aktif, hari_diizinkan, tanggal_khusus, mode_kehadiran, keterangan_default } = req.body;
+    if (!id_karyawan) {
+        return res.status(400).json({ success: false, message: 'ID Karyawan wajib diisi.' });
+    }
+    const aktifVal = Number(aktif) ? 1 : 0;
+    const hariVal = String(hari_diizinkan || '').trim();
+    const tglVal = tanggal_khusus ? String(tanggal_khusus).trim() : null;
+    const modeVal = mode_kehadiran || 'SCAN_FULL_HADIR';
+    const ketVal = keterangan_default || 'Jadwal Libur Mingguan (Tetap Masuk via Portal)';
+
+    const sql = `
+        INSERT INTO akses_scan_portal (id_karyawan, aktif, hari_diizinkan, tanggal_khusus, mode_kehadiran, keterangan_default)
+        VALUES (?, ?, ?, ?, ?, ?)
+        ON DUPLICATE KEY UPDATE
+        aktif = VALUES(aktif),
+        hari_diizinkan = VALUES(hari_diizinkan),
+        tanggal_khusus = VALUES(tanggal_khusus),
+        mode_kehadiran = VALUES(mode_kehadiran),
+        keterangan_default = VALUES(keterangan_default)
+    `;
+    pool.query(sql, [id_karyawan, aktifVal, hariVal, tglVal, modeVal, ketVal], (err) => {
+        if (err) return res.status(500).json({ success: false, message: err.message });
+
+        const payload = {
+            id_karyawan,
+            aktif: aktifVal,
+            hari_diizinkan: hariVal,
+            tanggal_khusus: tglVal,
+            mode_kehadiran: modeVal,
+            keterangan_default: ketVal
+        };
+        replicateAksesScanToCloud(payload);
+
+        ensureAutoHadirForScheduledEmployees(() => {
+            const { today, dayName } = getLocalTodayInfo();
+            const allowedToday = isAksesScanAllowedToday(payload, today, dayName);
+            res.json({
+                success: true,
+                message: aktifVal
+                    ? `Akses scan.html Portal Online diaktifkan (${hariVal || tglVal || 'Belum pilih hari'}).`
+                    : `Akses scan.html Portal Online dinonaktifkan.`,
+                data: { ...payload, allowed_today: allowedToday, today, day_name: dayName }
+            });
+        });
+    });
+});
+
+// Endpoint: Cek Status Akses Scan Portal untuk Pegawai yang Login di Portal Online
+app.get('/api/pegawai/akses-scan/:id_karyawan', (req, res) => {
+    const id = req.params.id_karyawan;
+    ensureAutoHadirForScheduledEmployees(() => {
+        const { today, dayName } = getLocalTodayInfo();
+        const sql = `
+            SELECT 
+                k.id_karyawan, k.nama, k.jabatan,
+                COALESCE(asp.aktif, 0) AS aktif,
+                COALESCE(asp.hari_diizinkan, '') AS hari_diizinkan,
+                asp.tanggal_khusus,
+                COALESCE(asp.mode_kehadiran, 'SCAN_FULL_HADIR') AS mode_kehadiran,
+                COALESCE(asp.keterangan_default, 'Jadwal Libur Mingguan (Tetap Masuk via Portal)') AS keterangan_default,
+                ab.jam_masuk, ab.jam_keluar, ab.status AS status_absen_hari_ini
+            FROM karyawan k
+            LEFT JOIN akses_scan_portal asp ON LOWER(TRIM(k.id_karyawan)) = LOWER(TRIM(asp.id_karyawan))
+            LEFT JOIN absensi ab ON LOWER(TRIM(k.id_karyawan)) = LOWER(TRIM(ab.id_karyawan)) AND ab.tanggal = ?
+            WHERE LOWER(TRIM(k.id_karyawan)) = LOWER(TRIM(?))
+            LIMIT 1
+        `;
+        pool.query(sql, [today, id], (err, results) => {
+            if (err) return res.status(500).json({ success: false, message: err.message });
+            if (!results || results.length === 0) {
+                return res.status(404).json({ success: false, message: 'Pegawai tidak ditemukan.' });
+            }
+            const row = results[0];
+            const allowedToday = isAksesScanAllowedToday(row, today, dayName);
+            res.json({
+                success: true,
+                today,
+                day_name: dayName,
+                allowed_today: allowedToday,
+                aktif: Number(row.aktif) === 1,
+                hari_diizinkan: row.hari_diizinkan || '',
+                tanggal_khusus: row.tanggal_khusus || null,
+                mode_kehadiran: row.mode_kehadiran || 'SCAN_FULL_HADIR',
+                keterangan_default: row.keterangan_default || 'Jadwal Libur Mingguan (Tetap Masuk via Portal)',
+                nama: row.nama,
+                jabatan: row.jabatan,
+                absensi_hari_ini: row.jam_masuk ? {
+                    jam_masuk: row.jam_masuk,
+                    jam_keluar: row.jam_keluar,
+                    status: row.status_absen_hari_ini
+                } : null
+            });
+        });
+    });
+});
+
+// Pre-Handler Khusus: Intercept Absensi dari Jadwal Akses Scan Portal Online
+app.post('/api/absensi', (req, res, next) => {
+    const { id_karyawan, from_portal } = req.body;
+    if (!id_karyawan) return next();
+
+    const { now, today, currentTime, dayName, jamPulangEfektif } = getLocalTodayInfo();
+
+    pool.query('SELECT * FROM akses_scan_portal WHERE LOWER(TRIM(id_karyawan)) = LOWER(TRIM(?)) LIMIT 1', [id_karyawan], (errAkses, aksesRows) => {
+        if (errAkses) return next();
+        const aksesRow = (aksesRows && aksesRows.length > 0) ? aksesRows[0] : null;
+        const isAllowedPortalToday = isAksesScanAllowedToday(aksesRow, today, dayName);
+
+        // Jika bukan dari portal dan tidak sedang jadwal khusus hari ini, lanjutkan ke handler standar
+        if (!from_portal && !isAllowedPortalToday) {
+            return next();
+        }
+
+        pool.query('SELECT nama, jabatan FROM karyawan WHERE id_karyawan = ?', [id_karyawan], (errK, resultsK) => {
+            if (errK || !resultsK || resultsK.length === 0) return next();
+            const k = resultsK[0];
+
+            if (from_portal && !isAllowedPortalToday) {
+                return res.json({
+                    success: false,
+                    message: `Akses Scan Portal Online untuk ${k.nama} tidak dijadwalkan pada hari ${dayName}. Hubungi Admin.`,
+                    nama: k.nama,
+                    jabatan: k.jabatan,
+                    result_code: 'PORTAL_ACCESS_DENIED',
+                    statusColor: 'red'
+                });
+            }
+
+            pool.query('SELECT * FROM absensi WHERE id_karyawan = ? AND tanggal = ?', [id_karyawan, today], (errAbs, rows) => {
+                if (errAbs) return res.status(500).json({ success: false, message: errAbs.message });
+
+                const modeKehadiran = (aksesRow && aksesRow.mode_kehadiran) ? aksesRow.mode_kehadiran : 'SCAN_FULL_HADIR';
+                const ketJadwal = (aksesRow && aksesRow.keterangan_default) ? aksesRow.keterangan_default : `Hadir (Jadwal Scan Portal Hari ${dayName})`;
+
+                // MODE 1: SCAN_FULL_HADIR / AUTO_HADIR (1x Scan Wajah -> Langsung Tercatat Hadir Penuh Masuk & Pulang tanpa Telat/PSW)
+                if (modeKehadiran === 'SCAN_FULL_HADIR' || modeKehadiran === 'AUTO_HADIR') {
+                    const jamMasukJadwal = (currentTime < JAM_KERJA_MULAI) ? currentTime : JAM_KERJA_MULAI;
+                    if (rows.length === 0) {
+                        const sqlFull = `INSERT INTO absensi (id_karyawan, tanggal, jam_masuk, jam_keluar, status, keterangan, telat_menit, psw_menit)
+                                         VALUES (?, ?, ?, ?, 'HADIR', ?, 0, 0)`;
+                        return pool.query(sqlFull, [id_karyawan, today, jamMasukJadwal, jamPulangEfektif, ketJadwal], (errIns) => {
+                            if (errIns) return res.status(500).json({ success: false, message: errIns.message });
+                            cache.del("api_absensi_today");
+                            replicateAbsensiRowToCloud(id_karyawan, today, jamMasukJadwal, jamPulangEfektif, 'HADIR', ketJadwal, 0, 0);
+                            return res.json({
+                                success: true,
+                                message: `Absensi Jadwal Khusus Hari ${dayName} Berhasil Dicatat Penuh (Hadir).`,
+                                nama: k.nama,
+                                jabatan: k.jabatan,
+                                result_code: 'CHECK_IN_SUCCESS',
+                                statusColor: 'green',
+                                telat_menit: 0
+                            });
+                        });
+                    } else {
+                        const existing = rows[0];
+                        if (!existing.jam_keluar) {
+                            const sqlUpdFull = `UPDATE absensi SET jam_keluar = ?, status = 'HADIR', keterangan = ?, telat_menit = 0, psw_menit = 0 WHERE id_absensi = ?`;
+                            return pool.query(sqlUpdFull, [jamPulangEfektif, ketJadwal, existing.id_absensi], (errUpd) => {
+                                if (errUpd) return res.status(500).json({ success: false, message: errUpd.message });
+                                cache.del("api_absensi_today");
+                                replicateAbsensiRowToCloud(id_karyawan, today, existing.jam_masuk || jamMasukJadwal, jamPulangEfektif, 'HADIR', ketJadwal, 0, 0);
+                                return res.json({
+                                    success: true,
+                                    message: `Absensi Jadwal Khusus Hari ${dayName} Berhasil Dilengkapi (Hadir Penuh).`,
+                                    nama: k.nama,
+                                    jabatan: k.jabatan,
+                                    result_code: 'CHECK_OUT_SUCCESS',
+                                    statusColor: 'green',
+                                    psw_menit: 0
+                                });
+                            });
+                        } else {
+                            return res.json({
+                                success: false,
+                                message: `Kehadiran Jadwal Khusus Anda hari ini sudah tercatat penuh (${existing.jam_masuk} - ${existing.jam_keluar}).`,
+                                nama: k.nama,
+                                jabatan: k.jabatan,
+                                result_code: 'ALREADY_CHECKED_OUT',
+                                statusColor: 'yellow'
+                            });
+                        }
+                    }
+                }
+
+                // MODE 2: SCAN_NORMAL (2x Scan Masuk & Pulang via Portal Online tanpa blokir jam masuk & bebas telat)
+                if (rows.length === 0) {
+                    const insertSql = 'INSERT INTO absensi (id_karyawan, tanggal, jam_masuk, status, keterangan, telat_menit) VALUES (?, ?, ?, ?, ?, 0)';
+                    return pool.query(insertSql, [id_karyawan, today, currentTime, 'HADIR', ketJadwal], (errIns) => {
+                        if (errIns) return res.status(500).json({ success: false, message: errIns.message });
+                        cache.del("api_absensi_today");
+                        replicateAbsensiRowToCloud(id_karyawan, today, currentTime, null, 'HADIR', ketJadwal, 0, 0);
+                        return res.json({
+                            success: true,
+                            message: `Absensi Masuk Portal Online Berhasil.`,
+                            nama: k.nama,
+                            jabatan: k.jabatan,
+                            result_code: 'CHECK_IN_SUCCESS',
+                            statusColor: 'green',
+                            telat_menit: 0
+                        });
+                    });
+                } else {
+                    const dataAbsen = rows[0];
+                    if (dataAbsen.jam_keluar) {
+                        return res.json({
+                            success: false,
+                            message: `Anda sudah absen pulang hari ini pada jam ${dataAbsen.jam_keluar}.`,
+                            nama: k.nama,
+                            jabatan: k.jabatan,
+                            result_code: 'ALREADY_CHECKED_OUT',
+                            statusColor: 'yellow'
+                        });
+                    }
+                    const [h, m, s] = (dataAbsen.jam_masuk || '00:00:00').split(':');
+                    const waktuMasuk = new Date(now.getFullYear(), now.getMonth(), now.getDate(), h, m, s);
+                    if ((now - waktuMasuk) / 1000 < 60) {
+                        return res.json({
+                            success: false,
+                            message: `Anda baru saja Check-In. Tunggu 1 menit untuk Check-Out.`,
+                            nama: k.nama,
+                            jabatan: k.jabatan,
+                            result_code: 'ALREADY_CHECKED_IN',
+                            statusColor: 'yellow',
+                            jam_masuk: dataAbsen.jam_masuk
+                        });
+                    }
+                    const sqlUpdate = 'UPDATE absensi SET jam_keluar = ?, psw_menit = 0 WHERE id_absensi = ?';
+                    return pool.query(sqlUpdate, [currentTime, dataAbsen.id_absensi], (errUpd) => {
+                        if (errUpd) return res.status(500).json({ success: false, message: errUpd.message });
+                        cache.del("api_absensi_today");
+                        replicateAbsensiRowToCloud(id_karyawan, today, dataAbsen.jam_masuk, currentTime, 'HADIR', dataAbsen.keterangan || ketJadwal, 0, 0);
+                        return res.json({
+                            success: true,
+                            message: 'Absensi Pulang Portal Online Berhasil.',
+                            nama: k.nama,
+                            jabatan: k.jabatan,
+                            result_code: 'CHECK_OUT_SUCCESS',
+                            statusColor: 'green',
+                            psw_menit: 0
+                        });
+                    });
+                }
+            });
+        });
     });
 });
 
@@ -1418,12 +1905,37 @@ app.post('/api/absensi/manual', (req, res) => {
 // Endpoint: Hapus Absensi Harian
 app.delete('/api/absensi/:id', (req, res) => {
     const id = req.params.id;
-    pool.query('DELETE FROM absensi WHERE id_absensi = ?', [id], (err, result) => {
-        if (err) return res.status(500).json({ success: false, message: err.message });
-        if (result.affectedRows === 0) return res.status(404).json({ success: false, message: 'Data absensi tidak ditemukan' });
+    // [FIX] Ambil info id_karyawan & tanggal sebelum dihapus agar bisa disinkronkan ke Cloud
+    pool.query('SELECT id_karyawan, tanggal FROM absensi WHERE id_absensi = ?', [id], (err, rows) => {
+        const row = rows && rows[0];
         
-        cache.del("api_absensi_today"); // [NEW] Invalidate cache absensi
-        res.json({ success: true, message: 'Data absensi berhasil dihapus.' });
+        pool.query('DELETE FROM absensi WHERE id_absensi = ?', [id], async (err, result) => {
+            if (err) return res.status(500).json({ success: false, message: err.message });
+            if (result.affectedRows === 0) return res.status(404).json({ success: false, message: 'Data absensi tidak ditemukan' });
+            
+            cache.del("api_absensi_today"); // [NEW] Invalidate cache absensi
+            
+            // [FIX] Sinkronkan penghapusan data absensi ke Cloud (Aiven)
+            if (row && process.env.CLOUD_DB_HOST && !(process.env.DB_HOST || '').includes('aivencloud')) {
+                try {
+                    const mysqlPromise = require('mysql2/promise');
+                    const cloudDb = await mysqlPromise.createConnection({
+                        host: process.env.CLOUD_DB_HOST,
+                        port: process.env.CLOUD_DB_PORT,
+                        user: process.env.CLOUD_DB_USER,
+                        password: process.env.CLOUD_DB_PASS,
+                        database: process.env.CLOUD_DB_NAME,
+                        ssl: { rejectUnauthorized: false }
+                    });
+                    await cloudDb.query('DELETE FROM absensi WHERE id_karyawan = ? AND tanggal = ?', [row.id_karyawan, row.tanggal]);
+                    await cloudDb.end();
+                } catch (e) {
+                    console.error('⚠️ Hapus absensi: gagal sinkron hapus di Cloud:', e.message);
+                }
+            }
+
+            res.json({ success: true, message: 'Data absensi berhasil dihapus.' });
+        });
     });
 });
 
@@ -2134,6 +2646,253 @@ app.get('/api/pegawai/dashboard/today/:id', authenticateToken, (req, res) => {
     });
 });
 
+
+
+// ==========================================
+// API MANAJEMEN ENVIRONMENT (.ENV) DASHBOARD
+// ==========================================
+
+const ENV_FILE_PATH = path.join(__dirname, '.env');
+const ENV_BACKUP_PATH = path.join(__dirname, '.env.backup');
+
+// Kamus metadata konfigurasi .env untuk dashboard
+const ENV_DICTIONARY = {
+    'DB_HOST': { label: 'Host Database Lokal', category: 'Database Lokal', type: 'text', desc: 'Host/IP server database MySQL lokal (XAMPP)' },
+    'DB_PORT': { label: 'Port Database Lokal', category: 'Database Lokal', type: 'number', desc: 'Port MySQL lokal (default: 3306)' },
+    'DB_USER': { label: 'User Database Lokal', category: 'Database Lokal', type: 'text', desc: 'Username database lokal (default: root)' },
+    'DB_PASS': { label: 'Password Database Lokal', category: 'Database Lokal', type: 'password', isSecret: true, desc: 'Password MySQL lokal (kosongkan jika tanpa password)' },
+    'DB_NAME': { label: 'Nama Database Lokal', category: 'Database Lokal', type: 'text', desc: 'Nama database MySQL lokal sistem absensi' },
+
+    'CLOUD_DB_HOST': { label: 'Host Cloud Database (Aiven)', category: 'Database Cloud', type: 'text', desc: 'Host database cloud Aiven untuk sinkronisasi portal online' },
+    'CLOUD_DB_PORT': { label: 'Port Cloud Database (Aiven)', category: 'Database Cloud', type: 'number', desc: 'Port koneksi database cloud Aiven' },
+    'CLOUD_DB_USER': { label: 'User Cloud Database (Aiven)', category: 'Database Cloud', type: 'text', desc: 'Username admin database cloud Aiven' },
+    'CLOUD_DB_PASS': { label: 'Password Cloud Database (Aiven)', category: 'Database Cloud', type: 'password', isSecret: true, desc: 'Password akses database cloud Aiven' },
+    'CLOUD_DB_NAME': { label: 'Nama Cloud Database (Aiven)', category: 'Database Cloud', type: 'text', desc: 'Nama database default di cloud Aiven' },
+
+    'JAM_MASUK_START': { label: 'Jam Mulai Absen Masuk', category: 'Jam Operasional', type: 'time', desc: 'Waktu paling awal presensi masuk dibuka' },
+    'JAM_MASUK_END': { label: 'Batas Akhir Absen Masuk', category: 'Jam Operasional', type: 'time', desc: 'Batas paling akhir presensi masuk diperbolehkan' },
+    'JAM_KERJA_MULAI': { label: 'Jam Mulai Jam Kerja', category: 'Jam Operasional', type: 'time', desc: 'Waktu dimulainya jam kerja standar instansi' },
+    'BATAS_TELAT': { label: 'Batas Toleransi Terlambat', category: 'Jam Operasional', type: 'time', desc: 'Presensi masuk lewat dari jam ini dihitung terlambat' },
+    'JAM_PULANG_START': { label: 'Jam Pulang Normal (Senin-Kamis)', category: 'Jam Operasional', type: 'time', desc: 'Waktu mulai presensi pulang hari Senin s/d Kamis' },
+    'BATAS_MIN_PULANG': { label: 'Batas Min Pulang Cepat (PSW)', category: 'Jam Operasional', type: 'time', desc: 'Waktu minimal diperbolehkan presensi pulang lebih awal' },
+    'JAM_PULANG_JUMAT': { label: 'Jam Pulang Khusus Jumat', category: 'Jam Operasional', type: 'time', desc: 'Waktu mulai presensi pulang khusus hari Jumat' },
+    'JAM_PULANG_SABTU': { label: 'Jam Pulang Khusus Sabtu', category: 'Jam Operasional', type: 'time', desc: 'Waktu mulai presensi pulang khusus hari Sabtu' },
+    'AUTO_PULANG_DEFAULT': { label: 'Auto-Pulang Default (Senin-Kamis)', category: 'Jam Operasional', type: 'time', desc: 'Waktu sistem otomatis menutup absen jika lupa pulang' },
+    'AUTO_PULANG_DEFAULT_JUMAT': { label: 'Auto-Pulang Khusus Jumat', category: 'Jam Operasional', type: 'time', desc: 'Waktu otomatis absen pulang khusus hari Jumat' },
+    'AUTO_PULANG_DEFAULT_SABTU': { label: 'Auto-Pulang Khusus Sabtu', category: 'Jam Operasional', type: 'time', desc: 'Waktu otomatis absen pulang khusus hari Sabtu' },
+    'POTONGAN_LUPA_PULANG': { label: 'Potongan Jam Lupa Pulang', category: 'Jam Operasional', type: 'number', desc: 'Jumlah jam kerja dipotong jika pegawai lupa absen pulang' },
+
+    'ANTISPOOF_THRESHOLD': { label: 'Anti-Spoofing', category: 'Threshold', type: 'number', desc: 'Batas skor keaslian wajah (0.0 - 1.0). Rekomendasi: 0.3 - 0.5' },
+    'ANTISPOOF_REJECT_ENABLED': { label: 'Tolak Otomatis Wajah Spoofing', category: 'Threshold', type: 'boolean', desc: 'true = Tolak foto / layar HP langsung; false = Hanya catat di log' },
+    'FACE_MATCH_THRESHOLD': { label: 'Threshold Kecocokan Wajah', category: 'Threshold', type: 'number', desc: 'Toleransi kemiripan wajah InsightFace (Rekomendasi: 0.40 - 0.45)' },
+
+    'ELEVENLABS_API_KEY': { label: 'ElevenLabs API Key', category: 'API Eksternal', type: 'password', isSecret: true, desc: 'API Key suara AI ElevenLabs untuk audio sapaan' },
+    'ELEVENLABS_VOICE_ID': { label: 'ElevenLabs Voice ID', category: 'API Eksternal', type: 'text', desc: 'ID model karakter suara ElevenLabs' },
+    'CF_WORKER_TTS_URL': { label: 'Cloudflare Worker TTS URL', category: 'API Eksternal', type: 'text', desc: 'Endpoint Cloudflare Worker untuk audio ucapan alternatif' },
+
+    'ADMIN_USER': { label: 'Username Login Admin', category: 'Kredensial & Instansi', type: 'text', desc: 'Username utama untuk login ke Dashboard Admin' },
+    'ADMIN_PASS': { label: 'Password Login Admin', category: 'Kredensial & Instansi', type: 'password', isSecret: true, desc: 'Password utama untuk login ke Dashboard Admin' },
+    'JWT_SECRET': { label: 'JWT Secret Key', category: 'Kredensial & Instansi', type: 'password', isSecret: true, desc: 'Kunci enkripsi session login JSON Web Token' },
+    'NAMA_INSTANSI': { label: 'Nama Resmi Instansi', category: 'Kredensial & Instansi', type: 'text', desc: 'Nama resmi instansi yang muncul di seluruh sistem dan laporan' },
+    'LOKASI_INSTANSI': { label: 'Lokasi / Kabupaten Instansi', category: 'Kredensial & Instansi', type: 'text', desc: 'Nama daerah / kabupaten instansi' }
+};
+
+// 1. GET /api/env: Ambil data .env terstruktur & mentah
+app.get('/api/env', authenticateToken, (req, res) => {
+    try {
+        if (!fs.existsSync(ENV_FILE_PATH)) {
+            return res.status(404).json({ success: false, message: 'File .env tidak ditemukan.' });
+        }
+
+        const rawContent = fs.readFileSync(ENV_FILE_PATH, 'utf8');
+        const lines = rawContent.split(/\r?\n/);
+        const items = [];
+        let currentComment = '';
+
+        for (let i = 0; i < lines.length; i++) {
+            const line = lines[i].trim();
+            if (!line) {
+                currentComment = '';
+                continue;
+            }
+            if (line.startsWith('#')) {
+                const commentText = line.replace(/^#+\s*/, '').trim();
+                currentComment = currentComment ? currentComment + ' | ' + commentText : commentText;
+                continue;
+            }
+
+            const match = lines[i].match(/^\s*([A-Za-z0-9_]+)\s*=\s*(.*)$/);
+            if (match) {
+                const key = match[1];
+                let val = match[2].trim();
+                if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
+                    val = val.substring(1, val.length - 1);
+                }
+
+                const dict = ENV_DICTIONARY[key] || {};
+                let category = dict.category || 'Kustom / Tambahan';
+                if (!dict.category && currentComment) {
+                    if (/database|mysql/i.test(currentComment)) category = 'Database Lokal';
+                    else if (/jam|waktu|absen/i.test(currentComment)) category = 'Jam Operasional';
+                    else if (/spoof|wajah|ai|threshold/i.test(currentComment)) category = 'Threshold';
+                }
+
+                items.push({
+                    key,
+                    value: val,
+                    label: dict.label || key,
+                    category,
+                    type: dict.type || (val === 'true' || val === 'false' ? 'boolean' : (/^\d{2}:\d{2}(:\d{2})?$/.test(val) ? 'time' : (!isNaN(val) && val !== '' ? 'number' : 'text'))),
+                    isSecret: Boolean(dict.isSecret || /pass|secret|key|token/i.test(key)),
+                    desc: dict.desc || currentComment || 'Variabel konfigurasi sistem',
+                    lineNum: i + 1
+                });
+                currentComment = '';
+            }
+        }
+
+        const stats = fs.statSync(ENV_FILE_PATH);
+        const hasBackup = fs.existsSync(ENV_BACKUP_PATH);
+
+        res.json({
+            success: true,
+            raw: rawContent,
+            items,
+            hasBackup,
+            lastModified: stats.mtime,
+            filePath: ENV_FILE_PATH
+        });
+    } catch (e) {
+        console.error('Error membaca .env:', e);
+        res.status(500).json({ success: false, message: e.message });
+    }
+});
+
+// 2. POST /api/env: Simpan perubahan .env (Mendukung mode tabel & mode teks mentah)
+app.post('/api/env', authenticateToken, (req, res) => {
+    try {
+        const { raw, updates, items } = req.body;
+
+        // Buat backup terlebih dahulu jika file ada
+        if (fs.existsSync(ENV_FILE_PATH)) {
+            fs.copyFileSync(ENV_FILE_PATH, ENV_BACKUP_PATH);
+        }
+
+        let newContent = '';
+
+        if (typeof raw === 'string') {
+            // Mode Teks Mentah (Raw)
+            newContent = raw;
+        } else {
+            // Mode Update Key-Value
+            const currentRaw = fs.existsSync(ENV_FILE_PATH) ? fs.readFileSync(ENV_FILE_PATH, 'utf8') : '';
+            const lines = currentRaw.split(/\r?\n/);
+            const updateMap = {};
+
+            if (updates && typeof updates === 'object') {
+                Object.keys(updates).forEach(k => { updateMap[k] = String(updates[k]); });
+            } else if (Array.isArray(items)) {
+                items.forEach(it => { if (it && it.key) updateMap[it.key] = String(it.value ?? ''); });
+            }
+
+            const handledKeys = new Set();
+            const newLines = lines.map(line => {
+                const match = line.match(/^\s*([A-Za-z0-9_]+)\s*=\s*(.*)$/);
+                if (match) {
+                    const key = match[1];
+                    if (updateMap.hasOwnProperty(key)) {
+                        handledKeys.add(key);
+                        let val = updateMap[key];
+                        // Sanitasi nilai jika ada spasi dan bukan kutip
+                        if (val.includes(' ') && !val.startsWith('"') && !val.endsWith('"')) {
+                            val = `"${val}"`;
+                        }
+                        return `${key}=${val}`;
+                    }
+                }
+                return line;
+            });
+
+            // Tambahkan variabel baru yang belum ada di file
+            const newKeys = Object.keys(updateMap).filter(k => !handledKeys.has(k));
+            if (newKeys.length > 0) {
+                newLines.push('');
+                newLines.push('# --- VARIABEL TAMBAHAN BARU ---');
+                newKeys.forEach(k => {
+                    let val = updateMap[k];
+                    if (val.includes(' ') && !val.startsWith('"') && !val.endsWith('"')) {
+                        val = `"${val}"`;
+                    }
+                    newLines.push(`${k}=${val}`);
+                });
+            }
+
+            newContent = newLines.join('\r\n');
+        }
+
+        fs.writeFileSync(ENV_FILE_PATH, newContent, 'utf8');
+
+        // Segarkan process.env di memori Node.js saat ini
+        try {
+            const parsed = require('dotenv').parse(newContent);
+            Object.keys(parsed).forEach(k => {
+                process.env[k] = parsed[k];
+            });
+            console.log('✅ Variabel .env berhasil disegarkan di memori Node.js.');
+        } catch (parseErr) {
+            console.warn('⚠️ Gagal parse ulang dotenv:', parseErr.message);
+        }
+
+        res.json({
+            success: true,
+            message: 'File .env berhasil disimpan! Cadangan dibuat di .env.backup.',
+            hasBackup: true
+        });
+    } catch (e) {
+        console.error('Error menyimpan .env:', e);
+        res.status(500).json({ success: false, message: e.message });
+    }
+});
+
+// 3. POST /api/env/restore-backup: Pulihkan dari .env.backup
+app.post('/api/env/restore-backup', authenticateToken, (req, res) => {
+    try {
+        if (!fs.existsSync(ENV_BACKUP_PATH)) {
+            return res.status(404).json({ success: false, message: 'File cadangan (.env.backup) tidak ditemukan.' });
+        }
+
+        const backupContent = fs.readFileSync(ENV_BACKUP_PATH, 'utf8');
+        fs.writeFileSync(ENV_FILE_PATH, backupContent, 'utf8');
+
+        // Segarkan process.env
+        const parsed = require('dotenv').parse(backupContent);
+        Object.keys(parsed).forEach(k => {
+            process.env[k] = parsed[k];
+        });
+
+        res.json({
+            success: true,
+            message: 'File .env berhasil dipulihkan dari cadangan (.env.backup).'
+        });
+    } catch (e) {
+        console.error('Error memulihkan .env:', e);
+        res.status(500).json({ success: false, message: e.message });
+    }
+});
+
+// 4. POST /api/env/restart-server: Restart proses Node.js dengan aman
+app.post('/api/env/restart-server', authenticateToken, (req, res) => {
+    res.json({
+        success: true,
+        message: 'Perintah restart diterima. Server Node.js sedang restart dan akan aktif kembali dalam beberapa detik...'
+    });
+
+    setTimeout(() => {
+        console.log('\n🔄 [SERVER RESTART] Perintah restart dari Dashboard Admin diterima.');
+        console.log('   Mematikan proses Node.js agar script guardian (START_NODEJS_ONLY.bat) memuat ulang dengan .env terbaru...');
+        process.exit(0);
+    }, 600);
+});
 
 // Jalankan Server
 app.listen(port, () => {

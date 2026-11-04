@@ -7,7 +7,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700;900&family=Cinzel:wght@700;800;900&display=swap" rel="stylesheet">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#172554">
+    <meta name="theme-color" content="#020e14">
     <link rel="manifest" href="/manifest.json">
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MTIgNTEyIj48cGF0aCBmaWxsPSIjMTBCOTgxIiBkPSJNMjU2IDMyQzExNC42IDMyIDAgMTQ2LjYgMCAyODh2MTkyYzAgMTcuNyAxNC4zIDMyIDMyIDMySDQ4MGMxNy43IDAgMzItMTQuMyAzMi0zMlYyODhjMC0xNDEuNC0xMTQuNi0yNTYtMjU2LTI1NnpNMTEyIDM1MmMtMTcuNyAwLTMyLTE0LjMtMzItMzJWMjI0YzAtMTcuNyAxNC4zLTMyIDMyLTMyczMyIDE0LjMgMzIgMzJ2OTZjMCAxNy43LTE0LjMgMzItMzIgMzJ6bTE0NC0xNDR2OTZjMCAxNy43LTE0LjMgMzItMzIgMzJzLTMyLTE0LjMtMzItMzJWMjA4YzAtMTcuNyAxNC4zLTMyIDMyLTMyczMyIDE0LjMgMzIgMzJ6bTE0NCAxNDRjLTE3LjcgMC0zMi0xNC4zLTMyLTMyVjI1NmMwLTE3LjcgMTQuMy0zMiAzMi0zMnMzMiAxNC4zIDMyIDMyOThjMCAxNy43LTE0LjMgMzItMzIgMzJ6Ii8+PC9zdmc+">
     <title>Gerbang Biometrik - <span class="dynamic-instansi-nama">Puskesmas Wana</span></title>
@@ -130,32 +130,61 @@
         animation: breathingGlow 3s ease-in-out infinite;
     }
 
-    /* Diamond Dot Pattern Watermark */
+    /* === GOD-TIER BIOMETRIC MATRIX & CONSTELLATION WATERMARK === */
     .bg-watermark {
+        position: relative;
+    }
+    .bg-watermark::before {
+        content: '';
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        z-index: 0;
         background-image: 
-            radial-gradient(rgba(218, 165, 32, 0.04) 1px, transparent 1px),
-            radial-gradient(rgba(255, 215, 0, 0.025) 1px, transparent 1px);
-        background-size: 50px 50px, 25px 25px;
-        background-position: 0 0, 12.5px 12.5px;
+            /* Luminous Emerald Cyber Dots */
+            radial-gradient(circle at 50% 50%, rgba(16, 185, 129, 0.22) 1.2px, transparent 1.2px),
+            /* Cyber Cyan Grid Crosses */
+            radial-gradient(circle at 0% 0%, rgba(6, 182, 212, 0.16) 1.5px, transparent 1.5px),
+            /* Imperial Gold Stardust Intersections */
+            radial-gradient(circle at 100% 100%, rgba(245, 158, 11, 0.12) 1px, transparent 1px),
+            /* Micro Precision Matrix Coordinates */
+            linear-gradient(to right, rgba(20, 184, 166, 0.04) 1px, transparent 1px),
+            linear-gradient(to bottom, rgba(20, 184, 166, 0.04) 1px, transparent 1px);
+        background-size: 36px 36px, 72px 72px, 72px 72px, 72px 72px;
+        background-position: 0 0, 18px 18px, 36px 36px, 0 0;
+        mask-image: radial-gradient(ellipse 92% 88% at 50% 48%, black 45%, rgba(0,0,0,0.45) 75%, transparent 100%);
+        -webkit-mask-image: radial-gradient(ellipse 92% 88% at 50% 48%, black 45%, rgba(0,0,0,0.45) 75%, transparent 100%);
     }
 
-    /* === PREMIUM EMERALD GREEN BACKGROUND === */
+    /* === GOD-TIER SOVEREIGN EMERALD & CELESTIAL AURORA BACKGROUND === */
     body {
         font-family: 'Outfit', sans-serif;
-        background-color: #1e3a8a;
+        background-color: #01080b;
         background-image:
-            /* Soft emerald bloom top-left */
-            radial-gradient(ellipse 65% 50% at 8% 12%, rgba(59, 130, 246, 0.25) 0%, transparent 65%),
-            /* Deep forest glow bottom-right */
-            radial-gradient(ellipse 55% 50% at 92% 88%, rgba(23, 37, 84, 0.6) 0%, transparent 60%),
-            /* Center jade bloom */
-            radial-gradient(ellipse 70% 35% at 50% 45%, rgba(37, 99, 235, 0.25) 0%, transparent 70%),
-            /* Teal accent top-right */
-            radial-gradient(ellipse 35% 25% at 82% 8%, rgba(96, 165, 250, 0.2) 0%, transparent 55%),
-            /* Subtle mint highlight center-top */
-            radial-gradient(ellipse 40% 30% at 50% 10%, rgba(147, 197, 253, 0.12) 0%, transparent 50%),
-            /* Premium emerald base gradient */
-            linear-gradient(160deg, #172554 0%, #1e3a8a 18%, #1e40af 35%, #1d4ed8 50%, #1e40af 65%, #1e3a8a 82%, #172554 100%);
+            /* 1. Luminous Royal Emerald Bloom (Top-Left / behind header & left stats) */
+            radial-gradient(ellipse 85% 60% at 8% 10%, rgba(5, 150, 105, 0.35) 0%, rgba(4, 120, 87, 0.18) 40%, transparent 70%),
+            /* 2. Electric Cyber Cyan & Azure Flare (Top-Right / behind Hadir panel) */
+            radial-gradient(ellipse 75% 55% at 92% 12%, rgba(6, 182, 212, 0.28) 0%, rgba(14, 116, 144, 0.16) 40%, transparent 68%),
+            /* 3. Deep Jade Core Nebula (Center / behind biometric camera feed) */
+            radial-gradient(ellipse 70% 45% at 50% 48%, rgba(16, 185, 129, 0.18) 0%, rgba(13, 148, 136, 0.12) 35%, transparent 75%),
+            /* 4. Imperial Gold Stardust Crown Aura (Top Center / under Puskesmas Wana title) */
+            radial-gradient(ellipse 55% 25% at 50% 2%, rgba(245, 158, 11, 0.18) 0%, rgba(217, 119, 6, 0.08) 35%, transparent 65%),
+            /* 5. Deep Abyssal Teal Pool (Bottom-Left / behind footer marquee & lower widgets) */
+            radial-gradient(ellipse 65% 50% at 18% 92%, rgba(4, 120, 87, 0.22) 0%, rgba(6, 78, 59, 0.12) 50%, transparent 70%),
+            /* 6. Cosmic Sapphire Velvet Bloom (Bottom-Right / corner profile card area) */
+            radial-gradient(ellipse 65% 50% at 86% 90%, rgba(2, 132, 199, 0.20) 0%, rgba(3, 105, 161, 0.10) 45%, transparent 65%),
+            /* 7. Master Atmospheric Vignette (Soft dark border focus) */
+            radial-gradient(ellipse 100% 100% at 50% 50%, transparent 50%, rgba(1, 6, 9, 0.75) 100%),
+            /* 8. Multi-Stop Sovereign Base Gradient */
+            linear-gradient(155deg, 
+                #01090d 0%, 
+                #02181b 15%, 
+                #032629 32%, 
+                #042d2a 50%, 
+                #03262c 68%, 
+                #02181f 85%, 
+                #01070a 100%
+            );
         color: #ffffff;
         margin: 0;
         overflow: hidden;
@@ -246,9 +275,10 @@
     }
     .ambient-particle {
         position: fixed;
-        width: 2px;
-        height: 2px;
-        background: radial-gradient(circle, rgba(96, 165, 250, 0.8), rgba(59, 130, 246, 0.4), transparent);
+        width: 2.5px;
+        height: 2.5px;
+        background: radial-gradient(circle, rgba(52, 211, 153, 0.95), rgba(6, 182, 212, 0.5), transparent);
+        box-shadow: 0 0 8px rgba(52, 211, 153, 0.8), 0 0 16px rgba(6, 182, 212, 0.4);
         border-radius: 50%;
         pointer-events: none;
         z-index: 1;
@@ -601,13 +631,6 @@
             radial-gradient(circle at 90% 100%, rgba(217, 70, 239, 0.25) 0%, transparent 60%),
             rgba(15, 10, 25, 0.5) !important;
     }
-        backdrop-filter: blur(24px) saturate(150%) !important;
-        -webkit-backdrop-filter: blur(24px) saturate(150%) !important;
-        border-radius: 24px !important;
-        border: 1px solid rgba(255, 255, 255, 0.03) !important;
-        position: relative;
-        overflow: hidden;
-    }
     
     /* Subtle inner noise texture */
     #cuti-panel::after, #dl-panel::after, #hadir-panel::after {
@@ -769,52 +792,69 @@
         animation: footerTicker 40s linear infinite;
     }
 
-    /* ===== LIVING BACKGROUND BLOBS ===== */
+    /* ===== LIVING BACKGROUND BLOBS (GOD-TIER CELESTIAL AURORA) ===== */
     @keyframes auroraFloat1 {
-        0%   { transform: translate(0px, 0px) scale(1) rotate(0deg); }
-        25%  { transform: translate(40px, -60px) scale(1.08) rotate(5deg); }
-        50%  { transform: translate(-30px, 30px) scale(0.95) rotate(-3deg); }
-        75%  { transform: translate(20px, 50px) scale(1.05) rotate(2deg); }
-        100% { transform: translate(0px, 0px) scale(1) rotate(0deg); }
+        0%   { transform: translate3d(0, 0, 0) scale(1) rotate(0deg); }
+        33%  { transform: translate3d(45px, -50px, 0) scale(1.15) rotate(6deg); }
+        66%  { transform: translate3d(-35px, 35px, 0) scale(0.92) rotate(-4deg); }
+        100% { transform: translate3d(0, 0, 0) scale(1) rotate(0deg); }
     }
     @keyframes auroraFloat2 {
-        0%   { transform: translate(0px, 0px) scale(1); opacity: 0.10; }
-        33%  { transform: translate(-50px, 40px) scale(1.1); opacity: 0.16; }
-        66%  { transform: translate(30px, -40px) scale(0.9); opacity: 0.07; }
-        100% { transform: translate(0px, 0px) scale(1); opacity: 0.10; }
+        0%   { transform: translate3d(0, 0, 0) scale(1) rotate(0deg); opacity: 0.22; }
+        33%  { transform: translate3d(-55px, 45px, 0) scale(1.18) rotate(-6deg); opacity: 0.35; }
+        66%  { transform: translate3d(35px, -35px, 0) scale(0.90) rotate(5deg); opacity: 0.18; }
+        100% { transform: translate3d(0, 0, 0) scale(1) rotate(0deg); opacity: 0.22; }
     }
     @keyframes auroraFloat3 {
-        0%   { transform: translate(0px, 0px) scale(1); }
-        40%  { transform: translate(60px, 30px) scale(1.12); }
-        80%  { transform: translate(-20px, -50px) scale(0.92); }
-        100% { transform: translate(0px, 0px) scale(1); }
+        0%   { transform: translate3d(0, 0, 0) scale(1); }
+        40%  { transform: translate3d(50px, 45px, 0) scale(1.20); }
+        80%  { transform: translate3d(-40px, -45px, 0) scale(0.88); }
+        100% { transform: translate3d(0, 0, 0) scale(1); }
+    }
+    @keyframes auroraFloat4 {
+        0%   { transform: translate3d(0, 0, 0) scale(1); opacity: 0.14; }
+        50%  { transform: translate3d(30px, -40px, 0) scale(1.22); opacity: 0.26; }
+        100% { transform: translate3d(0, 0, 0) scale(1); opacity: 0.14; }
     }
     .aurora-blob-1 {
         position: fixed; pointer-events: none; z-index: 0;
-        width: 650px; height: 450px;
-        top: -120px; left: -180px;
-        background: radial-gradient(ellipse, rgba(59, 130, 246, 0.12) 0%, transparent 70%);
+        width: 750px; height: 550px;
+        top: -140px; left: -140px;
+        background: radial-gradient(ellipse at center, rgba(16, 185, 129, 0.35) 0%, rgba(5, 150, 105, 0.20) 40%, transparent 70%);
         border-radius: 50%;
-        animation: auroraFloat1 25s ease-in-out infinite;
-        filter: blur(50px);
+        animation: auroraFloat1 24s ease-in-out infinite;
+        filter: blur(75px);
+        will-change: transform;
     }
     .aurora-blob-2 {
         position: fixed; pointer-events: none; z-index: 0;
-        width: 550px; height: 550px;
-        bottom: -180px; right: -120px;
-        background: radial-gradient(ellipse, rgba(37, 99, 235, 0.08) 0%, transparent 70%);
+        width: 700px; height: 600px;
+        top: -80px; right: -160px;
+        background: radial-gradient(ellipse at center, rgba(6, 182, 212, 0.30) 0%, rgba(14, 116, 144, 0.18) 45%, transparent 70%);
         border-radius: 50%;
-        animation: auroraFloat2 30s ease-in-out infinite;
-        filter: blur(60px);
+        animation: auroraFloat2 28s ease-in-out infinite;
+        filter: blur(80px);
+        will-change: transform;
     }
     .aurora-blob-3 {
         position: fixed; pointer-events: none; z-index: 0;
-        width: 450px; height: 350px;
-        top: 35%; right: 3%;
-        background: radial-gradient(ellipse, rgba(96, 165, 250, 0.06) 0%, transparent 70%);
+        width: 650px; height: 500px;
+        bottom: -150px; left: 22%;
+        background: radial-gradient(ellipse at center, rgba(20, 184, 166, 0.26) 0%, rgba(15, 118, 110, 0.14) 50%, transparent 70%);
         border-radius: 50%;
-        animation: auroraFloat3 20s ease-in-out infinite;
-        filter: blur(45px);
+        animation: auroraFloat3 25s ease-in-out infinite;
+        filter: blur(80px);
+        will-change: transform;
+    }
+    .aurora-blob-4 {
+        position: fixed; pointer-events: none; z-index: 0;
+        width: 520px; height: 420px;
+        top: 28%; left: 34%;
+        background: radial-gradient(ellipse at center, rgba(245, 158, 11, 0.15) 0%, rgba(16, 185, 129, 0.12) 40%, transparent 70%);
+        border-radius: 50%;
+        animation: auroraFloat4 20s ease-in-out infinite;
+        filter: blur(70px);
+        will-change: transform;
     }
 
     /* ===== SCAN LINE EFFECT (CRT Premium) ===== */
@@ -990,21 +1030,13 @@
         text-shadow: 0 0 12px rgba(255, 215, 0, 0.7);
         box-shadow: 0 0 18px rgba(218, 165, 32, 0.12);
         animation: breathingGlow 3s ease-in-out infinite;
-    /* === PERFORMANCE OPTIMIZATION: DISABLE ALL ANIMATIONS === */
-    * {
-        animation: none !important;
-        /* transition-duration: 0.1s !important; */
     }
     
-    /* [RESTORED] Pengecualian: Biarkan Auto-scroll roster tetap berjalan sesuai permintaan */
-    .roster-ticker-container, .roster-ticker-container * {
-        animation: inherit !important;
-    }
+    /* Hardware accelerated smooth ticker */
     #personnelRoster { animation: rosterTickerVertical 30s linear infinite !important; }
     #dlRoster { animation: rosterTickerVertical 30s linear infinite !important; }
     #cutiRoster { animation: rosterTickerVertical 18s linear infinite !important; }
     .roster-ticker-container:hover > div { animation-play-state: paused !important; }
-    /* Removed rule disabling animations for .roster-ticker-container, #personnelRoster, #dlRoster, #cutiRoster */
 </style>
 
 </head>
@@ -1639,6 +1671,100 @@
             
             runBoot();
         });
+    </script>
+    <!-- [NEW] Topbar & Proteksi Akses Khusus Saat Dibuka dari Portal Online -->
+    <div id="portal-mode-topbar" class="hidden fixed top-3 left-1/2 -translate-x-1/2 z-[9990] w-[95%] max-w-3xl rounded-2xl px-4 py-2.5 border border-amber-400/60 shadow-[0_12px_35px_rgba(0,0,0,0.75)] flex flex-wrap items-center justify-between gap-2 text-white" style="background: linear-gradient(135deg, rgba(6,78,59,0.95) 0%, rgba(15,23,42,0.95) 100%); backdrop-filter: blur(16px);">
+        <div class="flex items-center gap-3 min-w-0">
+            <div class="w-9 h-9 rounded-xl bg-amber-400/20 border border-amber-300/50 flex items-center justify-center text-amber-300 shrink-0">
+                <i class="fa-solid fa-id-card-clip"></i>
+            </div>
+            <div class="min-w-0">
+                <div class="flex items-center gap-2">
+                    <span id="portal-topbar-name" class="font-extrabold text-xs md:text-sm text-white truncate">Pegawai Portal</span>
+                    <span id="portal-topbar-badge" class="px-2 py-0.5 rounded-full bg-emerald-500/30 border border-emerald-400/50 text-[10px] font-black text-emerald-200 uppercase">Jadwal Aktif</span>
+                </div>
+                <p id="portal-topbar-sub" class="text-[10px] text-amber-200/90 truncate">Arahkan wajah ke kamera — 1x Scan otomatis tercatat Hadir Penuh tanpa input manual</p>
+            </div>
+        </div>
+        <a href="portal.html" class="px-3.5 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs uppercase tracking-wider shadow-md transition-all flex items-center gap-1.5 shrink-0">
+            <i class="fa-solid fa-arrow-left"></i> Kembali ke Portal
+        </a>
+    </div>
+
+    <div id="portal-access-denied-overlay" class="hidden fixed inset-0 z-[10000] bg-slate-950/95 backdrop-blur-xl flex items-center justify-center p-4">
+        <div class="max-w-md w-full rounded-3xl p-6 border border-rose-500/40 text-center text-white shadow-2xl" style="background: linear-gradient(145deg, #0f172a 0%, #1e1b4b 50%, #020617 100%);">
+            <div class="w-16 h-16 mx-auto rounded-2xl bg-rose-500/20 border border-rose-400/40 flex items-center justify-center text-3xl text-rose-400 mb-4">
+                <i class="fa-solid fa-lock"></i>
+            </div>
+            <h2 id="portal-denied-title" class="text-lg font-black text-white uppercase tracking-wide">Akses Scan.html Tidak Aktif Hari Ini</h2>
+            <p id="portal-denied-desc" class="text-xs text-slate-300 mt-2 leading-relaxed">
+                Fitur <b>scan.html</b> pada Portal Online hanya muncul bagi pegawai yang dipilih oleh Admin pada hari jadwal libur/khususnya.
+            </p>
+            <div class="mt-6 flex flex-col gap-2">
+                <a href="portal.html" class="w-full py-3 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 text-white font-black text-xs uppercase tracking-widest shadow-lg hover:opacity-95 transition-all">
+                    <i class="fa-solid fa-arrow-left mr-1.5"></i> Kembali ke Akun Portal Pegawai
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        (function initPortalScanGuard() {
+            const params = new URLSearchParams(window.location.search);
+            const isFromPortalParam = params.get('from') === 'portal';
+            const isPortalFolder = Boolean(window.IS_PORTAL_SCAN_MODE) || isFromPortalParam;
+            if (!isPortalFolder) return;
+
+            window.IS_PORTAL_SCAN_MODE = true;
+            const rawSession = localStorage.getItem('pegawai_session');
+            if (!rawSession) {
+                const overlay = document.getElementById('portal-access-denied-overlay');
+                const titleEl = document.getElementById('portal-denied-title');
+                const descEl = document.getElementById('portal-denied-desc');
+                if (titleEl) titleEl.textContent = 'Silakan Login ke Portal Pegawai';
+                if (descEl) descEl.innerHTML = 'Untuk menggunakan fitur <b>scan.html</b> di Portal Online, Anda wajib login terlebih dahulu melalui akun Portal Pegawai masing-masing.';
+                if (overlay) overlay.classList.remove('hidden');
+                return;
+            }
+
+            try {
+                const user = JSON.parse(rawSession);
+                if (!user || !user.id_karyawan) throw new Error('Sesi tidak valid');
+                window.PORTAL_LOCKED_EMPLOYEE_ID = user.id_karyawan;
+
+                fetch('/api/pegawai/akses-scan/' + encodeURIComponent(user.id_karyawan) + '?_t=' + Date.now())
+                    .then(r => r.json())
+                    .then(json => {
+                        if (!json.success || !json.allowed_today) {
+                            const overlay = document.getElementById('portal-access-denied-overlay');
+                            const titleEl = document.getElementById('portal-denied-title');
+                            const descEl = document.getElementById('portal-denied-desc');
+                            if (titleEl) titleEl.textContent = 'Fitur Scan.html Tidak Dijadwalkan Hari Ini';
+                            if (descEl) {
+                                descEl.innerHTML = `Halo <b>${user.nama || user.id_karyawan}</b>, fitur <code class="text-amber-300">scan.html</code> di Portal Online hanya muncul bagi pegawai yang diaktifkan oleh Admin pada hari tertentu.<br><br>Status Anda hari <b>${json.day_name || 'ini'}</b>: <span class="text-rose-400 font-bold">Tidak Terjadwal Scan Online</span>.`;
+                            }
+                            if (overlay) overlay.classList.remove('hidden');
+                            if (typeof stopCamera === 'function') stopCamera();
+                        } else {
+                            const topbar = document.getElementById('portal-mode-topbar');
+                            const nameEl = document.getElementById('portal-topbar-name');
+                            const badgeEl = document.getElementById('portal-topbar-badge');
+                            const subEl = document.getElementById('portal-topbar-sub');
+                            if (nameEl) nameEl.textContent = `${user.nama} (${user.id_karyawan})`;
+                            if (badgeEl) badgeEl.textContent = `Jadwal Hari ${json.day_name} Aktif`;
+                            if (subEl) {
+                                subEl.textContent = json.mode_kehadiran === 'SCAN_FULL_HADIR'
+                                    ? 'Jadwal Libur Mingguan (Tetap Masuk): Cukup 1x Scan Wajah = Otomatis Hadir Penuh'
+                                    : 'Akses Scan Wajah Portal Online Aktif Hari Ini';
+                            }
+                            if (topbar) topbar.classList.remove('hidden');
+                        }
+                    })
+                    .catch(err => console.error('Gagal verifikasi akses scan portal:', err));
+            } catch (e) {
+                console.error(e);
+            }
+        })();
     </script>
     <script src="instansi_config.js"></script>
 </body>
