@@ -3,18 +3,146 @@ const mysql = require('mysql2/promise');
 
 let isSyncing = false;
 
+// Rentang hari absensi yang dibandingkan antara Lokal (XAMPP) <-> Cloud (Aiven/TiDB)
+const ABSENSI_SYNC_DAYS = 60;
+
+// =========================================================================
+// SINKRONISASI ABSENSI DUA ARAH (Last-Write-Wins)
+// - Kunci baris  : (id_karyawan, tanggal)  -> BUKAN id_absensi (id di Lokal & Cloud berbeda)
+// - Penentu menang: kolom updated_at (dibandingkan dalam detik epoch, aman beda timezone)
+// - Penghapusan   : dicatat di tabel absensi_deleted ("nisan") agar ikut terhapus di sisi lain
+// =========================================================================
+async function ensureAbsensiSyncSchema(db) {
+    const [cols] = await db.query("SHOW COLUMNS FROM absensi LIKE 'updated_at'");
+    if (cols.length === 0) {
+        await db.query("ALTER TABLE absensi ADD COLUMN updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP");
+        // Data lama diberi waktu yang SAMA di kedua database agar tidak saling menimpa secara acak
+        await db.query("UPDATE absensi SET updated_at = FROM_UNIXTIME(946684800)");
+    }
+    await db.query(`
+        CREATE TABLE IF NOT EXISTS absensi_deleted (
+            id_karyawan VARCHAR(50) NOT NULL,
+            tanggal DATE NOT NULL,
+            deleted_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY (id_karyawan, tanggal)
+        ) ENGINE=InnoDB
+    `);
+}
+
+async function syncAbsensiTwoWay(localDb, cloudDb) {
+    await ensureAbsensiSyncSchema(localDb);
+    await ensureAbsensiSyncSchema(cloudDb);
+
+    const selRows = `
+        SELECT id_karyawan, DATE_FORMAT(tanggal, '%Y-%m-%d') AS tanggal,
+               jam_masuk, jam_keluar, status, keterangan, telat_menit, psw_menit,
+               UNIX_TIMESTAMP(updated_at) AS ts
+        FROM absensi WHERE tanggal >= CURDATE() - INTERVAL ${ABSENSI_SYNC_DAYS} DAY`;
+    const selTomb = `
+        SELECT id_karyawan, DATE_FORMAT(tanggal, '%Y-%m-%d') AS tanggal, UNIX_TIMESTAMP(deleted_at) AS ts
+        FROM absensi_deleted WHERE tanggal >= CURDATE() - INTERVAL ${ABSENSI_SYNC_DAYS} DAY`;
+
+    const [localRows] = await localDb.query(selRows);
+    const [cloudRows] = await cloudDb.query(selRows);
+    const [localTomb] = await localDb.query(selTomb);
+    const [cloudTomb] = await cloudDb.query(selTomb);
+
+    const keyOf = (r) => `${String(r.id_karyawan).trim().toLowerCase()}|${r.tanggal}`;
+    const L = new Map(localRows.map(r => [keyOf(r), { ...r, ts: Number(r.ts) }]));
+    const C = new Map(cloudRows.map(r => [keyOf(r), { ...r, ts: Number(r.ts) }]));
+
+    // Gabungkan "nisan" dari kedua sisi (ambil yang terbaru) lalu salin ke sisi yang belum punya
+    const T = new Map();
+    for (const t of [...localTomb, ...cloudTomb]) {
+        const k = keyOf(t);
+        const ts = Number(t.ts);
+        if (!T.has(k) || T.get(k).ts < ts) T.set(k, { ...t, ts });
+    }
+    for (const t of T.values()) {
+        for (const db of [localDb, cloudDb]) {
+            await db.query(
+                `INSERT INTO absensi_deleted (id_karyawan, tanggal, deleted_at) VALUES (?, ?, FROM_UNIXTIME(?))
+                 ON DUPLICATE KEY UPDATE deleted_at = GREATEST(deleted_at, VALUES(deleted_at))`,
+                [t.id_karyawan, t.tanggal, t.ts]
+            ).catch(() => {});
+        }
+    }
+
+    const sameData = (a, b) => {
+        const n = (v) => (v === null || v === undefined ? '' : String(v));
+        return ['jam_masuk', 'jam_keluar', 'status', 'keterangan'].every(f => n(a[f]) === n(b[f])) &&
+               Number(a.telat_menit || 0) === Number(b.telat_menit || 0) &&
+               Number(a.psw_menit || 0) === Number(b.psw_menit || 0);
+    };
+
+    // Tulis baris (src) ke database tujuan, updated_at ikut disalin agar tidak saling memantul
+    const writeRow = (db, r) => db.query(
+        `INSERT INTO absensi (id_karyawan, tanggal, jam_masuk, jam_keluar, status, keterangan, telat_menit, psw_menit, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, FROM_UNIXTIME(?))
+         ON DUPLICATE KEY UPDATE
+            jam_masuk = VALUES(jam_masuk), jam_keluar = VALUES(jam_keluar), status = VALUES(status),
+            keterangan = VALUES(keterangan), telat_menit = VALUES(telat_menit), psw_menit = VALUES(psw_menit),
+            updated_at = VALUES(updated_at)`,
+        [r.id_karyawan, r.tanggal, r.jam_masuk, r.jam_keluar, r.status, r.keterangan, r.telat_menit || 0, r.psw_menit || 0, r.ts]
+    );
+    const deleteRow = (db, r) => db.query('DELETE FROM absensi WHERE id_karyawan = ? AND tanggal = ?', [r.id_karyawan, r.tanggal]);
+
+    let toCloud = 0, toLocal = 0, delLocal = 0, delCloud = 0;
+    const keys = new Set([...L.keys(), ...C.keys()]);
+    for (const k of keys) {
+        const l = L.get(k), c = C.get(k), t = T.get(k);
+        try {
+            const newest = Math.max(l ? l.ts : 0, c ? c.ts : 0);
+
+            // Dihapus di salah satu sisi dan penghapusan lebih baru dari data -> hapus di kedua sisi
+            if (t && t.ts >= newest) {
+                if (l) { await deleteRow(localDb, l); delLocal++; }
+                if (c) { await deleteRow(cloudDb, c); delCloud++; }
+                continue;
+            }
+
+            if (l && c) {
+                if (l.ts > c.ts) { await writeRow(cloudDb, l); toCloud++; }
+                else if (c.ts > l.ts) { await writeRow(localDb, c); toLocal++; }
+                else if (!sameData(l, c)) { await writeRow(cloudDb, l); toCloud++; } // seri: Lokal menang
+            } else if (l) {
+                await writeRow(cloudDb, l); toCloud++;
+            } else if (c) {
+                await writeRow(localDb, c); toLocal++;
+            }
+        } catch (e) {
+            // Contoh: karyawan belum ada di salah satu database (FK) -> dicoba lagi di putaran berikutnya
+        }
+    }
+
+    // Bersihkan "nisan" lama
+    await localDb.query(`DELETE FROM absensi_deleted WHERE tanggal < CURDATE() - INTERVAL ${ABSENSI_SYNC_DAYS + 30} DAY`).catch(() => {});
+    await cloudDb.query(`DELETE FROM absensi_deleted WHERE tanggal < CURDATE() - INTERVAL ${ABSENSI_SYNC_DAYS + 30} DAY`).catch(() => {});
+
+    return { toCloud, toLocal, delLocal, delCloud };
+}
+
 async function startSync() {
+    // Di Server Cloud (Render) database-nya adalah Cloud itu sendiri -> tidak ada yang perlu disinkronkan
+    const dbHost = process.env.DB_HOST || '';
+    if (!process.env.CLOUD_DB_HOST || dbHost.includes('aivencloud') || dbHost.includes('tidbcloud')) {
+        console.log("ℹ️ Sinkronisasi XAMPP <-> Cloud dilewati (server ini memakai database Cloud langsung).");
+        return;
+    }
+
     console.log("==================================================");
-    console.log("🚀 SINKRONISASI OFFLINE-FIRST AKTIF (XAMPP -> AIVEN)");
+    console.log("🚀 SINKRONISASI DUA ARAH AKTIF (XAMPP <-> CLOUD)");
     console.log("==================================================");
 
     const runSync = async () => {
         if (isSyncing) return;
         isSyncing = true;
 
+        let localDb = null;
+        let cloudDb = null;
         try {
             // 1. Koneksi ke Lokal
-            const localDb = await mysql.createConnection({
+            localDb = await mysql.createConnection({
                 host: process.env.DB_HOST || '127.0.0.1',
                 port: process.env.DB_PORT || 3306,
                 user: process.env.DB_USER || 'root',
@@ -24,14 +152,18 @@ async function startSync() {
                 timezone: '+07:00'
             });
 
-            // 2. Koneksi ke Cloud Aiven
-            const cloudDb = await mysql.createConnection({
+            // 2. Koneksi ke Cloud Database (TiDB Cloud / Aiven)
+            const cloudSsl = (process.env.CLOUD_DB_HOST && process.env.CLOUD_DB_HOST.includes('tidbcloud'))
+                ? { minVersion: 'TLSv1.2', rejectUnauthorized: true }
+                : { rejectUnauthorized: false };
+
+            cloudDb = await mysql.createConnection({
                 host: process.env.CLOUD_DB_HOST,
-                port: process.env.CLOUD_DB_PORT,
+                port: process.env.CLOUD_DB_PORT || 4000,
                 user: process.env.CLOUD_DB_USER,
                 password: process.env.CLOUD_DB_PASS,
                 database: process.env.CLOUD_DB_NAME,
-                ssl: { rejectUnauthorized: false },
+                ssl: cloudSsl,
                 dateStrings: true,
                 timezone: '+07:00'
             });
@@ -39,26 +171,8 @@ async function startSync() {
             const now = new Date().toLocaleString();
             console.log(`[${now}] Memulai sinkronisasi otomatis...`);
 
-            // --- SYNC ABSENSI (60 Hari Terakhir agar data lama yang diubah ikut tersinkron) ---
-            const [absensiList] = await localDb.query(
-                "SELECT * FROM absensi WHERE tanggal >= CURDATE() - INTERVAL 60 DAY"
-            );
-            
-            let absensiSynced = 0;
-            if (absensiList.length > 0) {
-                const aValues = absensiList.map(a => [a.id_absensi, a.id_karyawan, a.tanggal, a.jam_masuk, a.jam_keluar, a.status, a.keterangan, a.telat_menit, a.psw_menit]);
-                await cloudDb.query(
-                    `INSERT INTO absensi (id_absensi, id_karyawan, tanggal, jam_masuk, jam_keluar, status, keterangan, telat_menit, psw_menit) 
-                     VALUES ? 
-                     ON DUPLICATE KEY UPDATE 
-                     jam_masuk = VALUES(jam_masuk), jam_keluar = VALUES(jam_keluar), status = VALUES(status), 
-                     keterangan = VALUES(keterangan), telat_menit = VALUES(telat_menit), psw_menit = VALUES(psw_menit)`,
-                    [aValues]
-                );
-                absensiSynced = absensiList.length;
-            }
-
             // --- SYNC KARYAWAN (Jika ada pegawai baru/update foto) ---
+            // (Dijalankan SEBELUM absensi agar pegawai baru sudah ada di Cloud saat absensinya dikirim)
             const [karyawanList] = await localDb.query("SELECT * FROM karyawan");
             if (karyawanList.length > 0) {
                 const kValues = karyawanList.map(k => [k.id_karyawan, k.nama, k.jabatan, k.face_descriptor, k.foto, k.tanggal_registrasi]);
@@ -69,6 +183,14 @@ async function startSync() {
                      nama = VALUES(nama), jabatan = VALUES(jabatan), face_descriptor = VALUES(face_descriptor), foto = VALUES(foto)`,
                     [kValues]
                 );
+            }
+
+            // --- SYNC ABSENSI DUA ARAH (60 Hari Terakhir, Last-Write-Wins) ---
+            let absensiInfo = { toCloud: 0, toLocal: 0, delLocal: 0, delCloud: 0 };
+            try {
+                absensiInfo = await syncAbsensiTwoWay(localDb, cloudDb);
+            } catch (eAbs) {
+                console.error('⚠️ Sync absensi dua arah error:', eAbs.message);
             }
 
             // --- SYNC AKUN PORTAL (per baris, dicocokkan lewat id_karyawan) ---
@@ -161,7 +283,7 @@ async function startSync() {
                 // Ignore if table doesn't exist yet
             }
 
-            // --- SYNC AKSES SCAN PORTAL & ABSENSI DARI PORTAL ONLINE (AIVEN <-> XAMPP) ---
+            // --- SYNC AKSES SCAN PORTAL (Dashboard Admin Lokal -> Portal Online Cloud) ---
             try {
                 const createAksesSql = `
                     CREATE TABLE IF NOT EXISTS akses_scan_portal (
@@ -177,7 +299,6 @@ async function startSync() {
                 await localDb.query(createAksesSql);
                 await cloudDb.query(createAksesSql);
 
-                // 1. Dorong konfigurasi Akses Scan Portal dari Lokal (Dashboard Admin) -> Cloud (Portal Online)
                 const [aksesLocal] = await localDb.query("SELECT * FROM akses_scan_portal");
                 for (const asp of aksesLocal) {
                     await cloudDb.query(
@@ -192,39 +313,17 @@ async function startSync() {
                         [asp.id_karyawan, asp.aktif, asp.hari_diizinkan, asp.tanggal_khusus, asp.mode_kehadiran, asp.keterangan_default]
                     );
                 }
-
-                // 2. Tarik data Absensi yang tercatat di Cloud (hasil scan.html di Portal Online) -> Lokal (XAMPP)
-                const [absensiCloud] = await cloudDb.query(
-                    "SELECT id_karyawan, tanggal, jam_masuk, jam_keluar, status, keterangan, telat_menit, psw_menit FROM absensi WHERE tanggal >= CURDATE() - INTERVAL 14 DAY"
-                );
-                for (const ac of absensiCloud) {
-                    try {
-                        await localDb.query(
-                            `INSERT INTO absensi (id_karyawan, tanggal, jam_masuk, jam_keluar, status, keterangan, telat_menit, psw_menit)
-                             VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-                             ON DUPLICATE KEY UPDATE
-                             jam_masuk = COALESCE(absensi.jam_masuk, VALUES(jam_masuk)),
-                             jam_keluar = COALESCE(absensi.jam_keluar, VALUES(jam_keluar)),
-                             status = COALESCE(absensi.status, VALUES(status)),
-                             keterangan = COALESCE(absensi.keterangan, VALUES(keterangan))`,
-                            [ac.id_karyawan, ac.tanggal, ac.jam_masuk, ac.jam_keluar, ac.status, ac.keterangan, ac.telat_menit || 0, ac.psw_menit || 0]
-                        );
-                    } catch (eAbs) {
-                        // Abaikan jika id_karyawan tidak ada di lokal
-                    }
-                }
             } catch (eSyncPortal) {
-                console.error('⚠️ Sync akses_scan_portal / absensi cloud->lokal error:', eSyncPortal.message);
+                console.error('⚠️ Sync akses_scan_portal error:', eSyncPortal.message);
             }
 
-            console.log(`✅ Sinkronisasi sukses! (${absensiSynced} data absen ter-update ke Cloud)`);
-
-            await localDb.end();
-            await cloudDb.end();
+            console.log(`✅ Sinkronisasi sukses! Absensi: ${absensiInfo.toCloud} ke Cloud, ${absensiInfo.toLocal} ke Lokal, hapus ${absensiInfo.delLocal} Lokal / ${absensiInfo.delCloud} Cloud`);
 
         } catch (error) {
             console.error(`❌ Gagal Sinkronisasi:`, error.message);
         } finally {
+            if (localDb) await localDb.end().catch(() => {});
+            if (cloudDb) await cloudDb.end().catch(() => {});
             isSyncing = false;
         }
     };
@@ -237,4 +336,3 @@ async function startSync() {
 }
 
 startSync();
-

@@ -1924,11 +1924,29 @@ app.post('/api/absensi/manual', (req, res) => {
     });
 });
 
+// [NEW] Catat "nisan" penghapusan absensi agar penghapusan/pindah tanggal ikut tersinkron (Lokal <-> Cloud)
+function recordAbsensiTombstone(db, id_karyawan, tanggalStr, done) {
+    if (!id_karyawan || !tanggalStr) { if (done) done(); return; }
+    const createSql = `CREATE TABLE IF NOT EXISTS absensi_deleted (
+        id_karyawan VARCHAR(50) NOT NULL,
+        tanggal DATE NOT NULL,
+        deleted_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (id_karyawan, tanggal)
+    ) ENGINE=InnoDB`;
+    db.query(createSql, () => {
+        db.query(
+            'INSERT INTO absensi_deleted (id_karyawan, tanggal, deleted_at) VALUES (?, ?, NOW()) ON DUPLICATE KEY UPDATE deleted_at = NOW()',
+            [id_karyawan, tanggalStr],
+            () => { if (done) done(); }
+        );
+    });
+}
+
 // Endpoint: Hapus Absensi Harian
 app.delete('/api/absensi/:id', (req, res) => {
     const id = req.params.id;
     // [FIX] Ambil info id_karyawan & tanggal sebelum dihapus agar bisa disinkronkan ke Cloud
-    pool.query('SELECT id_karyawan, tanggal FROM absensi WHERE id_absensi = ?', [id], (err, rows) => {
+    pool.query("SELECT id_karyawan, tanggal, DATE_FORMAT(tanggal, '%Y-%m-%d') AS tanggal_str FROM absensi WHERE id_absensi = ?", [id], (err, rows) => {
         const row = rows && rows[0];
         
         pool.query('DELETE FROM absensi WHERE id_absensi = ?', [id], async (err, result) => {
@@ -1937,6 +1955,9 @@ app.delete('/api/absensi/:id', (req, res) => {
             
             cache.del("api_absensi_today"); // [NEW] Invalidate cache absensi
             
+            // [NEW] Catat nisan penghapusan di Lokal (agar sinkronisasi tidak menghidupkan lagi data ini)
+            if (row) recordAbsensiTombstone(pool, row.id_karyawan, row.tanggal_str);
+
             // [FIX] Sinkronkan penghapusan data absensi ke Cloud (Aiven)
             if (row && process.env.CLOUD_DB_HOST && !(process.env.DB_HOST || '').includes('aivencloud')) {
                 try {
@@ -1950,6 +1971,8 @@ app.delete('/api/absensi/:id', (req, res) => {
                         ssl: { rejectUnauthorized: false }
                     });
                     await cloudDb.query('DELETE FROM absensi WHERE id_karyawan = ? AND tanggal = ?', [row.id_karyawan, row.tanggal]);
+                    await cloudDb.query('CREATE TABLE IF NOT EXISTS absensi_deleted (id_karyawan VARCHAR(50) NOT NULL, tanggal DATE NOT NULL, deleted_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (id_karyawan, tanggal)) ENGINE=InnoDB');
+                    await cloudDb.query('INSERT INTO absensi_deleted (id_karyawan, tanggal, deleted_at) VALUES (?, ?, NOW()) ON DUPLICATE KEY UPDATE deleted_at = NOW()', [row.id_karyawan, row.tanggal_str]);
                     await cloudDb.end();
                 } catch (e) {
                     console.error('⚠️ Hapus absensi: gagal sinkron hapus di Cloud:', e.message);
@@ -2012,6 +2035,8 @@ app.put('/api/absensi/:id', (req, res) => {
     const finalMasuk = jam_masuk || null;
     const finalKeluar = jam_keluar || null;
 
+    pool.query('SELECT id_karyawan, DATE_FORMAT(tanggal, \'%Y-%m-%d\') AS tgl FROM absensi WHERE id_absensi = ?', [id], (errOld, rowsOld) => {
+    const oldKey = rowsOld && rowsOld[0];
     pool.query(sql, [tanggal, finalMasuk, finalKeluar, status, finalKeterangan, telatMenit, pswMenit, id], (err, result) => {
         if (err) {
             // [FIX] Handle Duplicate Entry Error specifically
@@ -2026,7 +2051,12 @@ app.put('/api/absensi/:id', (req, res) => {
         pushToAiven(id);
         
         cache.del("api_absensi_today"); // [NEW] Invalidate cache absensi
+        // [NEW] Jika tanggal dipindah, catat nisan tanggal lama agar tidak muncul dobel di sisi sinkron lain
+        if (oldKey && oldKey.tgl && oldKey.tgl !== String(tanggal).substring(0, 10)) {
+            recordAbsensiTombstone(pool, oldKey.id_karyawan, oldKey.tgl);
+        }
         res.json({ success: true, message: 'Data absensi berhasil diperbarui.' });
+    });
     });
 });
 
@@ -2051,16 +2081,17 @@ async function pushToAiven(id_absensi) {
             ssl: { rejectUnauthorized: false },
             dateStrings: true, timezone: '+07:00'
         });
-        const [absensiList] = await localDb.query("SELECT * FROM absensi WHERE id_absensi = ?", [id_absensi]);
+        const [absensiList] = await localDb.query("SELECT *, UNIX_TIMESTAMP(updated_at) AS ts_unix, DATE_FORMAT(tanggal, '%Y-%m-%d') AS tanggal_str FROM absensi WHERE id_absensi = ?", [id_absensi]);
         if (absensiList.length > 0) {
             const a = absensiList[0];
             await cloudDb.query(
-                `INSERT INTO absensi (id_absensi, id_karyawan, tanggal, jam_masuk, jam_keluar, status, keterangan, telat_menit, psw_menit) 
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) 
+                // [FIX] Kunci = (id_karyawan, tanggal), BUKAN id_absensi (id Lokal & Cloud berbeda -> bisa menimpa baris orang lain)
+                `INSERT INTO absensi (id_karyawan, tanggal, jam_masuk, jam_keluar, status, keterangan, telat_menit, psw_menit, updated_at) 
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, FROM_UNIXTIME(?)) 
                  ON DUPLICATE KEY UPDATE 
                  jam_masuk = VALUES(jam_masuk), jam_keluar = VALUES(jam_keluar), status = VALUES(status), 
-                 keterangan = VALUES(keterangan), telat_menit = VALUES(telat_menit), psw_menit = VALUES(psw_menit)`,
-                [a.id_absensi, a.id_karyawan, a.tanggal, a.jam_masuk, a.jam_keluar, a.status, a.keterangan, a.telat_menit, a.psw_menit]
+                 keterangan = VALUES(keterangan), telat_menit = VALUES(telat_menit), psw_menit = VALUES(psw_menit), updated_at = VALUES(updated_at)`,
+                [a.id_karyawan, a.tanggal_str || a.tanggal, a.jam_masuk, a.jam_keluar, a.status, a.keterangan, a.telat_menit, a.psw_menit, a.ts_unix]
             );
         }
         await localDb.end();
