@@ -1,7 +1,7 @@
 const http = require('http');
 
 // Get all users first to find Eko's ID
-http.get('http://localhost:3000/api/karyawan/descriptors', (res) => {
+http.get('http://localhost:3001/api/karyawan/descriptors', (res) => {
     let data = '';
     res.on('data', (c) => data += c);
     res.on('end', () => {
