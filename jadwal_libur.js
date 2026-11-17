@@ -244,24 +244,24 @@ function renderJadwalLiburTable() {
             <tr onclick="openManualFromJadwalRequest('${escapeHtml(r.kode_permintaan)}')"
                 class="${rowHighlight} cursor-pointer transition-colors group border-b border-slate-100"
                 title="Klik baris ini untuk langsung membuka Input Manual">
-                <td class="px-3 py-3 text-center font-bold text-slate-500">${idx + 1}</td>
-                <td class="px-3 py-3 font-mono font-black text-teal-800">${escapeHtml(r.id_karyawan)}</td>
-                <td class="px-4 py-3">
+                <td class="px-3 py-2 text-center font-bold text-slate-500">${idx + 1}</td>
+                <td class="px-3 py-2 font-mono font-black text-teal-800">${escapeHtml(r.id_karyawan)}</td>
+                <td class="px-4 py-2">
                     <div class="font-extrabold text-slate-900 group-hover:text-emerald-700 transition-colors">${escapeHtml(r.nama || r.id_karyawan)}</div>
                     <div class="text-[9px] text-emerald-600 font-bold opacity-80"><i class="fa-solid fa-hand-pointer mr-1"></i>Klik untuk Input Manual</div>
                 </td>
-                <td class="px-3 py-3 font-semibold text-slate-600 uppercase text-[11px]">${escapeHtml(r.jabatan || 'Staf')}</td>
-                <td class="px-3 py-3 whitespace-nowrap">${jenisBadge}</td>
-                <td class="px-4 py-3 whitespace-nowrap">
+                <td class="px-3 py-2 font-semibold text-slate-600 uppercase text-[11px]">${escapeHtml(r.jabatan || 'Staf')}</td>
+                <td class="px-3 py-2 whitespace-nowrap">${jenisBadge}</td>
+                <td class="px-4 py-2 whitespace-nowrap">
                     <div class="font-black text-slate-900 text-xs">${escapeHtml(tglFormatted)}</div>
                     <div class="text-[10px] font-bold text-slate-400">Tahun: ${escapeHtml(String(r.tahun_diajukan || String(r.tanggal_diajukan || '').slice(0, 4)))}</div>
                     ${jamSub}
                     ${absenNowPill}
                 </td>
-                <td class="px-3 py-3 max-w-[210px]"><span class="text-xs text-slate-700 font-medium break-words">${escapeHtml(r.keterangan || '-')}</span></td>
-                <td class="px-3 py-3 whitespace-nowrap">${kirimHtml}</td>
-                <td class="px-3 py-3 text-center whitespace-nowrap">${statusBadge}</td>
-                <td class="px-3 py-3 text-center whitespace-nowrap">${actionBtns}</td>
+                <td class="px-3 py-2 max-w-[210px]"><span class="text-xs text-slate-700 font-medium break-words">${escapeHtml(r.keterangan || '-')}</span></td>
+                <td class="px-3 py-2 whitespace-nowrap">${kirimHtml}</td>
+                <td class="px-3 py-2 text-center whitespace-nowrap">${statusBadge}</td>
+                <td class="px-3 py-2 text-center whitespace-nowrap">${actionBtns}</td>
             </tr>
         `;
     }).join('');

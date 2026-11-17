@@ -136,6 +136,7 @@ document.addEventListener('DOMContentLoaded', () => {
         loadSignatureConfig(); // Load setting tanda tangan saat start
         setupSidebarToggle(); // [NEW] Init Sidebar Toggle
         if (typeof refreshJadwalLiburBadge === 'function') refreshJadwalLiburBadge();
+        if (typeof refreshKoreksiScanBadge === 'function') refreshKoreksiScanBadge();
     });
 
     // AUTO REFRESH (Setiap 60 Detik) - Fitur Canggih
@@ -145,7 +146,9 @@ document.addEventListener('DOMContentLoaded', () => {
         if (activeTab === 'nav-overview') loadOverviewData(true); // true = silent refresh
         if (activeTab === 'nav-daily') loadDailyData(true); // true = silent refresh
         if (activeTab === 'nav-jadwal-libur' && typeof loadJadwalLiburRequests === 'function') loadJadwalLiburRequests(true);
+        if (activeTab === 'nav-koreksi-scan' && typeof loadKoreksiScanRequests === 'function') loadKoreksiScanRequests(true);
         if (typeof refreshJadwalLiburBadge === 'function') refreshJadwalLiburBadge();
+        if (typeof refreshKoreksiScanBadge === 'function') refreshKoreksiScanBadge();
     }, 60000);
 
     // --- DRAG-SCROLL untuk Tabel & Grid Data ---
@@ -289,7 +292,7 @@ async function loadSystemConfig() {
 // --- NAVIGASI TAB ---
 function switchTab(tabName) {
     // Hide all views
-    ['overview', 'daily', 'monthly', 'performance', 'employees', 'scan-portal', 'view-db', 'view-db-monthly', 'req-password', 'settings', 'environment', 'catatan', 'jadwal-libur'].forEach(id => {
+    ['overview', 'daily', 'monthly', 'performance', 'employees', 'scan-portal', 'view-db', 'view-db-monthly', 'req-password', 'settings', 'environment', 'catatan', 'jadwal-libur', 'koreksi-scan'].forEach(id => {
         const viewEl = document.getElementById(`view-${id}`);
         if (viewEl) {
             viewEl.classList.add('hidden');
@@ -326,7 +329,8 @@ function switchTab(tabName) {
         'settings': 'Pengaturan Sistem',
         'environment': 'Tabel Konfigurasi Environment (.env)',
         'catatan': 'Tabel Catatan Kehadiran Pegawai',
-        'jadwal-libur': 'Permintaan Jadwal Libur & DL'
+        'jadwal-libur': 'Permintaan Jadwal Libur & DL',
+        'koreksi-scan': 'Permintaan Koreksi Lupa Scan'
     };
     document.getElementById('page-title').textContent = titles[tabName];
 
@@ -363,6 +367,7 @@ function switchTab(tabName) {
     if (tabName === 'environment' && typeof loadEnvData === 'function') loadEnvData();
     if (tabName === 'catatan' && typeof loadCatatanData === 'function') loadCatatanData();
     if (tabName === 'jadwal-libur' && typeof loadJadwalLiburRequests === 'function') loadJadwalLiburRequests();
+    if (tabName === 'koreksi-scan' && typeof loadKoreksiScanRequests === 'function') loadKoreksiScanRequests();
 }
 
 // --- DATA LOADER: REQ UBAH PASSWORD ---
@@ -2376,8 +2381,9 @@ async function openManualModal() {
     const content = document.getElementById('modal-manual-content');
     const select = document.getElementById('manual-emp-select');
     
-    // Reset konteks pengajuan jadwal libur & keterangan
+    // Reset konteks pengajuan jadwal libur, koreksi scan & keterangan
     window.activeJadwalLiburKode = null;
+    window.activeKoreksiScanKode = null;
     const jlCtx = document.getElementById('manual-jadwal-context');
     if (jlCtx) { jlCtx.classList.add('hidden'); jlCtx.innerHTML = ''; }
     const descReset = document.getElementById('manual-desc');
@@ -2442,6 +2448,7 @@ async function openManualModal() {
 
 function closeManualModal() {
     window.activeJadwalLiburKode = null;
+    window.activeKoreksiScanKode = null;
     const jlCtx = document.getElementById('manual-jadwal-context');
     if (jlCtx) { jlCtx.classList.add('hidden'); jlCtx.innerHTML = ''; }
     const modal = document.getElementById('modal-manual-status');
@@ -2486,8 +2493,12 @@ async function submitManualStatus() {
 
         if (response.ok && result.success) {
             const linkedJlKode = window.activeJadwalLiburKode;
+            const linkedKsKode = window.activeKoreksiScanKode;
             if (linkedJlKode && typeof window.markJadwalLiburProcessed === 'function') {
                 await window.markJadwalLiburProcessed(linkedJlKode);
+            }
+            if (linkedKsKode && typeof window.markKoreksiScanProcessed === 'function') {
+                await window.markKoreksiScanProcessed(linkedKsKode);
             }
             showToast("Status berhasil disimpan!", 'success');
             closeManualModal();
@@ -2497,6 +2508,11 @@ async function submitManualStatus() {
                 loadJadwalLiburRequests(true);
             } else if (typeof refreshJadwalLiburBadge === 'function') {
                 refreshJadwalLiburBadge();
+            }
+            if (typeof loadKoreksiScanRequests === 'function') {
+                loadKoreksiScanRequests(true);
+            } else if (typeof refreshKoreksiScanBadge === 'function') {
+                refreshKoreksiScanBadge();
             }
         } else {
             // Tampilkan pesan error asli dari server
@@ -2553,9 +2569,71 @@ async function deleteAbsensi(event, id, nama) {
     }
 }
 
+function getChartThemePalette() {
+    const isBanking = document.body && document.body.getAttribute('data-theme') === 'banking';
+    if (isBanking) {
+        return {
+            pieColors: ['#1f4e99', '#c9a227', '#b91c1c'],
+            pieHover:  ['#163a75', '#a68218', '#991b1b'],
+            pieCutout: '72%',
+            lineColor: '#1f4e99',
+            lineFillStart: 'rgba(31, 78, 153, 0.20)',
+            lineFillEnd:   'rgba(31, 78, 153, 0.0)',
+            gridColor: '#e8edf4',
+            tickColor: '#5b6b82',
+            tooltipBg: '#0b1f3a',
+            tooltipTitle: '#ffffff',
+            tooltipBody: '#e2e8f0',
+            tooltipBorder: 'rgba(201, 162, 39, 0.45)'
+        };
+    }
+    return {
+        pieColors: ['#10b981', '#f59e0b', '#f43f5e'],
+        pieHover:  ['#059669', '#d97706', '#e11d48'],
+        pieCutout: '70%',
+        lineColor: '#10b981',
+        lineFillStart: 'rgba(16, 185, 129, 0.5)',
+        lineFillEnd:   'rgba(16, 185, 129, 0.0)',
+        gridColor: '#e2e8f0',
+        tickColor: '#64748b',
+        tooltipBg: 'rgba(255, 255, 255, 0.95)',
+        tooltipTitle: '#0f172a',
+        tooltipBody: '#334155',
+        tooltipBorder: 'rgba(0,0,0,0.05)'
+    };
+}
+
+window.refreshDashboardChartsTheme = function() {
+    const p = getChartThemePalette();
+    if (pieChartInstance) {
+        pieChartInstance.data.datasets[0].backgroundColor = p.pieColors;
+        pieChartInstance.data.datasets[0].hoverBackgroundColor = p.pieHover;
+        pieChartInstance.options.cutout = p.pieCutout;
+        pieChartInstance.options.plugins.tooltip.backgroundColor = p.tooltipBg;
+        pieChartInstance.options.plugins.tooltip.titleColor = p.tooltipTitle;
+        pieChartInstance.options.plugins.tooltip.bodyColor = p.tooltipBody;
+        pieChartInstance.options.plugins.tooltip.borderColor = p.tooltipBorder;
+        pieChartInstance.update();
+    }
+    if (attendanceChartInstance) {
+        const ds = attendanceChartInstance.data.datasets[0];
+        ds.borderColor = p.lineColor;
+        ds.pointBorderColor = p.lineColor;
+        attendanceChartInstance.options.scales.y.grid.color = p.gridColor;
+        attendanceChartInstance.options.scales.y.ticks.color = p.tickColor;
+        attendanceChartInstance.options.scales.x.ticks.color = p.tickColor;
+        attendanceChartInstance.options.plugins.tooltip.backgroundColor = p.tooltipBg;
+        attendanceChartInstance.options.plugins.tooltip.titleColor = p.tooltipTitle;
+        attendanceChartInstance.options.plugins.tooltip.bodyColor = p.tooltipBody;
+        attendanceChartInstance.options.plugins.tooltip.borderColor = p.tooltipBorder;
+        attendanceChartInstance.update();
+    }
+};
+
 // --- CHART RENDERER: PIE CHART ---
 function renderPieChart(present, late, absent) {
     const ctxPie = document.getElementById('pieChart').getContext('2d');
+    const p = getChartThemePalette();
 
     // Destroy old instances if exist
     if (pieChartInstance) pieChartInstance.destroy();
@@ -2567,8 +2645,8 @@ function renderPieChart(present, late, absent) {
             labels: ['Tepat Waktu', 'Terlambat', 'Alpa/Belum'],
             datasets: [{
                 data: [present - late, late, absent],
-                backgroundColor: ['#10b981', '#f59e0b', '#f43f5e'],
-                hoverBackgroundColor: ['#059669', '#d97706', '#e11d48'],
+                backgroundColor: p.pieColors,
+                hoverBackgroundColor: p.pieHover,
                 borderWidth: 2,
                 borderColor: '#ffffff',
                 hoverOffset: 6
@@ -2577,18 +2655,18 @@ function renderPieChart(present, late, absent) {
         options: {
             responsive: true,
             maintainAspectRatio: false,
-            cutout: '70%',
+            cutout: p.pieCutout,
             plugins: { 
                 legend: { 
                     position: 'right', 
                     labels: { usePointStyle: true, padding: 20, boxWidth: 8, color: '#475569', font: {family: 'Inter', size: 11, weight: '500'} } 
                 },
                 tooltip: {
-                    backgroundColor: 'rgba(255, 255, 255, 0.95)',
-                    titleColor: '#0f172a',
-                    bodyColor: '#334155',
+                    backgroundColor: p.tooltipBg,
+                    titleColor: p.tooltipTitle,
+                    bodyColor: p.tooltipBody,
                     bodyFont: { family: 'Inter', size: 13, weight: 'bold' },
-                    borderColor: 'rgba(0,0,0,0.05)',
+                    borderColor: p.tooltipBorder,
                     borderWidth: 1,
                     padding: 12,
                     boxPadding: 6,
@@ -2647,6 +2725,7 @@ function updateLineChartData(data) {
 
 function initLineChart() {
     const ctxLine = document.getElementById('attendanceChart').getContext('2d');
+    const p = getChartThemePalette();
     
     if (attendanceChartInstance) attendanceChartInstance.destroy();
 
@@ -2657,42 +2736,43 @@ function initLineChart() {
             datasets: [{
                 label: 'Total Hadir',
                 data: [],
-                borderColor: '#10b981', // Emerald 500
+                borderColor: p.lineColor,
                 backgroundColor: (context) => {
+                    const pal = getChartThemePalette();
                     const ctx = context.chart.ctx;
                     const gradient = ctx.createLinearGradient(0, 0, 0, 300);
-                    gradient.addColorStop(0, 'rgba(16, 185, 129, 0.5)');
-                    gradient.addColorStop(1, 'rgba(16, 185, 129, 0.0)');
+                    gradient.addColorStop(0, pal.lineFillStart);
+                    gradient.addColorStop(1, pal.lineFillEnd);
                     return gradient;
                 },
-                borderWidth: 2,
+                borderWidth: 2.5,
                 pointBackgroundColor: '#ffffff',
-                pointBorderColor: '#10b981',
+                pointBorderColor: p.lineColor,
                 pointBorderWidth: 2,
                 pointRadius: 4,
                 pointHoverRadius: 6,
                 fill: true,
-                tension: 0.4
+                tension: 0.35
             }]
         },
         options: {
             responsive: true,
             maintainAspectRatio: false,
             scales: {
-                y: { beginAtZero: true, grid: { borderDash: [4, 4], color: '#e2e8f0' }, ticks: { color: '#64748b', font: {family: 'Inter', size: 10}, stepSize: 1 } },
-                x: { grid: { display: false }, ticks: { color: '#64748b', font: {family: 'Inter', size: 10} } }
+                y: { beginAtZero: true, grid: { borderDash: [4, 4], color: p.gridColor }, ticks: { color: p.tickColor, font: {family: 'Inter', size: 10}, stepSize: 1 } },
+                x: { grid: { display: false }, ticks: { color: p.tickColor, font: {family: 'Inter', size: 10} } }
             },
             plugins: { 
                 legend: { display: false },
                 tooltip: {
                     mode: 'index',
                     intersect: false,
-                    backgroundColor: 'rgba(255, 255, 255, 0.95)',
-                    titleColor: '#0f172a',
-                    bodyColor: '#334155',
+                    backgroundColor: p.tooltipBg,
+                    titleColor: p.tooltipTitle,
+                    bodyColor: p.tooltipBody,
                     titleFont: { family: 'Inter', size: 14, weight: 'bold' },
                     bodyFont: { family: 'Inter', size: 13, weight: '500' },
-                    borderColor: 'rgba(0,0,0,0.05)',
+                    borderColor: p.tooltipBorder,
                     borderWidth: 1,
                     padding: 12,
                     usePointStyle: true,

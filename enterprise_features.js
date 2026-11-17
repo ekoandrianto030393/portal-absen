@@ -7,7 +7,7 @@
 (function () {
     const ALL_TABS = [
         'overview', 'daily', 'monthly', 'performance', 'employees', 'scan-portal',
-        'view-db', 'view-db-monthly', 'req-password', 'settings', 'catatan', 'jadwal-libur',
+        'view-db', 'view-db-monthly', 'req-password', 'settings', 'catatan', 'jadwal-libur', 'koreksi-scan',
         'analytics', 'shifts', 'payroll', 'broadcast', 'environment'
     ];
 
@@ -28,8 +28,45 @@
         'broadcast': 'Pusat Pengumuman & Audit Sistem',
         'catatan': 'Tabel Catatan Kehadiran Pegawai',
         'jadwal-libur': 'Permintaan Jadwal Libur & DL',
+        'koreksi-scan': 'Permintaan Koreksi Lupa Scan',
         'environment': 'Manajemen Environment & Variabel Sistem (.env)'
     };
+
+    const TAB_BREADCRUMBS = {
+        'overview': ['Eksekutif', 'Ringkasan Utama'],
+        'daily': ['Presensi & Rekap', 'Laporan Absensi Harian'],
+        'monthly': ['Presensi & Rekap', 'Rekapitulasi Bulanan'],
+        'performance': ['Presensi & Rekap', 'Monitoring Kinerja'],
+        'catatan': ['Presensi & Rekap', 'Catatan Kehadiran'],
+        'employees': ['Kepegawaian & Portal', 'Data Pegawai & Akun Portal'],
+        'jadwal-libur': ['Kepegawaian & Portal', 'Permintaan Jadwal Libur & DL'],
+        'koreksi-scan': ['Kepegawaian & Portal', 'Koreksi Lupa Scan'],
+        'scan-portal': ['Kepegawaian & Portal', 'Akses Scan Portal Online'],
+        'req-password': ['Kepegawaian & Portal', 'Permintaan Reset Password'],
+        'analytics': ['HRIS, Jadwal & Payroll', 'Analitik & Disiplin'],
+        'shifts': ['HRIS, Jadwal & Payroll', 'Manajemen Jadwal Shift'],
+        'payroll': ['HRIS, Jadwal & Payroll', 'Payroll & Estimasi Jaspel'],
+        'broadcast': ['HRIS, Jadwal & Payroll', 'Broadcast & Audit Sistem'],
+        'view-db': ['Sistem & Konfigurasi', 'Database Log Harian'],
+        'view-db-monthly': ['Sistem & Konfigurasi', 'Database Log Bulanan'],
+        'environment': ['Sistem & Konfigurasi', 'Konfigurasi Sistem (.env)'],
+        'settings': ['Sistem & Konfigurasi', 'Pengaturan Aplikasi']
+    };
+
+    function updateHeaderBreadcrumb(tabName) {
+        const bcEl = document.getElementById('page-breadcrumb');
+        if (!bcEl) return;
+        const [groupLabel, pageLabel] = TAB_BREADCRUMBS[tabName] || ['Sistem', TAB_TITLES[tabName] || tabName];
+        bcEl.textContent = '';
+        const s1 = document.createElement('span');
+        s1.textContent = groupLabel;
+        const icon = document.createElement('i');
+        icon.className = 'fa-solid fa-chevron-right text-[7px] opacity-60';
+        const s2 = document.createElement('span');
+        s2.className = 'text-slate-600';
+        s2.textContent = pageLabel;
+        bcEl.append(s1, icon, s2);
+    }
 
     let cachedDailyData = [];
     let cachedEmployees = [];
@@ -39,12 +76,54 @@
     function logAuditEvent(action, detail, badgeColor = 'emerald') {
         const now = new Date();
         const timeStr = now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-        auditLogs.unshift({ time: timeStr, action, detail, badgeColor });
-        if (auditLogs.length > 30) auditLogs.pop();
+        auditLogs.unshift({ time: timeStr, action, detail, badgeColor, source: 'DASHBOARD' });
+        if (auditLogs.length > 60) auditLogs.pop();
         renderAuditLog();
+        if (action !== 'Navigasi Menu' && action !== 'Sistem Aktif') {
+            fetch('/api/audit-logs', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ aksi: action, detail, kategori: badgeColor, sumber: 'DASHBOARD' })
+            }).catch(() => {});
+        }
     }
 
-    // --- 1. OVERRIDE & EXTEND SWITCHTAB ---
+    // --- 1. SIDEBAR ACCORDION & OVERRIDE SWITCHTAB ---
+    window.toggleSidebarGroup = function (groupName, forceOpen) {
+        const groups = document.querySelectorAll('#sidebar .nav-group');
+        groups.forEach(g => {
+            const isTarget = g.getAttribute('data-menu-group') === groupName;
+            const sub = g.querySelector('.nav-submenu');
+            const btn = g.querySelector('.nav-parent-btn');
+            if (!sub || !btn) return;
+
+            if (isTarget) {
+                const currentlyOpen = g.classList.contains('is-open');
+                const nextOpen = (typeof forceOpen === 'boolean') ? forceOpen : !currentlyOpen;
+                g.classList.toggle('is-open', nextOpen);
+                sub.classList.toggle('hidden', !nextOpen);
+                btn.setAttribute('aria-expanded', nextOpen ? 'true' : 'false');
+            } else {
+                // Accordion: tutup grup lain agar menu tetap ringkas tanpa scroll berlebihan
+                g.classList.remove('is-open');
+                sub.classList.add('hidden');
+                btn.setAttribute('aria-expanded', 'false');
+            }
+        });
+    };
+
+    function syncSidebarParentHighlight(activeEl) {
+        document.querySelectorAll('#sidebar .nav-group').forEach(g => g.classList.remove('has-active-child'));
+        const el = activeEl || document.querySelector('#sidebar .nav-item.active');
+        if (!el) return;
+        const parentGroup = el.closest('.nav-group');
+        if (parentGroup) {
+            parentGroup.classList.add('has-active-child');
+            const grpName = parentGroup.getAttribute('data-menu-group');
+            if (grpName) window.toggleSidebarGroup(grpName, true);
+        }
+    }
+
     const origSwitchTab = window.switchTab;
     window.switchTab = function (tabName) {
         ALL_TABS.forEach(id => {
@@ -54,9 +133,8 @@
                 viewEl.style.display = '';
                 viewEl.classList.remove('animate-fade-in-up');
             }
-            const navEl = document.getElementById(`nav-${id}`);
-            if (navEl) navEl.classList.remove('active');
         });
+        document.querySelectorAll('#sidebar .nav-item.active').forEach(el => el.classList.remove('active'));
 
         const targetView = document.getElementById(`view-${tabName}`);
         if (targetView) {
@@ -67,11 +145,19 @@
         }
         const targetNav = document.getElementById(`nav-${tabName}`);
         if (targetNav) targetNav.classList.add('active');
+        syncSidebarParentHighlight(targetNav);
+
+        const contentScroll = document.getElementById('content-views-scroll');
+        if (contentScroll) {
+            contentScroll.scrollLeft = 0;
+            contentScroll.scrollTop = 0;
+        }
 
         const titleEl = document.getElementById('page-title');
         if (titleEl && TAB_TITLES[tabName]) {
             titleEl.textContent = TAB_TITLES[tabName];
         }
+        updateHeaderBreadcrumb(tabName);
 
         // Jalankan loader bawaan atau loader enterprise baru
         if (tabName === 'overview' && typeof loadOverviewData === 'function') loadOverviewData();
@@ -89,12 +175,22 @@
         if (tabName === 'broadcast') loadEnterpriseBroadcast();
         if (tabName === 'catatan' && typeof loadCatatanData === 'function') loadCatatanData();
         if (tabName === 'jadwal-libur' && typeof loadJadwalLiburRequests === 'function') loadJadwalLiburRequests();
+        if (tabName === 'koreksi-scan' && typeof loadKoreksiScanRequests === 'function') loadKoreksiScanRequests();
         if (tabName === 'environment' && typeof window.loadEnvData === 'function') window.loadEnvData();
 
         logAuditEvent('Navigasi Menu', `Membuka halaman ${TAB_TITLES[tabName] || tabName}`, 'blue');
     };
 
     // --- 2. MULTI-THEME COLOR ENGINE ---
+    function syncThemeOrbIndicators(activeTheme) {
+        document.querySelectorAll('[data-theme-orb]').forEach(btn => {
+            const isMatch = btn.getAttribute('data-theme-orb') === activeTheme;
+            btn.classList.toggle('ring-2', isMatch);
+            btn.classList.toggle('ring-offset-1', isMatch);
+            btn.classList.toggle('scale-110', isMatch);
+        });
+    }
+
     window.setEnterpriseTheme = function (themeName) {
         if (themeName === 'emerald') {
             document.body.removeAttribute('data-theme');
@@ -102,8 +198,14 @@
             document.body.setAttribute('data-theme', themeName);
         }
         localStorage.setItem('pkm_enterprise_theme', themeName);
+        localStorage.setItem('pkm_banking_default_v1', '1');
+        syncThemeOrbIndicators(themeName);
+        if (typeof window.refreshDashboardChartsTheme === 'function') {
+            window.refreshDashboardChartsTheme();
+        }
         const names = {
-            emerald: 'Emerald Royal (Default)',
+            banking: 'Executive Banking (Korporat Navy & Gold)',
+            emerald: 'Emerald Royal (Puskesmas)',
             sapphire: 'Sapphire Cyber (Biru Eksekutif)',
             amethyst: 'Amethyst Luxury (Ungu Modern)',
             sunset: 'Sunset Amber (Oranye Hangat)',
@@ -406,27 +508,56 @@
     }
 
     window.loadEnterpriseShifts = async function () {
-        if (cachedEmployees.length === 0) {
-            try {
-                const res = await fetch(`/api/karyawan/descriptors?_t=${Date.now()}`);
-                const json = await res.json();
-                cachedEmployees = Array.isArray(json.descriptors) ? json.descriptors : [];
-            } catch (e) {
-                console.error(e);
+        try {
+            const [resEmp, resShift] = await Promise.all([
+                cachedEmployees.length === 0 ? fetch(`/api/karyawan/descriptors?_t=${Date.now()}`) : Promise.resolve(null),
+                fetch(`/api/shifts?_t=${Date.now()}`)
+            ]);
+            if (resEmp) {
+                const jEmp = await resEmp.json();
+                cachedEmployees = Array.isArray(jEmp.descriptors) ? jEmp.descriptors : [];
             }
+            const jShift = resShift ? await resShift.json().catch(() => null) : null;
+            if (jShift && jShift.success && jShift.map) {
+                const dbMap = jShift.map;
+                if (Object.keys(dbMap).length === 0) {
+                    const legacy = getSavedShifts();
+                    if (Object.keys(legacy).length > 0) {
+                        await fetch('/api/shifts/bulk', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ shifts: legacy })
+                        }).catch(() => {});
+                    }
+                } else {
+                    localStorage.setItem('pkm_wana_shifts', JSON.stringify(dbMap));
+                }
+            }
+        } catch (e) {
+            console.error(e);
         }
         renderShiftTable();
     };
 
-    window.updateEmployeeShift = function (idKaryawan, shiftCode) {
+    window.updateEmployeeShift = async function (idKaryawan, shiftCode) {
         const shifts = getSavedShifts();
         shifts[idKaryawan] = shiftCode;
         localStorage.setItem('pkm_wana_shifts', JSON.stringify(shifts));
         renderShiftTable();
-        if (typeof showToast === 'function') {
-            showToast(`Shift pegawai #${idKaryawan} diubah ke Shift ${shiftCode}`, 'success');
+        try {
+            const res = await fetch(`/api/shifts/${encodeURIComponent(idKaryawan)}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ shift_code: shiftCode })
+            });
+            const json = await res.json();
+            if (typeof showToast === 'function') {
+                showToast(json.success ? `Shift #${idKaryawan} disimpan ke Database (${shiftCode})` : (json.message || 'Gagal simpan shift DB'), json.success ? 'success' : 'error');
+            }
+            logAuditEvent('Ubah Shift Kerja', `ID ${idKaryawan} -> Shift ${shiftCode}`, 'purple');
+        } catch (e) {
+            if (typeof showToast === 'function') showToast(`Shift diubah lokal (DB offline): ${e.message}`, 'warning');
         }
-        logAuditEvent('Ubah Shift Kerja', `ID ${idKaryawan} -> Shift ${shiftCode}`, 'purple');
     };
 
     window.renderShiftTable = function () {
@@ -647,34 +778,81 @@
         }
     }
 
-    window.loadEnterpriseBroadcast = function () {
+    window.deleteBroadcastDb = async function (kodeBroadcast) {
+        if (!kodeBroadcast || !confirm('Hapus pengumuman ini dari Dashboard & Portal Online?')) return;
+        try {
+            const res = await fetch(`/api/broadcast/${encodeURIComponent(kodeBroadcast)}`, { method: 'DELETE' });
+            const json = await res.json();
+            if (json.success) {
+                if (typeof showToast === 'function') showToast('Pengumuman dihapus.', 'success');
+                await loadEnterpriseBroadcast();
+            }
+        } catch (e) {
+            if (typeof showToast === 'function') showToast('Gagal menghapus pengumuman: ' + e.message, 'error');
+        }
+    };
+
+    window.loadEnterpriseBroadcast = async function () {
+        try {
+            const [resBc, resAud] = await Promise.all([
+                fetch(`/api/broadcast?_t=${Date.now()}`),
+                fetch(`/api/audit-logs?limit=50&_t=${Date.now()}`)
+            ]);
+            const jBc = await resBc.json().catch(() => null);
+            if (jBc && jBc.success && Array.isArray(jBc.data)) {
+                const mapped = jBc.data.map(b => ({
+                    kode_broadcast: b.kode_broadcast,
+                    category: b.kategori,
+                    message: b.pesan,
+                    time: b.created_at ? String(b.created_at).slice(0, 16) + ' WIB' : '-'
+                }));
+                localStorage.setItem('pkm_wana_broadcasts', JSON.stringify(mapped.slice(0, 15)));
+                const tickerText = document.getElementById('ticker-announcement-text');
+                if (tickerText && mapped.length > 0) {
+                    tickerText.textContent = `[${mapped[0].category}] ${mapped[0].message}`;
+                }
+            }
+            const jAud = await resAud.json().catch(() => null);
+            if (jAud && jAud.success && Array.isArray(jAud.data)) {
+                auditLogs = jAud.data.map(a => ({
+                    time: String(a.created_at || '').slice(11, 19) || '-',
+                    date: String(a.created_at || '').slice(0, 10),
+                    action: a.aksi,
+                    detail: a.detail,
+                    badgeColor: a.kategori || 'emerald',
+                    source: a.sumber || 'SERVER'
+                }));
+            }
+        } catch (e) {}
         renderBroadcastHistory();
         renderAuditLog();
     };
 
-    window.publishBroadcast = function () {
-        const cat = document.getElementById('broadcast-category')?.value || 'INFO';
-        const msg = document.getElementById('broadcast-message')?.value.trim();
+    window.publishBroadcast = async function () {
+        const cat = document.getElementById('broadcast-category')?.value || 'INFO PENTING';
+        const msgEl = document.getElementById('broadcast-message');
+        const msg = msgEl?.value.trim();
         if (!msg) {
             if (typeof showToast === 'function') showToast('Tulis isi pengumuman terlebih dahulu!', 'error');
             return;
         }
-        const list = getSavedBroadcasts();
-        const item = {
-            id: Date.now(),
-            category: cat,
-            message: msg,
-            time: new Date().toLocaleString('id-ID')
-        };
-        list.unshift(item);
-        localStorage.setItem('pkm_wana_broadcasts', JSON.stringify(list.slice(0, 15)));
+        try {
+            const res = await fetch('/api/broadcast', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ kategori: cat, judul: cat, pesan: msg, tampil_portal: 1 })
+            });
+            const json = await res.json();
+            if (!res.ok || !json.success) throw new Error(json.message || 'Gagal menyimpan pengumuman.');
 
-        const tickerText = document.getElementById('ticker-announcement-text');
-        if (tickerText) tickerText.textContent = `[${cat}] ${msg}`;
-
-        renderBroadcastHistory();
-        logAuditEvent('Broadcast Baru', `${cat}: ${msg.substring(0, 45)}...`, 'rose');
-        if (typeof showToast === 'function') showToast('Pengumuman berhasil ditampilkan di Ticker Dashboard!', 'success');
+            const tickerText = document.getElementById('ticker-announcement-text');
+            if (tickerText) tickerText.textContent = `[${cat}] ${msg}`;
+            if (msgEl) msgEl.value = '';
+            if (typeof showToast === 'function') showToast('Pengumuman berhasil dikirim ke Ticker Dashboard & Portal Online!', 'success');
+            await loadEnterpriseBroadcast();
+        } catch (e) {
+            if (typeof showToast === 'function') showToast('Gagal broadcast: ' + e.message, 'error');
+        }
     };
 
     window.generateWhatsAppReport = function () {
@@ -713,6 +891,7 @@
                     <p class="text-xs text-slate-700 font-medium mt-1 break-words">${escapeHtml(item.message)}</p>
                     <p class="text-[10px] text-slate-400 mt-1">${escapeHtml(item.time)}</p>
                 </div>
+                ${item.kode_broadcast ? `<button type="button" onclick="deleteBroadcastDb('${escapeHtml(item.kode_broadcast)}')" class="px-2 py-1 rounded-lg bg-white hover:bg-rose-50 text-slate-400 hover:text-rose-600 border border-slate-200 text-[10px] shrink-0" title="Hapus Pengumuman"><i class="fa-solid fa-trash-can"></i></button>` : ''}
             </div>
         `).join('');
     }
@@ -725,15 +904,18 @@
             return;
         }
         container.innerHTML = auditLogs.map(log => `
-            <div class="flex items-center justify-between p-2.5 rounded-lg bg-slate-50 border border-slate-200/70">
+            <div class="flex items-center justify-between p-2.5 rounded-lg bg-slate-50 border border-slate-200/70 gap-2">
                 <div class="flex items-center gap-2.5 min-w-0">
                     <span class="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
                     <div class="min-w-0">
-                        <p class="text-xs font-bold text-slate-800 truncate">${escapeHtml(log.action)}</p>
+                        <div class="flex items-center gap-1.5 flex-wrap">
+                            <p class="text-xs font-bold text-slate-800 truncate">${escapeHtml(log.action)}</p>
+                            ${log.source ? `<span class="px-1.5 py-0.2 rounded bg-slate-200 text-slate-700 text-[9px] font-black uppercase">${escapeHtml(log.source)}</span>` : ''}
+                        </div>
                         <p class="text-[10px] text-slate-500 truncate">${escapeHtml(log.detail)}</p>
                     </div>
                 </div>
-                <span class="font-mono text-[10px] font-bold text-slate-400 shrink-0">${log.time}</span>
+                <span class="font-mono text-[10px] font-bold text-slate-400 shrink-0">${log.date ? escapeHtml(log.date) + ' ' : ''}${escapeHtml(log.time)}</span>
             </div>
         `).join('');
     }
@@ -751,8 +933,10 @@
         { label: 'Buka Broadcast WA & Audit Sistem', category: 'Fitur Enterprise', icon: 'fa-bullhorn', action: () => switchTab('broadcast') },
         { label: 'Buka Direktori Data Pegawai', category: 'Manajemen Data', icon: 'fa-users', action: () => switchTab('employees') },
         { label: 'Buka Tabel Permintaan Jadwal Libur & DL', category: 'Manajemen Data', icon: 'fa-calendar-check', action: () => switchTab('jadwal-libur') },
+        { label: 'Buka Tabel Permintaan Koreksi Lupa Scan', category: 'Manajemen Data', icon: 'fa-fingerprint', action: () => switchTab('koreksi-scan') },
         { label: 'Buka Tabel Akun Portal & Biometrik', category: 'Manajemen Data', icon: 'fa-id-card-clip', action: () => { switchTab('employees'); if (typeof switchEmployeeView === 'function') switchEmployeeView('table'); } },
         { label: 'Input Absensi Manual / Izin / Dinas Luar', category: 'Aksi Cepat', icon: 'fa-user-plus', action: () => { if (typeof openManualModal === 'function') openManualModal(); } },
+        { label: 'Tema Warna: Executive Banking (Korporat Navy & Gold)', category: 'Tema Visual', icon: 'fa-landmark', action: () => setEnterpriseTheme('banking') },
         { label: 'Tema Warna: Sapphire Cyber (Biru Eksekutif)', category: 'Tema Visual', icon: 'fa-palette', action: () => setEnterpriseTheme('sapphire') },
         { label: 'Tema Warna: Amethyst Luxury (Ungu Modern)', category: 'Tema Visual', icon: 'fa-palette', action: () => setEnterpriseTheme('amethyst') },
         { label: 'Tema Warna: Sunset Amber (Oranye)', category: 'Tema Visual', icon: 'fa-palette', action: () => setEnterpriseTheme('sunset') },
@@ -819,21 +1003,219 @@
         `).join('');
     };
 
+    // --- 9. KONTROL PRODUKTIVITAS HEADER, DOCK OVERVIEW, DENSITY & TABEL ---
+    window.closeHeaderAppMenu = function () {
+        const menu = document.getElementById('header-app-menu');
+        const btn = document.getElementById('btn-header-apps');
+        if (menu) menu.classList.add('hidden');
+        if (btn) btn.setAttribute('aria-expanded', 'false');
+    };
+
+    window.toggleHeaderAppMenu = function (event) {
+        if (event) event.stopPropagation();
+        const menu = document.getElementById('header-app-menu');
+        const btn = document.getElementById('btn-header-apps');
+        if (!menu || !btn) return;
+        const willOpen = menu.classList.contains('hidden');
+        menu.classList.toggle('hidden', !willOpen);
+        btn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+    };
+
+    function applyQuickActionsState(collapsed) {
+        const dock = document.getElementById('overview-quick-actions');
+        const btn = document.getElementById('btn-toggle-quick-actions');
+        if (!dock || !btn) return;
+        dock.classList.toggle('is-collapsed', collapsed);
+        btn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+        const icon = btn.querySelector('i');
+        const label = btn.querySelector('span');
+        if (icon) icon.className = collapsed ? 'fa-solid fa-chevron-down text-[9px]' : 'fa-solid fa-chevron-up text-[9px]';
+        if (label) label.textContent = collapsed ? 'Tampilkan' : 'Sembunyikan';
+    }
+
+    window.toggleQuickActionsDock = function () {
+        const dock = document.getElementById('overview-quick-actions');
+        if (!dock) return;
+        const nextCollapsed = !dock.classList.contains('is-collapsed');
+        applyQuickActionsState(nextCollapsed);
+        try { localStorage.setItem('pkm_quick_actions_collapsed', nextCollapsed ? '1' : '0'); } catch (e) {}
+    };
+
+    window.setTableDensity = function (mode) {
+        const safeMode = mode === 'compact' ? 'compact' : 'normal';
+        document.body.setAttribute('data-table-density', safeMode);
+        try { localStorage.setItem('pkm_table_density', safeMode); } catch (e) {}
+        document.querySelectorAll('#table-density-switch [data-density-btn]').forEach(btn => {
+            const active = btn.getAttribute('data-density-btn') === safeMode;
+            btn.classList.toggle('is-active', active);
+            btn.classList.toggle('bg-white/20', active);
+            btn.classList.toggle('text-white', active);
+            btn.classList.toggle('text-slate-300', !active);
+        });
+    };
+
+    function countTableDataRows(tbody) {
+        if (!tbody) return { total: 0, visible: 0 };
+        let total = 0;
+        let visible = 0;
+        const rows = tbody.children;
+        for (let i = 0; i < rows.length; i++) {
+            const tr = rows[i];
+            if (tr.tagName !== 'TR') continue;
+            const cls = tr.className || '';
+            if (cls.includes('from-slate-900') || cls.includes('from-emerald-950')) continue;
+            if (tr.cells.length === 1 && (tr.cells[0].getAttribute('colspan') || 0) > 1) continue;
+            total++;
+            if (tr.style.display !== 'none') visible++;
+        }
+        return { total, visible };
+    }
+
+    function initTableProductivityHelpers() {
+        const tableConfigs = [
+            { inputId: 'search-daily', tbodyId: 'table-daily-body' },
+            { inputId: 'search-rekap', tbodyId: 'table-rekap-body' },
+            { inputId: 'search-performance', tbodyId: 'table-performance-body' },
+            { inputId: 'search-employee', tbodyId: 'table-employees-body' },
+            { inputId: 'search-scan-portal', tbodyId: 'table-scan-portal-body', hasNativeClear: true },
+            { inputId: 'search-view-db', tbodyId: 'table-view-db-body' },
+            { inputId: 'search-view-db-monthly', tbodyId: 'table-view-db-monthly-body' },
+            { inputId: 'search-shift-emp', tbodyId: 'table-shifts-body' },
+            { inputId: 'search-payroll', tbodyId: 'table-payroll-body' },
+            { inputId: 'search-jadwal-libur', tbodyId: 'table-jadwal-libur-body' },
+            { inputId: 'search-catatan', tbodyId: 'table-catatan-body' },
+            { inputId: 'env-search-input', tbodyId: 'env-table-body' }
+        ];
+
+        tableConfigs.forEach(cfg => {
+            const input = document.getElementById(cfg.inputId);
+            const tbody = document.getElementById(cfg.tbodyId);
+            if (!input || !tbody) return;
+            const wrapper = input.closest('.relative');
+            if (!wrapper) return;
+
+            let clearBtn = null;
+            if (!cfg.hasNativeClear && !wrapper.querySelector('.bk-search-clear-btn')) {
+                clearBtn = document.createElement('button');
+                clearBtn.type = 'button';
+                clearBtn.className = 'bk-search-clear-btn hidden';
+                clearBtn.title = 'Bersihkan pencarian';
+                clearBtn.setAttribute('aria-label', 'Bersihkan pencarian');
+                clearBtn.innerHTML = '<i class="fa-solid fa-xmark"></i>';
+                input.style.paddingRight = '1.75rem';
+                clearBtn.addEventListener('click', () => {
+                    input.value = '';
+                    input.dispatchEvent(new Event('input', { bubbles: true }));
+                    input.dispatchEvent(new Event('keyup', { bubbles: true }));
+                    input.focus();
+                    syncClearAndCount();
+                });
+                wrapper.appendChild(clearBtn);
+            }
+
+            const pill = document.createElement('span');
+            pill.className = 'bk-row-count-pill shrink-0 px-2 py-0.5 rounded bg-slate-100 border border-slate-200 text-slate-600 font-mono text-[10.5px] font-semibold';
+            pill.textContent = '0 data';
+
+            const parent = wrapper.parentElement;
+            if (parent && parent.classList.contains('justify-between')) {
+                const group = document.createElement('div');
+                group.className = 'flex items-center gap-2 flex-wrap max-w-full';
+                parent.insertBefore(group, wrapper);
+                group.appendChild(wrapper);
+                group.appendChild(pill);
+            } else {
+                wrapper.insertAdjacentElement('afterend', pill);
+            }
+
+            let countTimer = null;
+            const syncClearAndCount = () => {
+                const hasQuery = input.value.trim().length > 0;
+                if (clearBtn) clearBtn.classList.toggle('hidden', !hasQuery);
+                const { total, visible } = countTableDataRows(tbody);
+                const filtered = total > 0 && visible < total;
+                pill.classList.toggle('is-filtered', filtered || (hasQuery && total > 0));
+                pill.textContent = filtered ? `${visible} / ${total} tampil` : `${total} data`;
+            };
+
+            input.addEventListener('input', syncClearAndCount);
+            input.addEventListener('keyup', syncClearAndCount);
+            const observer = new MutationObserver(() => {
+                clearTimeout(countTimer);
+                countTimer = setTimeout(syncClearAndCount, 40);
+            });
+            observer.observe(tbody, { childList: true, attributes: true, subtree: true, attributeFilter: ['style'] });
+            syncClearAndCount();
+        });
+    }
+
+    document.addEventListener('click', (e) => {
+        const wrap = document.getElementById('header-app-launcher-wrap');
+        if (wrap && !wrap.contains(e.target)) closeHeaderAppMenu();
+    });
+
     document.addEventListener('keydown', (e) => {
         if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
             e.preventDefault();
             openCommandPalette();
         } else if (e.key === 'Escape') {
             closeCommandPalette();
+            closeHeaderAppMenu();
         }
     });
 
     // --- INISIALISASI SAAT HALAMAN DIMUAT ---
     document.addEventListener('DOMContentLoaded', () => {
-        const savedTheme = localStorage.getItem('pkm_enterprise_theme');
-        if (savedTheme && savedTheme !== 'emerald') {
-            document.body.setAttribute('data-theme', savedTheme);
+        let activeTheme = localStorage.getItem('pkm_enterprise_theme');
+        if (!localStorage.getItem('pkm_banking_default_v1')) {
+            activeTheme = 'banking';
+            localStorage.setItem('pkm_enterprise_theme', 'banking');
+            localStorage.setItem('pkm_banking_default_v1', '1');
         }
+        activeTheme = activeTheme || 'banking';
+        if (activeTheme === 'emerald') {
+            document.body.removeAttribute('data-theme');
+        } else {
+            document.body.setAttribute('data-theme', activeTheme);
+        }
+        syncThemeOrbIndicators(activeTheme);
+        if (typeof window.refreshDashboardChartsTheme === 'function') {
+            window.refreshDashboardChartsTheme();
+        }
+
+        updateHeaderBreadcrumb('overview');
+        applyQuickActionsState(localStorage.getItem('pkm_quick_actions_collapsed') === '1');
+        setTableDensity(localStorage.getItem('pkm_table_density') || 'normal');
+        initTableProductivityHelpers();
+
+        // Sinkronisasi parent badge Kepegawaian (gabungan Jadwal Libur + Koreksi Lupa Scan)
+        const jlBadge = document.getElementById('sidebar-jadwal-libur-badge');
+        const ksBadge = document.getElementById('sidebar-koreksi-scan-badge');
+        const jlParentBadge = document.getElementById('sidebar-parent-jl-badge');
+        if (jlParentBadge) {
+            const syncParentBadge = () => {
+                const jlCnt = (jlBadge && !jlBadge.classList.contains('hidden')) ? Number(jlBadge.textContent || 0) : 0;
+                const ksCnt = (ksBadge && !ksBadge.classList.contains('hidden')) ? Number(ksBadge.textContent || 0) : 0;
+                const total = jlCnt + ksCnt;
+                if (total > 0) {
+                    jlParentBadge.textContent = total;
+                    jlParentBadge.classList.remove('hidden');
+                } else {
+                    jlParentBadge.classList.add('hidden');
+                }
+            };
+            syncParentBadge();
+            if (jlBadge) new MutationObserver(syncParentBadge).observe(jlBadge, { attributes: true, childList: true, characterData: true, subtree: true });
+            if (ksBadge) new MutationObserver(syncParentBadge).observe(ksBadge, { attributes: true, childList: true, characterData: true, subtree: true });
+        }
+        if (typeof window.switchEmployeeView === 'function') {
+            const origSwitchEmpView = window.switchEmployeeView;
+            window.switchEmployeeView = function (mode) {
+                origSwitchEmpView(mode);
+                syncSidebarParentHighlight();
+            };
+        }
+        syncSidebarParentHighlight();
 
         const savedBroadcasts = getSavedBroadcasts();
         if (savedBroadcasts.length > 0) {
@@ -843,6 +1225,12 @@
             }
         }
 
+        fetch(`/api/broadcast?_t=${Date.now()}`).then(r => r.json()).then(j => {
+            if (j && j.success && Array.isArray(j.data) && j.data.length > 0) {
+                const tickerText = document.getElementById('ticker-announcement-text');
+                if (tickerText) tickerText.textContent = `[${j.data[0].kategori}] ${j.data[0].pesan}`;
+            }
+        }).catch(() => {});
         logAuditEvent('Sistem Aktif', 'Enterprise Suite v4.5.2 berhasil dimuat', 'emerald');
         setTimeout(refreshEnterpriseOverviewExtras, 800);
         setInterval(refreshEnterpriseOverviewExtras, 60000);
