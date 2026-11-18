@@ -1,0 +1,1392 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Display Kehadiran</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;800;900&family=Outfit:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700;800&display=swap" rel="stylesheet">
+
+<style>
+/* ══════════════════════════════════════════════════════════
+   TOKENS
+   Semua ukuran memakai rem, dan rem diskalakan terhadap
+   lebar/tinggi layar → tampilan identik di 1366×768 s/d 4K.
+══════════════════════════════════════════════════════════ */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+
+:root{
+  --ink:#041824;
+  --text:#ffffff;
+  --muted:rgba(241,245,249,.82);
+  --faint:rgba(226,232,240,.62);
+  --gold:#fbbf24;
+  --gold-soft:#fde68a;
+
+  --font-main:'Outfit',system-ui,'Segoe UI',Roboto,Arial,sans-serif;
+  --font-mono:'JetBrains Mono',ui-monospace,Consolas,'Courier New',monospace;
+  --font-serif:'Cinzel','Times New Roman',Georgia,serif;
+
+  /* Warna status (triplet RGB agar bisa dipakai di rgba(var(--x), a)) */
+  --c-ok:52,211,153;      /* hadir tepat waktu (emerald) */
+  --c-late:251,191,36;    /* terlambat (amber gold)      */
+  --c-psw:251,146,60;     /* terlambat + pulang (orange) */
+  --c-out:251,113,133;    /* sudah pulang (rose pink)    */
+  --c-dl:192,132,252;     /* dinas luar (royal purple)   */
+  --c-leave:56,189,248;   /* cuti / izin / sakit (cyan)  */
+  --c-none:129,140,248;   /* belum absen (indigo)        */
+}
+
+html{font-size:clamp(10px,min(.8334vw,1.4815vh),40px)}
+html,body{height:100%;overflow:hidden;background:var(--ink);color:var(--text);
+  font-family:var(--font-main);-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+
+.ic{width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0;vertical-align:-.14em}
+.ic-fill{fill:currentColor;stroke:none}
+
+/* ══════════════════════════════════════════════════════════
+   LATAR — Royal Aurora Multi-Color (Emerald, Cyan, Sapphire, Amethyst & Gold)
+══════════════════════════════════════════════════════════ */
+body{
+  background:
+    radial-gradient(68rem 44rem at 6% 8%,    rgba(16,185,129,.42), rgba(20,184,166,.18) 42%, transparent 70%),
+    radial-gradient(54rem 32rem at 50% 0%,   rgba(251,191,36,.25), rgba(245,158,11,.08) 45%, transparent 70%),
+    radial-gradient(66rem 44rem at 95% 10%,  rgba(56,189,248,.36), rgba(99,102,241,.20) 45%, transparent 72%),
+    radial-gradient(68rem 46rem at 92% 92%,  rgba(168,85,247,.38), rgba(236,72,153,.18) 45%, transparent 72%),
+    radial-gradient(64rem 44rem at 10% 94%,  rgba(6,182,212,.34),  rgba(16,185,129,.18) 45%, transparent 72%),
+    radial-gradient(55rem 38rem at 48% 52%,  rgba(45,212,191,.18), rgba(59,130,246,.12) 50%, transparent 76%),
+    linear-gradient(145deg,#04242c 0%,#06283d 25%,#0d1f47 52%,#1c1648 78%,#0b2938 100%);
+}
+/* tekstur konstelasi & grid bercahaya halus */
+body::before{
+  content:'';position:fixed;inset:0;z-index:0;pointer-events:none;
+  background-image:
+    radial-gradient(circle at 50% 50%,rgba(52,211,153,.22) 1.2px,transparent 1.3px),
+    radial-gradient(circle at 0% 0%,rgba(251,191,36,.18) 1.2px,transparent 1.3px),
+    linear-gradient(rgba(125,211,252,.055) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(125,211,252,.055) 1px,transparent 1px);
+  background-size:2.8rem 2.8rem,4.2rem 4.2rem,3.2rem 3.2rem,3.2rem 3.2rem;
+  -webkit-mask-image:radial-gradient(ellipse 92% 88% at 50% 48%,#000 35%,transparent 92%);
+          mask-image:radial-gradient(ellipse 92% 88% at 50% 48%,#000 35%,transparent 92%);
+}
+body::after{
+  content:'';position:fixed;inset:0;z-index:1;pointer-events:none;
+  background:radial-gradient(ellipse at 50% 50%,transparent 68%,rgba(2,10,20,.32) 100%);
+}
+.aurora{position:fixed;pointer-events:none;z-index:0;border-radius:50%;will-change:transform}
+.aurora-a{width:74rem;height:54rem;left:-16rem;top:-18rem;
+  background:radial-gradient(closest-side,rgba(16,185,129,.32),rgba(6,182,212,.14) 55%,transparent 76%);
+  animation:driftA 38s ease-in-out infinite alternate}
+.aurora-b{width:70rem;height:54rem;right:-14rem;bottom:-16rem;
+  background:radial-gradient(closest-side,rgba(168,85,247,.34),rgba(244,63,94,.14) 56%,transparent 76%);
+  animation:driftB 44s ease-in-out infinite alternate}
+@keyframes driftA{to{transform:translate3d(6rem,4rem,0) scale(1.08)}}
+@keyframes driftB{to{transform:translate3d(-5rem,-3rem,0) scale(1.06)}}
+
+/* ══════════════════════════════════════════════════════════
+   LAYOUT
+══════════════════════════════════════════════════════════ */
+#app{
+  position:relative;z-index:2;
+  display:flex;flex-direction:column;
+  height:100vh;padding:.9rem 1.1rem .8rem;gap:.8rem;overflow:hidden;
+  transition:opacity .55s ease,transform .55s ease;
+}
+#app.dimmed{opacity:0;transform:scale(.985);pointer-events:none}
+
+/* ══════════════════════════════════════════════════════════
+   HEADER — Royal Emerald, Sapphire & Imperial Gold
+══════════════════════════════════════════════════════════ */
+#header{
+  flex:0 0 auto;position:relative;overflow:hidden;
+  display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:1.5rem;
+  padding:.8rem 1.6rem;border-radius:1.4rem;
+  background:
+    radial-gradient(38rem 14rem at 12% 50%,rgba(16,185,129,.28),transparent 70%),
+    radial-gradient(32rem 12rem at 50% 0%,rgba(251,191,36,.24),transparent 72%),
+    radial-gradient(38rem 14rem at 88% 50%,rgba(139,92,246,.28),transparent 70%),
+    linear-gradient(120deg,rgba(6,78,59,.92) 0%,rgba(12,52,88,.92) 48%,rgba(59,23,102,.92) 100%);
+  border:1px solid rgba(251,191,36,.42);
+  box-shadow:0 1rem 2.8rem rgba(2,12,27,.55),0 0 2.2rem rgba(20,184,166,.18),inset 0 1px 0 rgba(255,255,255,.22);
+}
+#header::before{
+  content:'';position:absolute;left:0;right:0;top:0;height:3px;
+  background:linear-gradient(90deg,#10b981 0%,#22d3ee 22%,#fbbf24 50%,#f472b6 78%,#a855f7 100%);
+  box-shadow:0 0 1.2rem rgba(251,191,36,.75);
+}
+#header::after{ /* kilau kaca yang lewat sesekali */
+  content:'';position:absolute;top:0;bottom:0;left:-40%;width:30%;pointer-events:none;
+  background:linear-gradient(100deg,transparent,rgba(255,255,255,.12),rgba(251,191,36,.10),transparent);
+  transform:skewX(-20deg);animation:sheen 12s ease-in-out infinite;
+}
+@keyframes sheen{0%,70%{left:-40%}100%{left:140%}}
+
+.brand{display:flex;align-items:center;gap:1.1rem;min-width:0}
+.emblem{
+  width:3.9rem;height:3.9rem;flex-shrink:0;border-radius:1.15rem;display:grid;place-items:center;
+  font-size:1.9rem;color:#fef08a;
+  background:linear-gradient(145deg,rgba(251,191,36,.38),rgba(16,185,129,.28));
+  border:1.5px solid rgba(251,191,36,.78);
+  box-shadow:0 0 1.8rem rgba(251,191,36,.35),inset 0 1px 0 rgba(255,255,255,.35);
+}
+.brand-text{min-width:0}
+.brand-kop{font-size:.66rem;font-weight:800;letter-spacing:.34em;text-transform:uppercase;color:#fde68a;
+  text-shadow:0 0 .8rem rgba(251,191,36,.45)}
+.brand-name{
+  font-family:var(--font-serif);font-weight:900;font-size:1.95rem;line-height:1.12;letter-spacing:.09em;
+  text-transform:uppercase;margin-top:.1rem;
+  background:linear-gradient(180deg,#ffffff 0%,#fef3c7 55%,#fde68a 100%);
+  -webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;
+  filter:drop-shadow(0 2px 6px rgba(0,0,0,.45)) drop-shadow(0 0 1.2rem rgba(251,191,36,.35));
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.brand-loc{font-size:.7rem;font-weight:700;letter-spacing:.4em;text-transform:uppercase;color:#a5f3fc;margin-top:.15rem;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+.hc{
+  display:flex;flex-direction:column;align-items:center;gap:.25rem;text-align:center;
+  padding:.38rem 1.8rem;border-radius:1.1rem;
+  background:linear-gradient(180deg,rgba(255,255,255,.10),rgba(255,255,255,.03));
+  border:1px solid rgba(251,191,36,.35);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 0 1.6rem rgba(251,191,36,.12);
+}
+.hc-label{display:flex;align-items:center;gap:.7rem;font-size:.68rem;font-weight:800;letter-spacing:.42em;text-transform:uppercase;color:#fde047}
+.hc-label::before,.hc-label::after{content:'';width:2.6rem;height:1.5px;background:linear-gradient(90deg,transparent,#fbbf24)}
+.hc-label::after{transform:scaleX(-1)}
+.hc-date{display:flex;align-items:baseline;gap:.9rem;white-space:nowrap}
+#hc-day{font-size:1.9rem;font-weight:800;letter-spacing:.2em;text-transform:uppercase;color:#fff;text-shadow:0 0 1.4rem rgba(56,189,248,.55)}
+#hc-date{font-size:1.15rem;font-weight:600;color:#bae6fd;letter-spacing:.04em}
+
+.hr{display:flex;flex-direction:column;align-items:flex-end;gap:.35rem}
+.clock{display:flex;align-items:baseline;gap:.25rem;font-family:var(--font-mono);line-height:1}
+#clock-hm{font-size:3rem;font-weight:800;letter-spacing:.02em;
+  background:linear-gradient(180deg,#ffffff 0%,#fde68a 60%,#fbbf24 100%);-webkit-background-clip:text;background-clip:text;
+  color:transparent;-webkit-text-fill-color:transparent;filter:drop-shadow(0 0 1.2rem rgba(251,191,36,.5))}
+#clock-s{font-size:1.5rem;font-weight:700;color:#38bdf8;text-shadow:0 0 .9rem rgba(56,189,248,.6)}
+.clock-wib{font-family:var(--font-main);font-size:.64rem;font-weight:800;letter-spacing:.2em;color:#e0f2fe;margin-left:.35rem}
+
+.live{display:inline-flex;align-items:center;gap:.5rem;padding:.2rem .8rem;border-radius:99px;
+  font-size:.64rem;font-weight:800;letter-spacing:.16em;text-transform:uppercase;
+  color:#ecfdf5;background:linear-gradient(90deg,rgba(16,185,129,.42),rgba(6,182,212,.36));
+  border:1px solid rgba(52,211,153,.72);box-shadow:0 0 1.2rem rgba(16,185,129,.35)}
+.live i{width:.52rem;height:.52rem;border-radius:50%;background:#34d399;box-shadow:0 0 .8rem #34d399;animation:blink 1.6s ease-in-out infinite}
+.live em{font-style:normal;font-family:var(--font-mono);font-weight:700;letter-spacing:.04em;color:#a7f3d0}
+.live.off{color:#ffe4e6;background:rgba(244,63,94,.38);border-color:rgba(251,113,133,.75)}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.25}}
+
+/* ══════════════════════════════════════════════════════════
+   KPI STRIP — Setiap Kartu Berwarna Jewel Gradient Cerah
+══════════════════════════════════════════════════════════ */
+#kpis{
+  flex:0 0 auto;display:grid;gap:.7rem;
+  grid-template-columns:minmax(16rem,1.2fr) repeat(6,minmax(0,1fr)) minmax(13rem,1.05fr);
+}
+.kcard{
+  position:relative;display:flex;align-items:center;gap:.9rem;min-width:0;
+  padding:.75rem 1.08rem;border-radius:1.2rem;overflow:hidden;
+  background:linear-gradient(135deg,rgba(15,118,110,.92) 0%,rgba(6,78,59,.92) 100%);
+  border:1.5px solid rgba(255,255,255,.28);
+  box-shadow:0 .8rem 2.2rem rgba(2,10,24,.45),inset 0 1px 0 rgba(255,255,255,.32);
+}
+.kcard::before{
+  content:'';position:absolute;right:-1.6rem;top:-1.6rem;width:7rem;height:7rem;border-radius:50%;
+  background:radial-gradient(circle,rgba(255,255,255,.22),transparent 68%);pointer-events:none;
+}
+.kpi-wm{
+  position:absolute;right:-.45rem;bottom:-.6rem;width:4.6rem;height:4.6rem;
+  color:rgba(255,255,255,.11);pointer-events:none;transform:rotate(-12deg);
+}
+/* Variasi warna tiap kartu KPI */
+.kpi{
+  --c:var(--c-ok);
+  background:
+    radial-gradient(10rem 7rem at 15% 15%,rgba(110,231,183,.32),transparent 70%),
+    linear-gradient(135deg,rgba(5,122,85,.94) 0%,rgba(16,185,129,.52) 52%,rgba(4,68,56,.96) 100%);
+  border-color:rgba(110,231,183,.68);
+  box-shadow:0 .8rem 2rem rgba(2,10,24,.42),0 0 1.8rem rgba(16,185,129,.28),inset 0 1px 0 rgba(255,255,255,.32);
+}
+.kpi.k-late{
+  --c:var(--c-late);
+  background:
+    radial-gradient(10rem 7rem at 15% 15%,rgba(253,224,71,.30),transparent 70%),
+    linear-gradient(135deg,rgba(146,64,14,.94) 0%,rgba(245,158,11,.52) 52%,rgba(92,36,8,.96) 100%);
+  border-color:rgba(253,224,71,.68);
+  box-shadow:0 .8rem 2rem rgba(2,10,24,.42),0 0 1.8rem rgba(245,158,11,.28),inset 0 1px 0 rgba(255,255,255,.32);
+}
+.kpi.k-dl{
+  --c:var(--c-dl);
+  background:
+    radial-gradient(10rem 7rem at 15% 15%,rgba(232,121,249,.32),transparent 70%),
+    linear-gradient(135deg,rgba(107,33,168,.94) 0%,rgba(168,85,247,.54) 52%,rgba(68,16,112,.96) 100%);
+  border-color:rgba(216,180,254,.72);
+  box-shadow:0 .8rem 2rem rgba(2,10,24,.42),0 0 1.8rem rgba(168,85,247,.32),inset 0 1px 0 rgba(255,255,255,.32);
+}
+.kpi.k-out{
+  --c:var(--c-out);
+  background:
+    radial-gradient(10rem 7rem at 15% 15%,rgba(253,164,175,.30),transparent 70%),
+    linear-gradient(135deg,rgba(159,18,57,.94) 0%,rgba(244,63,94,.52) 52%,rgba(98,12,42,.96) 100%);
+  border-color:rgba(253,164,175,.68);
+  box-shadow:0 .8rem 2rem rgba(2,10,24,.42),0 0 1.8rem rgba(244,63,94,.28),inset 0 1px 0 rgba(255,255,255,.32);
+}
+.kpi.k-leave{
+  --c:var(--c-leave);
+  background:
+    radial-gradient(10rem 7rem at 15% 15%,rgba(125,211,252,.32),transparent 70%),
+    linear-gradient(135deg,rgba(3,105,161,.94) 0%,rgba(14,165,233,.54) 52%,rgba(8,58,92,.96) 100%);
+  border-color:rgba(125,211,252,.68);
+  box-shadow:0 .8rem 2rem rgba(2,10,24,.42),0 0 1.8rem rgba(14,165,233,.28),inset 0 1px 0 rgba(255,255,255,.32);
+}
+.kpi.k-none{
+  --c:var(--c-none);
+  background:
+    radial-gradient(10rem 7rem at 15% 15%,rgba(165,180,252,.32),transparent 70%),
+    linear-gradient(135deg,rgba(55,48,163,.94) 0%,rgba(99,102,241,.52) 52%,rgba(36,32,92,.96) 100%);
+  border-color:rgba(165,180,252,.68);
+  box-shadow:0 .8rem 2rem rgba(2,10,24,.42),0 0 1.8rem rgba(99,102,241,.28),inset 0 1px 0 rgba(255,255,255,.32);
+}
+.kpi::after{content:'';position:absolute;left:6%;right:6%;bottom:0;height:3px;
+  background:linear-gradient(90deg,transparent,#fff 50%,transparent),linear-gradient(90deg,transparent,rgb(var(--c)),transparent);
+  box-shadow:0 0 .9rem rgb(var(--c))}
+.kpi-ic{position:relative;z-index:1;width:2.85rem;height:2.85rem;flex-shrink:0;border-radius:.9rem;display:grid;place-items:center;font-size:1.42rem;
+  color:#fff;background:linear-gradient(145deg,rgba(255,255,255,.28),rgba(var(--c),.35));
+  border:1.5px solid rgba(255,255,255,.55);
+  box-shadow:0 0 1.3rem rgba(var(--c),.55),inset 0 1px 0 rgba(255,255,255,.45)}
+.kpi-tx{position:relative;z-index:1;min-width:0;display:flex;flex-direction:column;gap:.2rem}
+.kpi-n{font-family:var(--font-mono);font-weight:800;font-size:2.28rem;line-height:1;color:#fff;
+  text-shadow:0 2px 6px rgba(0,0,0,.38),0 0 1.3rem rgba(var(--c),.85)}
+.kpi-l{font-size:.64rem;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:#fff;opacity:.96;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* cincin tingkat kehadiran */
+.ring-card{
+  gap:1rem;
+  background:
+    radial-gradient(12rem 8rem at 20% 20%,rgba(45,212,191,.35),transparent 70%),
+    linear-gradient(135deg,rgba(13,148,136,.95) 0%,rgba(6,182,212,.62) 52%,rgba(15,60,110,.96) 100%);
+  border-color:rgba(94,234,212,.72);
+  box-shadow:0 .8rem 2rem rgba(2,10,24,.42),0 0 2rem rgba(20,184,166,.32),inset 0 1px 0 rgba(255,255,255,.35);
+}
+.ring-wrap{position:relative;width:4.8rem;height:4.8rem;flex-shrink:0}
+.ring{width:100%;height:100%;transform:rotate(-90deg)}
+.ring circle{fill:none;stroke-width:9.5}
+.ring-bg{stroke:rgba(255,255,255,.22)}
+.ring-fg{stroke:url(#ringGrad);stroke-linecap:round;transition:stroke-dasharray 1s cubic-bezier(.3,1.1,.4,1);
+  filter:drop-shadow(0 0 6px rgba(251,191,36,.75))}
+.ring-val{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  font-family:var(--font-mono);font-weight:800;font-size:1.4rem;color:#fff;text-shadow:0 0 .8rem rgba(45,212,191,.7)}
+.ring-val i{font-style:normal;font-size:.72rem;font-weight:800;color:#fef08a;margin-left:.1rem;align-self:center;margin-top:.15rem}
+.ring-meta{display:flex;flex-direction:column;gap:.3rem;min-width:0}
+.ring-meta b{font-size:.65rem;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:#fef08a}
+.ring-meta span{font-size:.85rem;font-weight:600;color:#e0f2fe}
+.ring-meta span strong{color:#fff;font-weight:800}
+
+/* hitung mundur jam pulang */
+.count-card{
+  flex-direction:column;align-items:flex-start;justify-content:center;gap:.25rem;
+  border-color:rgba(253,224,71,.75);
+  background:
+    radial-gradient(12rem 8rem at 80% 20%,rgba(253,224,71,.32),transparent 70%),
+    linear-gradient(135deg,rgba(161,98,7,.95) 0%,rgba(217,119,6,.62) 52%,rgba(113,63,18,.96) 100%);
+  box-shadow:0 .8rem 2rem rgba(2,10,24,.42),0 0 2rem rgba(245,158,11,.32),inset 0 1px 0 rgba(255,255,255,.35);
+}
+.count-card b{font-size:.64rem;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:#fef08a}
+#jam-countdown{font-family:var(--font-mono);font-weight:800;font-size:1.82rem;line-height:1.05;letter-spacing:.04em;
+  color:#ffffff;text-shadow:0 0 1.2rem rgba(251,191,36,.85);white-space:nowrap}
+#jam-countdown.warn{color:#fde047;text-shadow:0 0 1.4rem rgba(251,191,36,.95);animation:blink 1.1s ease-in-out infinite}
+#jam-countdown.done{font-size:1.2rem;letter-spacing:.14em;color:#fef08a}
+.count-card small{font-size:.73rem;color:#fef08a;font-weight:700}
+
+/* ══════════════════════════════════════════════════════════
+   PANEL — Emerald-Cyan Sanctuary (Kiri) & Royal Amethyst (Kanan)
+══════════════════════════════════════════════════════════ */
+#panels{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:minmax(0,1.42fr) minmax(0,1.08fr);gap:.85rem}
+
+.panel{
+  --pc:52,211,153;
+  position:relative;display:flex;flex-direction:column;min-height:0;overflow:hidden;border-radius:1.5rem;
+  background:
+    radial-gradient(50rem 30rem at 50% 52%,rgba(16,185,129,.28),rgba(6,182,212,.18) 50%,transparent 80%),
+    radial-gradient(40rem 22rem at 15% 10%,rgba(45,212,191,.28),transparent 72%),
+    linear-gradient(165deg,rgba(6,95,70,.82) 0%,rgba(11,74,98,.85) 52%,rgba(12,50,82,.90) 100%);
+  border:1.5px solid rgba(110,231,183,.58);
+  box-shadow:0 1.4rem 3.2rem rgba(2,10,24,.5),0 0 2.6rem rgba(16,185,129,.22),inset 0 1px 0 rgba(255,255,255,.28);
+}
+.panel::before{content:'';position:absolute;left:0;right:0;top:0;height:3.5px;z-index:3;
+  background:linear-gradient(90deg,transparent 2%,rgb(var(--pc)) 25%,#fde047 50%,rgb(var(--pc)) 75%,transparent 98%);
+  box-shadow:0 0 1.4rem rgba(var(--pc),.95)}
+#panel-dinas{
+  --pc:216,180,254;
+  background:
+    radial-gradient(44rem 28rem at 50% 50%,rgba(168,85,247,.34),rgba(236,72,153,.18) 52%,transparent 80%),
+    radial-gradient(36rem 20rem at 85% 12%,rgba(216,180,254,.30),transparent 72%),
+    linear-gradient(165deg,rgba(107,33,168,.84) 0%,rgba(76,29,149,.86) 52%,rgba(49,22,104,.92) 100%);
+  border-color:rgba(216,180,254,.65);
+  box-shadow:0 1.4rem 3.2rem rgba(2,10,24,.5),0 0 2.6rem rgba(168,85,247,.25),inset 0 1px 0 rgba(255,255,255,.28);
+}
+
+.panel-header{
+  flex:0 0 auto;position:relative;z-index:2;display:flex;align-items:center;gap:1rem;
+  padding:.88rem 1.3rem .82rem;
+  background:linear-gradient(90deg,rgba(var(--pc),.32) 0%,rgba(var(--pc),.12) 58%,rgba(255,255,255,.06) 100%);
+  border-bottom:1px solid rgba(var(--pc),.42);
+}
+.panel-header::after{
+  content:'';position:absolute;left:15%;right:15%;bottom:-1px;height:1.5px;
+  background:linear-gradient(90deg,transparent,rgba(253,224,71,.7),transparent);
+}
+.panel-icon{width:2.85rem;height:2.85rem;border-radius:.9rem;display:grid;place-items:center;font-size:1.42rem;
+  color:#fff;background:linear-gradient(145deg,rgba(255,255,255,.28),rgba(var(--pc),.35));
+  border:1.5px solid rgba(255,255,255,.55);box-shadow:0 0 1.4rem rgba(var(--pc),.5)}
+.panel-title{display:flex;flex-direction:column;gap:.12rem;min-width:0}
+.panel-label{font-size:1.22rem;font-weight:800;letter-spacing:.2em;text-transform:uppercase;color:#fff;
+  text-shadow:0 0 1.2rem rgba(var(--pc),.85);white-space:nowrap}
+.panel-sub{font-size:.73rem;font-weight:600;color:rgba(241,245,249,.86);letter-spacing:.03em;white-space:nowrap}
+.panel-spacer{flex:1}
+.legend{display:flex;align-items:center;gap:.9rem;font-size:.67rem;font-weight:700;letter-spacing:.04em;color:#ffffff;white-space:nowrap;
+  padding:.35rem .95rem;border-radius:99px;background:rgba(4,28,42,.58);border:1px solid rgba(255,255,255,.24);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.15)}
+.legend span{display:inline-flex;align-items:center;gap:.42rem}
+.legend i{width:.6rem;height:.6rem;border-radius:50%;background:rgb(var(--lc));box-shadow:0 0 .7rem rgb(var(--lc))}
+.panel-badge{min-width:3.8rem;text-align:center;font-family:var(--font-mono);font-weight:800;font-size:1.95rem;line-height:1;
+  padding:.36rem .95rem;border-radius:.95rem;color:#fff;
+  background:linear-gradient(145deg,rgba(255,255,255,.26),rgba(var(--pc),.32));
+  border:1.5px solid rgba(255,255,255,.58);
+  text-shadow:0 0 1.2rem rgba(var(--pc),.9);box-shadow:0 0 1.6rem rgba(var(--pc),.42)}
+
+/* area roster: memudar halus di tepi atas/bawah */
+.roster-wrap{
+  flex:1 1 auto;min-height:0;position:relative;overflow:hidden;z-index:2;
+  -webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 1rem,#000 calc(100% - 1.5rem),transparent 100%);
+          mask-image:linear-gradient(to bottom,transparent 0,#000 1rem,#000 calc(100% - 1.5rem),transparent 100%);
+}
+.roster-inner{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.8rem;align-content:start;
+  padding:1.05rem 1.15rem 1.5rem;will-change:transform;backface-visibility:hidden;
+}
+#roster-dinas.roster-inner{gap:1rem;padding:1.2rem 1.25rem 1.6rem}
+.roster-inner.is-empty{height:100%;display:flex;align-items:center;justify-content:center;padding:0}
+.roster-inner.scrolling{animation:tickUp var(--dur,40s) linear infinite}
+/* jarak geser diukur JS = tinggi tepat satu salinan → loop mulus */
+@keyframes tickUp{from{transform:translate3d(0,0,0)}to{transform:translate3d(0,calc(var(--shift,0px) * -1),0)}}
+
+/* ══════════════════════════════════════════════════════════
+   KARTU PEGAWAI — Daftar Hadir (Horizontal) & Dinas Luar (Diperbesar)
+══════════════════════════════════════════════════════════ */
+.pcard{
+  --c:var(--c-ok);--cm:var(--c-ok);
+  position:relative;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:1.05rem;
+  min-height:7rem;padding:.9rem 1.2rem .9rem 1.15rem;border-radius:1.25rem;overflow:hidden;
+  background:
+    radial-gradient(14rem 8rem at 15% 50%,rgba(52,211,153,.32),transparent 70%),
+    linear-gradient(115deg,rgba(16,185,129,.48) 0%,rgba(13,148,136,.34) 48%,rgba(6,68,68,.90) 100%);
+  border:1.5px solid rgba(110,231,183,.65);
+  box-shadow:0 .7rem 1.8rem rgba(2,10,24,.42),0 0 1.5rem rgba(16,185,129,.22),inset 0 1px 0 rgba(255,255,255,.28);
+}
+.pcard::before{content:'';position:absolute;left:0;top:0;bottom:0;width:.38rem;
+  background:linear-gradient(180deg,#fff,rgb(var(--c)));box-shadow:0 0 1.2rem rgb(var(--c))}
+.pcard.card-telat{
+  --c:var(--c-late);--cm:var(--c-late);
+  background:
+    radial-gradient(14rem 8rem at 15% 50%,rgba(251,191,36,.32),transparent 70%),
+    linear-gradient(115deg,rgba(245,158,11,.50) 0%,rgba(217,119,6,.34) 48%,rgba(96,42,10,.90) 100%);
+  border-color:rgba(253,224,71,.68);
+}
+.pcard.card-psw{
+  --c:var(--c-psw);--cm:var(--c-late);
+  background:
+    radial-gradient(14rem 8rem at 15% 50%,rgba(251,146,60,.32),transparent 70%),
+    linear-gradient(115deg,rgba(249,115,22,.50) 0%,rgba(234,88,12,.34) 48%,rgba(102,34,12,.90) 100%);
+  border-color:rgba(253,186,116,.68);
+}
+.pcard.card-pulang{
+  --c:var(--c-out);--cm:var(--c-ok);
+  background:
+    radial-gradient(14rem 8rem at 15% 50%,rgba(251,113,133,.32),transparent 70%),
+    linear-gradient(115deg,rgba(244,63,94,.48) 0%,rgba(225,29,72,.34) 48%,rgba(94,16,46,.90) 100%);
+  border-color:rgba(253,164,175,.68);
+}
+.pcard.ghost{visibility:hidden}
+
+.pc-photo{position:relative;width:5.2rem;height:5.2rem;flex-shrink:0;margin-left:.2rem}
+.pc-photo img,.pc-initials{position:absolute;inset:0;width:100%;height:100%;border-radius:1.1rem;object-fit:cover;
+  border:2.2px solid #fff;box-shadow:0 .5rem 1.3rem rgba(0,0,0,.45),0 0 0 .24rem rgba(var(--c),.45)}
+.pc-initials{display:grid;place-items:center;font-family:var(--font-serif);font-weight:800;font-size:1.7rem;letter-spacing:.04em;
+  color:#fff;background:linear-gradient(145deg,rgba(var(--c),.72),rgba(var(--c),.30))}
+.pc-dot{position:absolute;right:-.3rem;bottom:-.3rem;width:1.15rem;height:1.15rem;border-radius:50%;
+  background:rgb(var(--c));border:.2rem solid #fff;box-shadow:0 0 .85rem rgb(var(--c))}
+
+.pc-body{min-width:0;display:flex;flex-direction:column;gap:.2rem}
+.pc-name{font-size:1.22rem;font-weight:800;line-height:1.16;color:#fff;text-shadow:0 1px 4px rgba(0,0,0,.5);
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.pc-job{font-size:.74rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#e2e8f0;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pc-div{display:none}
+.pc-chips{display:flex;flex-wrap:wrap;gap:.35rem;margin-top:.3rem}
+.chip{display:inline-flex;align-items:center;gap:.38rem;padding:.2rem .75rem;border-radius:99px;
+  font-size:.66rem;font-weight:800;letter-spacing:.09em;text-transform:uppercase;white-space:nowrap;
+  color:#fff;background:linear-gradient(90deg,rgba(var(--c),.58),rgba(var(--c),.32));
+  border:1px solid rgba(255,255,255,.5);box-shadow:0 0 .9rem rgba(var(--c),.4)}
+.chip .ic{font-size:.82rem}
+.pc-note{font-size:.75rem;font-style:italic;color:#fef08a;margin-top:.12rem;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* ── KARTU DINAS LUAR DIPERBESAR (Grand Showcase Portrait Card) ── */
+#panel-dinas .pcard.card-dinas{
+  --c:var(--c-dl);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;
+  gap:.85rem;min-height:18.2rem;padding:1.65rem 1.4rem 1.45rem;border-radius:1.45rem;
+  background:
+    radial-gradient(15rem 11rem at 50% 24%,rgba(240,171,252,.42),rgba(168,85,247,.20) 55%,transparent 78%),
+    radial-gradient(16rem 10rem at 50% 100%,rgba(251,191,36,.16),transparent 72%),
+    linear-gradient(160deg,rgba(147,51,234,.72) 0%,rgba(107,33,168,.68) 48%,rgba(59,15,108,.94) 100%);
+  border:1.5px solid rgba(233,213,255,.72);
+  box-shadow:0 1rem 2.6rem rgba(15,5,36,.55),0 0 2.2rem rgba(168,85,247,.35),inset 0 1px 0 rgba(255,255,255,.38);
+}
+#panel-dinas .pcard.card-dinas::before{
+  left:10%;right:10%;top:0;bottom:auto;width:auto;height:3.5px;
+  background:linear-gradient(90deg,transparent,#f0abfc 25%,#fde047 50%,#f0abfc 75%,transparent);
+  box-shadow:0 0 1.2rem rgba(253,224,71,.85);
+}
+#panel-dinas .pcard.card-dinas::after{
+  content:'';position:absolute;inset:.45rem;border-radius:1.1rem;pointer-events:none;
+  border:1px solid rgba(253,224,71,.22);
+  -webkit-mask-image:linear-gradient(135deg,#000 0%,transparent 28%,transparent 72%,#000 100%);
+          mask-image:linear-gradient(135deg,#000 0%,transparent 28%,transparent 72%,#000 100%);
+}
+#panel-dinas .pc-photo{
+  width:8.6rem;height:8.6rem;margin:0 0 .15rem 0;
+}
+#panel-dinas .pc-photo img,#panel-dinas .pc-initials{
+  border-radius:1.5rem;border:3px solid #ffffff;
+  box-shadow:0 .8rem 2rem rgba(10,3,26,.55),0 0 0 .32rem rgba(232,121,249,.48),0 0 2.4rem rgba(192,132,252,.65);
+}
+#panel-dinas .pc-initials{font-size:2.8rem}
+#panel-dinas .pc-dot{
+  right:-.35rem;bottom:-.35rem;width:1.45rem;height:1.45rem;
+  background:linear-gradient(135deg,#34d399,#22d3ee);border:.24rem solid #ffffff;
+  box-shadow:0 0 1rem #34d399;
+}
+#panel-dinas .pc-body{
+  width:100%;align-items:center;gap:.25rem;
+}
+#panel-dinas .pc-name{
+  font-size:1.46rem;font-weight:800;line-height:1.18;letter-spacing:.03em;color:#ffffff;
+  text-shadow:0 2px 8px rgba(0,0,0,.55),0 0 1.4rem rgba(232,121,249,.6);
+}
+#panel-dinas .pc-job{
+  font-size:.84rem;font-weight:700;letter-spacing:.18em;color:#fae8ff;margin-top:.05rem;
+}
+#panel-dinas .pc-div{
+  display:block;width:78%;height:1.5px;margin:.38rem auto .32rem;
+  background:linear-gradient(90deg,transparent,rgba(253,224,71,.75),rgba(240,171,252,.95),rgba(253,224,71,.75),transparent);
+  box-shadow:0 0 .8rem rgba(240,171,252,.6);
+}
+#panel-dinas .pc-chips{
+  justify-content:center;margin-top:.1rem;
+}
+#panel-dinas .chip{
+  padding:.34rem 1.2rem;font-size:.78rem;letter-spacing:.14em;
+  background:linear-gradient(90deg,rgba(147,51,234,.85),rgba(217,70,239,.78));
+  border:1.5px solid rgba(253,224,71,.75);
+  box-shadow:0 0 1.4rem rgba(217,70,239,.55),inset 0 1px 0 rgba(255,255,255,.35);
+}
+#panel-dinas .chip .ic{font-size:.95rem;color:#fde047}
+#panel-dinas .pc-note{
+  font-size:.82rem;color:#fef08a;margin-top:.2rem;max-width:95%;
+}
+
+.pc-times{display:flex;flex-direction:column;align-items:flex-end;justify-content:center;gap:.22rem;min-width:6.6rem;
+  padding:.35rem .65rem;border-radius:.8rem;background:rgba(4,20,34,.42);border:1px solid rgba(255,255,255,.16)}
+.pc-t{display:flex;align-items:baseline;gap:.55rem}
+.pc-t label{font-size:.56rem;font-weight:800;letter-spacing:.15em;text-transform:uppercase;color:#cbd5e1}
+.pc-t b{font-family:var(--font-mono);font-weight:800;font-size:1.45rem;line-height:1.05;letter-spacing:.02em;
+  color:#fff;text-shadow:0 0 1rem rgb(var(--cm))}
+.pc-t.out b{color:#fecdd3;text-shadow:0 0 1rem rgb(var(--c-out))}
+.pc-times.two .pc-t b{font-size:1.2rem}
+#panel-dinas .pc-times{display:none}
+
+/* animasi masuk: bertahap saat pertama dimuat, dan hanya kartu baru setelahnya */
+.pcard.intro{animation:cardIn .6s cubic-bezier(.2,.9,.3,1.08) both;animation-delay:calc(var(--i,0) * 55ms)}
+.pcard.is-new{animation:cardIn .6s cubic-bezier(.2,.9,.3,1.08) both,newPulse 1.7s ease-out .6s 4}
+@keyframes cardIn{from{opacity:0;transform:translateY(.9rem) scale(.97)}to{opacity:1;transform:none}}
+@keyframes newPulse{
+  0%{box-shadow:0 0 0 0 rgba(var(--c),.65),0 .5rem 1.4rem rgba(0,0,0,.35)}
+  100%{box-shadow:0 0 0 1rem rgba(var(--c),0),0 .5rem 1.4rem rgba(0,0,0,.35)}
+}
+
+/* ── keadaan kosong / memuat ── */
+.state{
+  position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;
+  gap:1rem;color:var(--muted);padding:2.4rem 3.2rem;border-radius:1.6rem;
+  background:radial-gradient(24rem 16rem at 50% 30%,rgba(var(--pc),.26),transparent 72%),
+    linear-gradient(155deg,rgba(255,255,255,.10),rgba(255,255,255,.03));
+  border:1.5px solid rgba(var(--pc),.42);
+  box-shadow:0 1.2rem 2.8rem rgba(2,10,24,.35),inset 0 1px 0 rgba(255,255,255,.25);
+}
+.state h3{font-size:1.65rem;font-weight:800;color:#fff;letter-spacing:.03em;text-shadow:0 0 1.4rem rgba(var(--pc),.65)}
+.state p{font-size:1.02rem;max-width:29rem;line-height:1.55;color:#e0f2fe}
+.state p strong{color:#fde047;font-weight:800}
+.state-pills{display:flex;flex-wrap:wrap;justify-content:center;gap:.65rem;margin-top:.35rem}
+.s-pill{
+  display:inline-flex;align-items:center;gap:.45rem;padding:.32rem .95rem;border-radius:99px;
+  font-size:.74rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#fff;
+  background:linear-gradient(90deg,rgba(var(--sc,52,211,153),.45),rgba(var(--sc,52,211,153),.20));
+  border:1px solid rgba(255,255,255,.4);box-shadow:0 0 1rem rgba(var(--sc,52,211,153),.3);
+}
+.s-pill b{font-family:var(--font-mono);font-size:.9rem;color:#fef08a}
+.state-orb{position:relative;width:7.2rem;height:7.2rem;display:grid;place-items:center;font-size:2.8rem;color:#fff}
+.state-orb::before,.state-orb::after{content:'';position:absolute;inset:0;border-radius:50%;border:2px solid rgba(var(--pc),.7);
+  animation:orb 2.8s ease-out infinite}
+.state-orb::after{animation-delay:1.4s}
+.state-orb span{position:relative;width:4.6rem;height:4.6rem;border-radius:50%;display:grid;place-items:center;
+  background:linear-gradient(145deg,rgba(var(--pc),.65),rgba(var(--pc),.28));
+  border:2px solid rgba(255,255,255,.65);box-shadow:0 0 2.2rem rgba(var(--pc),.6)}
+@keyframes orb{0%{transform:scale(.62);opacity:.95}100%{transform:scale(1.28);opacity:0}}
+.state.small{padding:1.8rem 2.2rem}
+.state.small .state-orb{width:4.8rem;height:4.8rem;font-size:2rem}
+.state.small .state-orb span{width:3.2rem;height:3.2rem}
+.state.small h3{font-size:1.2rem}
+.spinner{width:2.4rem;height:2.4rem;border:3px solid rgba(255,255,255,.2);border-top-color:var(--gold);border-radius:50%;animation:spin .9s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ══════════════════════════════════════════════════════════
+   TICKER — Berwarna Royal Gold, Emerald & Violet
+══════════════════════════════════════════════════════════ */
+#ticker{
+  flex:0 0 auto;display:flex;align-items:stretch;height:3.15rem;border-radius:1rem;overflow:hidden;
+  background:linear-gradient(90deg,rgba(6,78,59,.92) 0%,rgba(15,52,96,.92) 50%,rgba(76,29,149,.92) 100%);
+  border:1px solid rgba(251,191,36,.42);
+  box-shadow:0 .6rem 1.8rem rgba(2,10,24,.45),inset 0 1px 0 rgba(255,255,255,.2);
+}
+.ticker-label{flex:0 0 auto;display:flex;align-items:center;gap:.55rem;padding:0 1.4rem;
+  background:linear-gradient(135deg,#f59e0b 0%,#eab308 55%,#d97706 100%);
+  border-right:1px solid rgba(255,255,255,.45);color:#0f172a;
+  font-size:.7rem;font-weight:900;letter-spacing:.22em;text-transform:uppercase;white-space:nowrap;
+  box-shadow:0 0 1.6rem rgba(245,158,11,.45)}
+.ticker-label .ic{font-size:1rem}
+.ticker-track{flex:1;min-width:0;overflow:hidden;display:flex;align-items:center;
+  -webkit-mask-image:linear-gradient(90deg,transparent,#000 2rem,#000 calc(100% - 2rem),transparent);
+          mask-image:linear-gradient(90deg,transparent,#000 2rem,#000 calc(100% - 2rem),transparent)}
+.ticker-inner{display:inline-flex;align-items:center;white-space:nowrap;will-change:transform}
+.ticker-inner.running{animation:tickH var(--dur,60s) linear infinite}
+@keyframes tickH{from{transform:translate3d(0,0,0)}to{transform:translate3d(calc(var(--shift,0px) * -1),0,0)}}
+.t-item{--c:var(--c-ok);position:relative;display:inline-flex;align-items:center;gap:.55rem;padding-right:2.8rem;font-size:.96rem}
+.t-item.t-late{--c:var(--c-late)} .t-item.t-out{--c:var(--c-out)} .t-item.t-dl{--c:var(--c-dl)}
+.t-item::after{content:'';position:absolute;right:1.15rem;top:50%;width:.32rem;height:.32rem;border-radius:50%;
+  background:#fde047;box-shadow:0 0 .5rem #fde047;transform:translateY(-50%)}
+.t-ic{width:1.55rem;height:1.55rem;border-radius:.45rem;display:grid;place-items:center;font-size:.88rem;
+  color:#fff;background:linear-gradient(145deg,rgba(var(--c),.6),rgba(var(--c),.25));border:1px solid rgba(255,255,255,.4)}
+.t-name{font-weight:800;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.4)}
+.t-tag{font-size:.64rem;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#fff;
+  padding:.1rem .5rem;border-radius:99px;background:rgba(var(--c),.35);border:1px solid rgba(var(--c),.65)}
+.t-time{font-family:var(--font-mono);font-size:.86rem;font-weight:700;color:#fde68a}
+.t-item.idle{--c:var(--c-none);color:#e0f2fe;padding-left:1.4rem}
+.t-item.idle::after{display:none}
+
+/* ══════════════════════════════════════════════════════════
+   BROADCAST — layar penuh saat ada scan baru
+══════════════════════════════════════════════════════════ */
+#broadcast{
+  position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;
+  opacity:0;pointer-events:none;transition:opacity .55s ease;
+  --bc-clr:#34d399;--bc-clr2:#22d3ee;--bc-bg1:rgba(2,30,16,.98);--bc-bg2:rgba(1,12,8,1);--bc-glow:rgba(52,211,153,.34);
+}
+#broadcast.show{opacity:1;pointer-events:auto}
+#broadcast::before{
+  content:'';position:absolute;inset:0;z-index:0;
+  background:
+    radial-gradient(60rem 40rem at 18% 42%,var(--bc-glow),transparent 62%),
+    radial-gradient(52rem 36rem at 92% 100%,var(--bc-glow),transparent 64%),
+    linear-gradient(160deg,var(--bc-bg1),var(--bc-bg2));
+}
+#broadcast::after{
+  content:'';position:absolute;inset:0;z-index:1;pointer-events:none;
+  background-image:linear-gradient(rgba(255,255,255,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.035) 1px,transparent 1px);
+  background-size:3.2rem 3.2rem;
+  -webkit-mask-image:radial-gradient(ellipse at 30% 45%,#000 10%,transparent 72%);
+          mask-image:radial-gradient(ellipse at 30% 45%,#000 10%,transparent 72%);
+}
+.bc-strip{position:absolute;top:0;left:0;right:0;height:3rem;z-index:10;display:flex;align-items:center;justify-content:center;gap:.8rem;
+  background:var(--bc-clr);color:#05080f;box-shadow:0 .4rem 2rem var(--bc-glow)}
+.bc-strip .ic{font-size:1.2rem}
+.bc-strip-txt{font-size:.82rem;font-weight:900;letter-spacing:.34em;text-transform:uppercase}
+.bc-inst{position:absolute;top:4.1rem;left:0;right:0;z-index:5;text-align:center;
+  font-family:var(--font-serif);font-size:.9rem;font-weight:700;letter-spacing:.45em;text-transform:uppercase;color:rgba(255,255,255,.4)}
+
+.bc-stage{position:relative;z-index:5;width:min(98rem,92vw);padding-top:3rem;
+  display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:5rem}
+.bc-photo-ring{position:relative;width:21rem;height:21rem;display:grid;place-items:center}
+.bc-ring{position:absolute;inset:-1rem;border:3px solid var(--bc-clr);border-radius:3rem;opacity:0;animation:bcRing 2.2s ease-out infinite}
+.bc-ring:nth-child(2){animation-delay:.7s}
+.bc-ring:nth-child(3){animation-delay:1.4s}
+@keyframes bcRing{0%{opacity:.65;transform:scale(.92)}100%{opacity:0;transform:scale(1.32)}}
+.bc-photo,.bc-no-photo{position:relative;z-index:2;width:21rem;height:21rem;border-radius:2.4rem;object-fit:cover;display:block;
+  border:4px solid var(--bc-clr);
+  box-shadow:0 0 0 .6rem rgba(0,0,0,.35),0 0 5rem var(--bc-glow),0 0 10rem var(--bc-glow);
+  animation:photoIn .6s cubic-bezier(.2,1.2,.4,1) both}
+.bc-no-photo{display:grid;place-items:center;font-family:var(--font-serif);font-weight:900;font-size:7rem;color:var(--bc-clr);background:rgba(255,255,255,.05)}
+@keyframes photoIn{from{transform:scale(.6);opacity:0}to{transform:scale(1);opacity:1}}
+
+.bc-texts{display:flex;flex-direction:column;align-items:flex-start;gap:1rem;min-width:0;
+  animation:textIn .65s .15s cubic-bezier(.2,.9,.3,1.08) both}
+@keyframes textIn{from{opacity:0;transform:translateX(2rem)}to{opacity:1;transform:none}}
+.bc-eyebrow{font-size:1.15rem;font-weight:700;letter-spacing:.5em;text-transform:uppercase;color:var(--bc-clr);text-shadow:0 0 1.6rem var(--bc-glow)}
+.bc-name{font-family:var(--font-serif);font-weight:900;font-size:4.4rem;line-height:1.06;color:#fff;
+  text-shadow:0 0 3rem rgba(255,255,255,.3),0 0 6rem var(--bc-glow);overflow-wrap:anywhere}
+.bc-name.long{font-size:3.2rem}
+.bc-jabatan{font-size:1.25rem;font-weight:500;letter-spacing:.22em;text-transform:uppercase;color:rgba(255,255,255,.58)}
+.bc-event-badge{display:inline-flex;align-items:center;gap:.7rem;padding:.5rem 1.4rem;border-radius:99px;
+  background:rgba(0,0,0,.4);border:1.5px solid var(--bc-clr);box-shadow:0 0 2rem var(--bc-glow);
+  font-size:.95rem;font-weight:800;letter-spacing:.2em;text-transform:uppercase;color:var(--bc-clr)}
+.bc-event-badge .ic{font-size:1.2rem}
+.bc-times{display:flex;align-items:center;gap:2rem;margin-top:.5rem;padding:1rem 1.9rem;border-radius:1.4rem;
+  background:rgba(0,0,0,.36);border:1px solid rgba(255,255,255,.1);box-shadow:inset 0 1px 0 rgba(255,255,255,.06)}
+.bc-time-block{display:flex;flex-direction:column;gap:.35rem}
+.bc-time-label{font-size:.7rem;font-weight:700;letter-spacing:.22em;text-transform:uppercase;color:rgba(255,255,255,.45)}
+.bc-time-val{font-family:var(--font-mono);font-weight:700;font-size:3.6rem;line-height:1;letter-spacing:.04em;
+  color:var(--bc-clr);text-shadow:0 0 2rem var(--bc-glow),0 0 4rem var(--bc-glow)}
+.bc-time-div{font-size:2.2rem;color:rgba(255,255,255,.25)}
+.bc-note{font-size:1.1rem;font-style:italic;color:rgba(255,255,255,.55);max-width:40rem}
+.bc-progress-wrap{position:absolute;left:0;right:0;bottom:0;height:.4rem;z-index:10;background:rgba(255,255,255,.07)}
+.bc-progress-bar{height:100%;width:100%;box-shadow:0 0 1.2rem var(--bc-glow)}
+@keyframes bcTimer{from{width:100%}to{width:0%}}
+
+/* ══════════════════════════════════════════════════════════
+   LAYAR POTRET (monitor diputar) — panel ditumpuk
+══════════════════════════════════════════════════════════ */
+@media (max-aspect-ratio:1/1){
+  #header{grid-template-columns:1fr auto}
+  .hc{display:none}
+  #kpis{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .ring-card{grid-column:span 2}
+  #panels{grid-template-columns:1fr;grid-template-rows:minmax(0,3fr) minmax(0,2fr)}
+  .bc-stage{grid-template-columns:1fr;justify-items:center;text-align:center;gap:2.5rem}
+  .bc-texts{align-items:center}
+}
+@media (prefers-reduced-motion:reduce){
+  .aurora,#header::after{animation:none}
+}
+</style>
+</head>
+<body>
+
+<!-- Ikon SVG inline (tidak bergantung emoji/font perangkat TV) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <linearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2dd4bf"/><stop offset="1" stop-color="#f2c14e"/>
+    </linearGradient>
+  </defs>
+  <symbol id="i-cross" viewBox="0 0 24 24"><path class="ic-fill" d="M9.5 3h5a1 1 0 0 1 1 1v4.5H20a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-4.5V20a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1v-4.5H4a1 1 0 0 1-1-1v-5a1 1 0 0 1 1-1h4.5V4a1 1 0 0 1 1-1z" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-check-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12.5 2.8 2.8L16.5 9.5"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3.5 22 20H2z"/><path d="M12 10v4.5M12 17.6h.01"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s7-6.1 7-11.2a7 7 0 1 0-14 0C5 14.9 12 21 12 21z"/><circle cx="12" cy="9.8" r="2.5"/></symbol>
+  <symbol id="i-logout" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></symbol>
+  <symbol id="i-leave" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 18 0z"/><path d="M12 12v6.2a2 2 0 0 0 4 0"/></symbol>
+  <symbol id="i-hourglass" viewBox="0 0 24 24"><path d="M6 2h12M6 22h12M6.5 2v3.6a5.5 5.5 0 0 0 11 0V2M6.5 22v-3.6a5.5 5.5 0 0 1 11 0V22"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20.5a6.5 6.5 0 0 1 13 0"/><path d="M16 4.7a3.5 3.5 0 0 1 0 6.6M18.5 14.3a6.5 6.5 0 0 1 3 6.2"/></symbol>
+  <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></symbol>
+  <symbol id="i-x-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m9 9 6 6M15 9l-6 6"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5.2l3.2 1.8"/></symbol>
+</svg>
+
+<div class="aurora aurora-a"></div>
+<div class="aurora aurora-b"></div>
+
+<!-- ═══ BROADCAST — layar penuh saat ada scan baru ═══ -->
+<div id="broadcast">
+  <div class="bc-strip">
+    <svg class="ic"><use id="bc-strip-icon" href="#i-check-circle"/></svg>
+    <span class="bc-strip-txt" id="bc-strip-txt">ABSEN MASUK — BERHASIL</span>
+  </div>
+  <div class="bc-inst" id="bc-inst">PUSKESMAS WANA</div>
+
+  <div class="bc-stage">
+    <div class="bc-photo-ring">
+      <div class="bc-ring"></div><div class="bc-ring"></div><div class="bc-ring"></div>
+      <div id="bc-photo-slot"></div>
+    </div>
+
+    <div class="bc-texts">
+      <div class="bc-eyebrow" id="bc-eyebrow">Selamat Datang</div>
+      <div class="bc-name" id="bc-name">Nama Pegawai</div>
+      <div class="bc-jabatan" id="bc-jabatan">Jabatan</div>
+      <div class="bc-event-badge">
+        <svg class="ic"><use id="bc-ev-icon" href="#i-check-circle"/></svg>
+        <span id="bc-ev-label">Tepat Waktu</span>
+      </div>
+      <div class="bc-times" id="bc-times">
+        <div class="bc-time-block">
+          <div class="bc-time-label" id="bc-tl1">JAM MASUK</div>
+          <div class="bc-time-val" id="bc-tv1">07:00</div>
+        </div>
+        <div class="bc-time-div" id="bc-tdiv"></div>
+        <div class="bc-time-block" id="bc-t2-wrap" style="display:none">
+          <div class="bc-time-label" id="bc-tl2">JAM PULANG</div>
+          <div class="bc-time-val" id="bc-tv2">14:00</div>
+        </div>
+      </div>
+      <div class="bc-note" id="bc-note"></div>
+    </div>
+  </div>
+
+  <div class="bc-progress-wrap"><div class="bc-progress-bar" id="bc-bar"></div></div>
+</div>
+
+<div id="app">
+
+  <!-- ══════ HEADER ══════ -->
+  <header id="header">
+    <div class="brand">
+      <div class="emblem"><svg class="ic"><use href="#i-cross"/></svg></div>
+      <div class="brand-text">
+        <div class="brand-kop">Sistem Presensi Biometrik</div>
+        <div class="brand-name" id="nama-instansi">PUSKESMAS WANA</div>
+        <div class="brand-loc" id="lokasi-instansi">KABUPATEN LAMPUNG TIMUR</div>
+      </div>
+    </div>
+
+    <div class="hc">
+      <div class="hc-label">Monitor Kehadiran</div>
+      <div class="hc-date"><span id="hc-day">—</span><span id="hc-date">Memuat…</span></div>
+    </div>
+
+    <div class="hr">
+      <div class="clock">
+        <span id="clock-hm">--:--</span><span id="clock-s">--</span><span class="clock-wib">WIB</span>
+      </div>
+      <div class="live" id="live"><i></i><span id="live-txt">Live</span><em id="countdown">30s</em></div>
+    </div>
+  </header>
+
+  <!-- ══════ KPI ══════ -->
+  <section id="kpis">
+    <div class="kcard ring-card">
+      <div class="ring-wrap">
+        <svg class="ring" viewBox="0 0 100 100">
+          <circle class="ring-bg" cx="50" cy="50" r="42" pathLength="100"/>
+          <circle class="ring-fg" id="ring-fg" cx="50" cy="50" r="42" pathLength="100" stroke-dasharray="0 100"/>
+        </svg>
+        <div class="ring-val"><span id="ring-pct">0</span><i>%</i></div>
+      </div>
+      <div class="ring-meta">
+        <b>Tingkat Kehadiran</b>
+        <span id="ring-sub"><strong>0</strong> dari 0 pegawai</span>
+      </div>
+    </div>
+
+    <div class="kcard kpi">
+      <div class="kpi-ic"><svg class="ic"><use href="#i-check-circle"/></svg></div>
+      <div class="kpi-tx"><div class="kpi-n" id="k-hadir">0</div><div class="kpi-l">Hadir</div></div>
+      <svg class="ic kpi-wm"><use href="#i-check-circle"/></svg>
+    </div>
+    <div class="kcard kpi k-late">
+      <div class="kpi-ic"><svg class="ic"><use href="#i-alert"/></svg></div>
+      <div class="kpi-tx"><div class="kpi-n" id="k-telat">0</div><div class="kpi-l">Terlambat</div></div>
+      <svg class="ic kpi-wm"><use href="#i-alert"/></svg>
+    </div>
+    <div class="kcard kpi k-dl">
+      <div class="kpi-ic"><svg class="ic"><use href="#i-pin"/></svg></div>
+      <div class="kpi-tx"><div class="kpi-n" id="k-dinas">0</div><div class="kpi-l">Dinas Luar</div></div>
+      <svg class="ic kpi-wm"><use href="#i-pin"/></svg>
+    </div>
+    <div class="kcard kpi k-out">
+      <div class="kpi-ic"><svg class="ic"><use href="#i-logout"/></svg></div>
+      <div class="kpi-tx"><div class="kpi-n" id="k-pulang">0</div><div class="kpi-l">Sudah Pulang</div></div>
+      <svg class="ic kpi-wm"><use href="#i-logout"/></svg>
+    </div>
+    <div class="kcard kpi k-leave">
+      <div class="kpi-ic"><svg class="ic"><use href="#i-leave"/></svg></div>
+      <div class="kpi-tx"><div class="kpi-n" id="k-cuti">0</div><div class="kpi-l">Cuti / Izin / Sakit</div></div>
+      <svg class="ic kpi-wm"><use href="#i-leave"/></svg>
+    </div>
+    <div class="kcard kpi k-none">
+      <div class="kpi-ic"><svg class="ic"><use href="#i-hourglass"/></svg></div>
+      <div class="kpi-tx"><div class="kpi-n" id="k-belum">0</div><div class="kpi-l">Belum Absen</div></div>
+      <svg class="ic kpi-wm"><use href="#i-hourglass"/></svg>
+    </div>
+
+    <div class="kcard count-card">
+      <b>Menuju Jam Pulang</b>
+      <div id="jam-countdown">--:--:--</div>
+      <small id="countdown-target">Pulang 14:00</small>
+    </div>
+  </section>
+
+  <!-- ══════ PANELS ══════ -->
+  <main id="panels">
+
+    <section class="panel" id="panel-hadir">
+      <div class="panel-header">
+        <div class="panel-icon"><svg class="ic"><use href="#i-check-circle"/></svg></div>
+        <div class="panel-title">
+          <span class="panel-label">Daftar Hadir</span>
+          <span class="panel-sub">Sudah absen masuk · terbaru di atas</span>
+        </div>
+        <div class="panel-spacer"></div>
+        <div class="legend">
+          <span style="--lc:var(--c-ok)"><i></i>Tepat waktu</span>
+          <span style="--lc:var(--c-late)"><i></i>Terlambat</span>
+          <span style="--lc:var(--c-out)"><i></i>Pulang</span>
+          <span style="--lc:var(--c-psw)"><i></i>Telat &amp; pulang</span>
+        </div>
+        <div class="panel-badge" id="badge-hadir">0</div>
+      </div>
+      <div class="roster-wrap">
+        <div class="roster-inner is-empty" id="roster-hadir">
+          <div class="state small"><div class="spinner"></div><p>Memuat data…</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel" id="panel-dinas">
+      <div class="panel-header">
+        <div class="panel-icon"><svg class="ic"><use href="#i-pin"/></svg></div>
+        <div class="panel-title">
+          <span class="panel-label">Dinas Luar</span>
+          <span class="panel-sub">Bertugas di luar kantor</span>
+        </div>
+        <div class="panel-spacer"></div>
+        <div class="panel-badge" id="badge-dinas">0</div>
+      </div>
+      <div class="roster-wrap">
+        <div class="roster-inner is-empty" id="roster-dinas">
+          <div class="state small"><div class="spinner"></div><p>Memuat data…</p></div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ══════ TICKER ══════ -->
+  <footer id="ticker">
+    <div class="ticker-label"><svg class="ic"><use href="#i-bolt"/></svg>Aktivitas Terkini</div>
+    <div class="ticker-track">
+      <div class="ticker-inner" id="ticker-inner">
+        <span class="t-item idle"><span class="t-name">Menunggu data absensi…</span></span>
+      </div>
+    </div>
+  </footer>
+
+</div>
+
+<script>
+/* ════════════════════════════════════════════════════════
+   DISPLAY — Papan Kehadiran Real-Time
+   Endpoint: /api/absensi/harian, /api/karyawan/descriptors, /api/config
+════════════════════════════════════════════════════════ */
+
+const $ = id => document.getElementById(id);
+const REFRESH_MS       = 30000;
+const SCROLL_REM_PER_S = 2.4;   // kecepatan gulir roster (rem/detik)
+const TICKER_REM_PER_S = 5.5;   // kecepatan ticker (rem/detik)
+const COLS             = 2;     // jumlah kolom kartu per panel
+
+const pad = n => String(n).padStart(2, '0');
+function todayKey(d = new Date()) { return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`; }
+function rootPx() { return parseFloat(getComputedStyle(document.documentElement).fontSize) || 16; }
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function isDL(r)    { return r.status === 'DL' || r.status === 'DINAS_LUAR'; }
+function isLeave(r) { return r.status === 'CUTI' || r.status === 'IZIN' || r.status === 'SAKIT'; }
+function hm(t)      { return t ? String(t).slice(0, 5) : ''; }
+function initials(name) {
+  const words = String(name || '').trim().split(/\s+/)
+    .filter(w => w && !/^(dr|drg|dra|ns|hj|h|bd|bdn|apt)\.?,?$/i.test(w));
+  return (words.slice(0, 2).map(w => w[0]).join('') || '?').toUpperCase();
+}
+function icon(id, cls = '') { return `<svg class="ic ${cls}"><use href="#${id}"/></svg>`; }
+
+let allData      = [];
+let fotoMap      = {};
+let jamPulangStr = '14:00:00';
+let refreshTimer, countdownTimer;
+let initialized  = false;                 // sudah pernah sinkron → baru boleh broadcast
+let dayKey       = todayKey();
+let prev         = { hadir:new Set(), keluar:new Set(), dinas:new Set() };
+const lastSig    = {};                    // signature render per panel (hindari render ulang)
+const lastIds    = {};                    // id kartu per panel (deteksi kartu baru)
+let lastTickerSig = null;
+
+// ── Jam & tanggal ───────────────────────────────────────
+let lastDateStr = '';
+function tick() {
+  const d = new Date();
+  $('clock-hm').textContent = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  $('clock-s').textContent  = pad(d.getSeconds());
+  const key = todayKey(d);
+  if (key !== lastDateStr) {
+    lastDateStr = key;
+    $('hc-day').textContent  = d.toLocaleDateString('id-ID', { weekday:'long' });
+    $('hc-date').textContent = d.toLocaleDateString('id-ID', { day:'numeric', month:'long', year:'numeric' });
+  }
+}
+setInterval(tick, 1000);
+tick();
+
+// ── Hitung mundur pembaruan data ────────────────────────
+function startCountdown() {
+  clearInterval(countdownTimer);
+  let sec = REFRESH_MS / 1000;
+  $('countdown').textContent = sec + 's';
+  countdownTimer = setInterval(() => {
+    sec = Math.max(0, sec - 1);
+    $('countdown').textContent = sec + 's';
+    if (sec <= 0) clearInterval(countdownTimer);
+  }, 1000);
+}
+function setLive(ok) {
+  $('live').classList.toggle('off', !ok);
+  $('live-txt').textContent = ok ? 'Live' : 'Offline';
+}
+
+// ── Konfigurasi instansi & jam pulang ───────────────────
+async function loadConfig() {
+  try {
+    const r = await fetch('/api/config');
+    const d = await r.json();
+    if (d.success && d.config) {
+      const ni = d.config.nama_instansi || 'SISTEM BIOMETRIK';
+      const li = d.config.lokasi_instansi || '';
+      $('nama-instansi').textContent   = ni;
+      $('lokasi-instansi').textContent = li;
+      document.title = `Display — ${ni}`;
+      const dow = new Date().getDay();
+      if (dow === 5 && d.config.jam_pulang_jumat)      jamPulangStr = d.config.jam_pulang_jumat;
+      else if (dow === 6 && d.config.jam_pulang_sabtu) jamPulangStr = d.config.jam_pulang_sabtu;
+      else                                             jamPulangStr = d.config.jam_pulang_start || '14:00:00';
+      $('countdown-target').textContent = 'Pulang ' + hm(jamPulangStr);
+    }
+  } catch (_) {}
+}
+
+// ── Hitung mundur jam pulang ────────────────────────────
+function updateCountdown() {
+  const now = new Date();
+  const [ph, pm, ps] = jamPulangStr.split(':').map(Number);
+  const pulang = new Date(now); pulang.setHours(ph || 0, pm || 0, ps || 0, 0);
+  const diff = pulang - now;
+  const el = $('jam-countdown');
+  if (diff <= 0) {
+    el.textContent = 'WAKTU PULANG';
+    el.classList.add('done'); el.classList.add('warn');
+    return;
+  }
+  el.classList.remove('done');
+  el.classList.toggle('warn', diff < 3600000);
+  const h = Math.floor(diff / 3600000), m = Math.floor((diff % 3600000) / 60000), s = Math.floor((diff % 60000) / 1000);
+  el.textContent = `${pad(h)}:${pad(m)}:${pad(s)}`;
+}
+setInterval(updateCountdown, 1000);
+updateCountdown();
+
+// ════════════════════════════════════════════════════════
+//  BROADCAST (layar penuh) — dengan antrean berurutan
+// ════════════════════════════════════════════════════════
+function salam() {
+  const h = new Date().getHours();
+  return h < 11 ? 'Selamat Pagi' : h < 15 ? 'Selamat Siang' : h < 18 ? 'Selamat Sore' : 'Selamat Malam';
+}
+const BC_THEMES = {
+  masuk:   { clr:'#34d399', clr2:'#22d3ee', bg1:'rgba(2,30,16,.98)',  bg2:'rgba(1,12,8,1)',  glow:'rgba(52,211,153,.34)',
+             strip:'i-check-circle', stripTxt:'ABSEN MASUK — BERHASIL', ev:'i-check-circle', evLabel:'Tepat Waktu', eyebrow:() => salam() },
+  telat:   { clr:'#fbbf24', clr2:'#fb923c', bg1:'rgba(40,30,2,.98)',  bg2:'rgba(18,13,1,1)', glow:'rgba(251,191,36,.30)',
+             strip:'i-alert', stripTxt:'ABSEN MASUK — TERLAMBAT', ev:'i-alert', evLabel:'Terlambat', eyebrow:() => salam() },
+  pulang:  { clr:'#fb7185', clr2:'#fb923c', bg1:'rgba(40,4,10,.98)',  bg2:'rgba(18,2,5,1)',  glow:'rgba(251,113,133,.30)',
+             strip:'i-logout', stripTxt:'ABSEN PULANG — BERHASIL', ev:'i-logout', evLabel:'Pulang', eyebrow:() => 'Terima Kasih' },
+  dinas:   { clr:'#a78bfa', clr2:'#f0abfc', bg1:'rgba(18,4,40,.98)',  bg2:'rgba(8,2,20,1)',  glow:'rgba(167,139,250,.32)',
+             strip:'i-pin', stripTxt:'DINAS LUAR — TERDAFTAR', ev:'i-pin', evLabel:'Dinas Luar', eyebrow:() => 'Selamat Bertugas' },
+  ditolak: { clr:'#ef4444', clr2:'#dc2626', bg1:'rgba(40,2,2,.98)',   bg2:'rgba(20,1,1,1)',  glow:'rgba(239,68,68,.34)',
+             strip:'i-x-circle', stripTxt:'SCAN DITOLAK — TIDAK DIKENALI', ev:'i-x-circle', evLabel:'Akses Ditolak', eyebrow:() => 'Wajah Tidak Dikenali' }
+};
+
+const bcQueue = [];
+let isBroadcasting = false, broadcastTimer = null;
+
+function enqueueBroadcast(person, type) {
+  if (bcQueue.length >= 12) bcQueue.shift();       // jangan menutup papan terlalu lama
+  bcQueue.push({ person, type });
+  if (!isBroadcasting) playNextBroadcast();
+}
+function playNextBroadcast() {
+  const ev = bcQueue.shift();
+  if (!ev) { isBroadcasting = false; return; }
+  isBroadcasting = true;
+  const ms = bcQueue.length >= 3 ? 4500 : 7000;    // antrean panjang → lebih singkat
+  showBroadcast(ev.person, ev.type, ms);
+  clearTimeout(broadcastTimer);
+  broadcastTimer = setTimeout(() => {
+    $('broadcast').classList.remove('show');
+    $('app').classList.remove('dimmed');
+    setTimeout(playNextBroadcast, 650);
+  }, ms + 400);
+}
+
+function showBroadcast(person, eventType = 'masuk', ms = 7000) {
+  const theme = BC_THEMES[eventType] || BC_THEMES.masuk;
+  const bc = $('broadcast');
+  bc.style.setProperty('--bc-clr',  theme.clr);
+  bc.style.setProperty('--bc-clr2', theme.clr2);
+  bc.style.setProperty('--bc-bg1',  theme.bg1);
+  bc.style.setProperty('--bc-bg2',  theme.bg2);
+  bc.style.setProperty('--bc-glow', theme.glow);
+
+  $('bc-strip-icon').setAttribute('href', '#' + theme.strip);
+  $('bc-strip-txt').textContent = theme.stripTxt;
+  $('bc-inst').textContent = $('nama-instansi').textContent || '';
+  $('bc-eyebrow').textContent = theme.eyebrow();
+
+  $('bc-ev-icon').setAttribute('href', '#' + theme.ev);
+  $('bc-ev-label').textContent = (eventType === 'telat' && person && person.telat > 0)
+    ? `Terlambat ${person.telat} Menit` : theme.evLabel;
+
+  // foto / inisial
+  const foto = person ? (person.foto || fotoMap[person.id]) : null;
+  $('bc-photo-slot').innerHTML = foto
+    ? `<img class="bc-photo" src="data:image/jpeg;base64,${foto}" alt="">`
+    : `<div class="bc-no-photo">${esc(person ? initials(person.nama) : '?')}</div>`;
+
+  const nama = person ? person.nama : (eventType === 'ditolak' ? 'Wajah Tidak Dikenali' : 'Tidak Diketahui');
+  const nameEl = $('bc-name');
+  nameEl.textContent = nama;
+  nameEl.classList.toggle('long', nama.length > 22);
+  $('bc-jabatan').textContent = person ? (person.jabatan || '') : '';
+
+  // jam
+  const jam1 = person && person.jam_masuk  ? hm(person.jam_masuk)  : null;
+  const jam2 = person && person.jam_keluar ? hm(person.jam_keluar) : null;
+  const showTimes = !!(jam1 || jam2) && eventType !== 'dinas' && eventType !== 'ditolak';
+  $('bc-times').style.display = showTimes ? '' : 'none';
+  $('bc-tv1').textContent = jam1 || '--:--';
+  const t2 = $('bc-t2-wrap'), div = $('bc-tdiv');
+  if (jam2 && eventType === 'pulang') {
+    t2.style.display = ''; div.textContent = '→';
+    $('bc-tv2').textContent = jam2;
+  } else {
+    t2.style.display = 'none'; div.textContent = '';
+  }
+  $('bc-note').textContent = person && person.keterangan ? person.keterangan : '';
+
+  // progress
+  const bar = $('bc-bar');
+  bar.style.animation = 'none'; void bar.offsetHeight;
+  bar.style.background = `linear-gradient(90deg,${theme.clr},${theme.clr2})`;
+  bar.style.animation = `bcTimer ${ms / 1000}s linear forwards`;
+
+  // ulangi animasi masuk
+  const texts = bc.querySelector('.bc-texts');
+  texts.style.animation = 'none'; void texts.offsetHeight; texts.style.animation = '';
+
+  $('app').classList.add('dimmed');
+  bc.classList.add('show');
+}
+
+// ════════════════════════════════════════════════════════
+//  DATA
+// ════════════════════════════════════════════════════════
+async function loadData() {
+  try {
+    const [rK, rA] = await Promise.all([
+      fetch('/api/karyawan/descriptors'),
+      fetch('/api/absensi/harian?_t=' + Date.now())
+    ]);
+    const dK = await rK.json();
+    const dA = await rA.json();
+    const kList = (dK.success && dK.descriptors) ? dK.descriptors : [];
+    const aList = (dA.success && dA.data)        ? dA.data        : [];
+
+    kList.forEach(k => { if (k.foto) fotoMap[k.id_karyawan] = k.foto; });
+    const aMap = {};
+    aList.forEach(a => { aMap[a.id_karyawan] = a; });
+
+    const merged = kList.map(k => {
+      const a = aMap[k.id_karyawan] || null;
+      return {
+        id:         k.id_karyawan,
+        nama:       k.nama,
+        jabatan:    k.jabatan || '',
+        foto:       k.foto || fotoMap[k.id_karyawan] || null,
+        no_urut:    k.no_urut || 9999,
+        jam_masuk:  a ? (a.jam_masuk  || null) : null,
+        jam_keluar: a ? (a.jam_keluar || null) : null,
+        status:     a ? (a.status     || 'HADIR') : 'BELUM',
+        keterangan: a ? (a.keterangan || null)  : null,
+        telat:      a ? (parseInt(a.telat_menit) || 0) : 0,
+      };
+    });
+
+    detectEvents(merged);
+    allData = merged;
+    updateStats();
+    renderRosters();
+    updateTicker();
+    setLive(true);
+  } catch (err) {
+    console.error('[Display]', err);
+    setLive(false);               // data lama tetap tampil, tapi ditandai offline
+  } finally {
+    startCountdown();
+  }
+}
+
+// Deteksi scan baru → antrekan broadcast
+function detectEvents(merged) {
+  const curHadir  = new Set(merged.filter(r => r.jam_masuk  && !isDL(r)).map(r => r.id));
+  const curKeluar = new Set(merged.filter(r => r.jam_keluar && !isDL(r)).map(r => r.id));
+  const curDinas  = new Set(merged.filter(r => isDL(r)).map(r => r.id));
+
+  // Ganti hari (layar menyala semalaman) → sinkron ulang tanpa memutar broadcast
+  const today = todayKey();
+  if (today !== dayKey) { dayKey = today; initialized = false; }
+
+  if (initialized) {
+    const byId = id => merged.find(r => r.id === id);
+    [...curHadir].filter(id => !prev.hadir.has(id)).forEach(id => {
+      const p = byId(id); if (p) enqueueBroadcast(p, p.telat > 0 ? 'telat' : 'masuk');
+    });
+    [...curKeluar].filter(id => !prev.keluar.has(id)).forEach(id => {
+      const p = byId(id); if (p) enqueueBroadcast(p, 'pulang');
+    });
+    [...curDinas].filter(id => !prev.dinas.has(id)).forEach(id => {
+      const p = byId(id); if (p) enqueueBroadcast(p, 'dinas');
+    });
+  }
+  prev = { hadir:curHadir, keluar:curKeluar, dinas:curDinas };
+  initialized = true;
+}
+
+// ── Angka KPI (animasi hitung) ──────────────────────────
+function setNum(el, to) {
+  const from = el.dataset.v === undefined ? null : Number(el.dataset.v);
+  if (from === to) return;
+  el.dataset.v = to;
+  if (from === null || document.hidden) { el.textContent = to; return; }
+  cancelAnimationFrame(el._raf);
+  const t0 = performance.now(), dur = 700;
+  const step = now => {
+    const p = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - p, 3);
+    el.textContent = Math.round(from + (to - from) * e);
+    if (p < 1) el._raf = requestAnimationFrame(step);
+  };
+  el._raf = requestAnimationFrame(step);
+}
+
+function updateStats() {
+  const total  = allData.length;
+  const hadir  = allData.filter(r => r.jam_masuk && !isDL(r)).length;
+  const dinas  = allData.filter(isDL).length;
+  const telat  = allData.filter(r => r.jam_masuk && !isDL(r) && r.telat > 0).length;
+  const pulang = allData.filter(r => r.jam_keluar && !isDL(r)).length;
+  const cuti   = allData.filter(isLeave).length;
+  const belum  = allData.filter(r => r.status === 'BELUM').length;
+  const pct    = total > 0 ? Math.round(((hadir + dinas) / total) * 100) : 0;
+
+  setNum($('k-hadir'), hadir);   setNum($('k-telat'), telat);
+  setNum($('k-dinas'), dinas);   setNum($('k-pulang'), pulang);
+  setNum($('k-cuti'),  cuti);    setNum($('k-belum'),  belum);
+  setNum($('badge-hadir'), hadir); setNum($('badge-dinas'), dinas);
+  setNum($('ring-pct'), pct);
+
+  const fg = $('ring-fg');
+  fg.setAttribute('stroke-dasharray', `${pct} 100`);
+  fg.style.strokeOpacity = pct > 0 ? 1 : 0;
+  $('ring-sub').innerHTML = `<strong>${hadir + dinas}</strong> dari ${total} pegawai`;
+}
+
+// ════════════════════════════════════════════════════════
+//  ROSTER
+// ════════════════════════════════════════════════════════
+function renderRosters(force) {
+  const hadirList = allData.filter(r => r.jam_masuk && !isDL(r))
+    .sort((a, b) => (b.jam_masuk || '').localeCompare(a.jam_masuk || ''));
+  const dinasList = allData.filter(isDL)
+    .sort((a, b) => a.no_urut - b.no_urut || a.nama.localeCompare(b.nama));
+  renderPanel('roster-hadir', hadirList, 'hadir', force);
+  renderPanel('roster-dinas', dinasList, 'dinas', force);
+}
+
+function emptyState(type) {
+  if (type === 'hadir') {
+    const dinas = allData.filter(isDL).length;
+    const cuti  = allData.filter(isLeave).length;
+    return `<div class="state"><div class="state-orb"><span>${icon('i-hourglass')}</span></div>
+      <h3>Menunggu Absensi Pertama Hari Ini</h3>
+      <p><strong>${allData.length}</strong> pegawai terdaftar dalam sistem biometrik. Silakan lakukan pemindaian wajah pada perangkat absensi.</p>
+      <div class="state-pills">
+        <span class="s-pill" style="--sc:52,211,153">${icon('i-users')} <b>${allData.length}</b> Total Pegawai</span>
+        <span class="s-pill" style="--sc:216,180,254">${icon('i-pin')} <b>${dinas}</b> Dinas Luar</span>
+        <span class="s-pill" style="--sc:56,189,248">${icon('i-leave')} <b>${cuti}</b> Cuti / Izin / Sakit</span>
+      </div></div>`;
+  }
+  return `<div class="state small"><div class="state-orb"><span>${icon('i-pin')}</span></div>
+    <h3>Tidak Ada Dinas Luar</h3><p>Pegawai yang bertugas di luar kantor akan tampil di sini.</p></div>`;
+}
+
+function renderPanel(rosterId, list, type, force) {
+  const el = $(rosterId);
+  // Render ulang hanya jika data panel ini benar-benar berubah → tidak berkedip tiap 30 detik
+  const extraSig = !list.length ? `${allData.filter(isDL).length}|${allData.filter(isLeave).length}` : '';
+  const sig = type + '#' + allData.length + '#' + extraSig + '#' +
+    list.map(r => [r.id, r.jam_masuk, r.jam_keluar, r.status, r.telat, r.keterangan || ''].join('|')).join(';');
+  if (!force && lastSig[rosterId] === sig) return;
+
+  const firstRender = lastSig[rosterId] === undefined;
+  const prevIds = lastIds[rosterId] || new Set();
+  lastSig[rosterId] = sig;
+  lastIds[rosterId] = new Set(list.map(r => r.id));
+
+  el.classList.remove('scrolling');
+  el.style.removeProperty('--shift');
+  el.style.removeProperty('--dur');
+
+  if (!list.length) {
+    el.className = 'roster-inner is-empty';
+    el.innerHTML = emptyState(type);
+    return;
+  }
+
+  const cards = list.map((r, i) => buildCard(r, type, {
+    intro: firstRender && i < 14 ? i : -1,
+    isNew: !firstRender && !prevIds.has(r.id)
+  })).join('');
+  el.className = 'roster-inner';
+  el.innerHTML = cards;
+
+  // Perlu menggulir? (diukur, bukan ditebak dari jumlah kartu)
+  const wrap = el.parentElement;
+  if (el.scrollHeight > wrap.clientHeight + 2) {
+    const ghost = '<div class="pcard ghost" aria-hidden="true"></div>';
+    // tiap salinan harus menempati baris penuh agar sambungan loop mulus
+    const copy = cards + ((list.length % COLS) ? ghost : '');
+    el.innerHTML = copy + copy;
+    const kids = el.children, per = kids.length / 2;
+    const shift = kids[per].offsetTop - kids[0].offsetTop;   // tinggi persis satu salinan
+    el.style.setProperty('--shift', shift + 'px');
+    el.style.setProperty('--dur', (shift / (SCROLL_REM_PER_S * rootPx())).toFixed(2) + 's');
+    el.classList.add('scrolling');
+  }
+}
+
+function buildCard(r, type, opt) {
+  const dinas   = type === 'dinas';
+  const pulang  = !!r.jam_keluar;
+  const telat   = r.telat > 0;
+
+  let cls, chip, chipIc;
+  if (dinas)                   { cls = 'card-dinas';  chip = 'Dinas Luar';                  chipIc = 'i-pin'; }
+  else if (pulang && telat)    { cls = 'card-psw';    chip = `Telat ${r.telat} mnt · Pulang`; chipIc = 'i-logout'; }
+  else if (pulang)             { cls = 'card-pulang'; chip = 'Sudah Pulang';                chipIc = 'i-logout'; }
+  else if (telat)              { cls = 'card-telat';  chip = `Terlambat ${r.telat} mnt`;    chipIc = 'i-alert'; }
+  else                         { cls = 'card-hadir';  chip = 'Tepat Waktu';                 chipIc = 'i-check-circle'; }
+
+  const foto = r.foto || fotoMap[r.id];
+  const photo = foto
+    ? `<img src="data:image/jpeg;base64,${foto}" alt="" decoding="async">`
+    : `<div class="pc-initials">${esc(initials(r.nama))}</div>`;
+
+  let times = '';
+  if (!dinas && r.jam_masuk) {
+    times = `<div class="pc-times ${pulang ? 'two' : ''}">
+      <div class="pc-t"><label>Masuk</label><b>${hm(r.jam_masuk)}</b></div>
+      ${pulang ? `<div class="pc-t out"><label>Pulang</label><b>${hm(r.jam_keluar)}</b></div>` : ''}
+    </div>`;
+  }
+  const note = dinas && r.keterangan ? `<div class="pc-note">${esc(r.keterangan)}</div>` : '';
+
+  const anim = opt.isNew ? ' is-new' : (opt.intro >= 0 ? ' intro' : '');
+  const style = opt.intro >= 0 ? ` style="--i:${opt.intro}"` : '';
+  return `
+    <article class="pcard ${cls}${anim}"${style}>
+      <div class="pc-photo">${photo}<span class="pc-dot"></span></div>
+      <div class="pc-body">
+        <div class="pc-name">${esc(r.nama)}</div>
+        <div class="pc-job">${esc(r.jabatan || '—')}</div>
+        <div class="pc-div"></div>
+        <div class="pc-chips"><span class="chip">${icon(chipIc)}<span>${esc(chip)}</span></span></div>
+        ${note}
+      </div>
+      ${times}
+    </article>`;
+}
+
+// ════════════════════════════════════════════════════════
+//  TICKER — aktivitas terbaru lebih dulu
+// ════════════════════════════════════════════════════════
+function updateTicker(force) {
+  const evs = [];
+  allData.forEach(r => {
+    if (isDL(r))            evs.push({ r, kind:'dl',    time:'',            sort:'' });
+    else if (r.jam_keluar)  evs.push({ r, kind:'out',   time:hm(r.jam_keluar), sort:r.jam_keluar });
+    else if (r.jam_masuk)   evs.push({ r, kind: r.telat > 0 ? 'late' : 'ok', time:hm(r.jam_masuk), sort:r.jam_masuk });
+  });
+  evs.sort((a, b) => b.sort.localeCompare(a.sort));
+
+  const sig = evs.map(e => e.r.id + e.kind + e.time).join(';');
+  if (!force && sig === lastTickerSig) return;
+  lastTickerSig = sig;
+
+  const inner = $('ticker-inner'), track = inner.parentElement;
+  inner.classList.remove('running');
+  inner.style.removeProperty('--shift');
+
+  if (!evs.length) {
+    inner.innerHTML = '<span class="t-item idle"><span class="t-name">Menunggu aktivitas absensi pertama hari ini…</span></span>';
+    return;
+  }
+
+  const meta = {
+    ok:   { cls:'',       ic:'i-check',  tag:'Masuk' },
+    late: { cls:'t-late', ic:'i-alert',  tag:'Terlambat' },
+    out:  { cls:'t-out',  ic:'i-logout', tag:'Pulang' },
+    dl:   { cls:'t-dl',   ic:'i-pin',    tag:'Dinas Luar' }
+  };
+  const unit = evs.map(e => {
+    const m = meta[e.kind];
+    return `<span class="t-item ${m.cls}"><span class="t-ic">${icon(m.ic)}</span>
+      <span class="t-name">${esc(e.r.nama)}</span><span class="t-tag">${m.tag}</span>
+      ${e.time ? `<span class="t-time">${e.time}</span>` : ''}</span>`;
+  }).join('');
+
+  // Ulangi satu unit sampai melebihi lebar layar, lalu gandakan → loop tanpa celah
+  inner.innerHTML = unit;
+  const w = inner.getBoundingClientRect().width || 1;
+  const full = unit.repeat(Math.max(1, Math.ceil(track.clientWidth / w)));
+  inner.innerHTML = full + full;
+  const shift = inner.getBoundingClientRect().width / 2;
+  inner.style.setProperty('--shift', shift + 'px');
+  inner.style.setProperty('--dur', (shift / (TICKER_REM_PER_S * rootPx())).toFixed(2) + 's');
+  inner.classList.add('running');
+}
+
+// ── Ukuran layar berubah → hitung ulang gulir ───────────
+let resizeT;
+window.addEventListener('resize', () => {
+  clearTimeout(resizeT);
+  resizeT = setTimeout(() => { renderRosters(true); updateTicker(true); }, 250);
+});
+
+// ── Auto-refresh ────────────────────────────────────────
+function scheduleRefresh() {
+  clearTimeout(refreshTimer);
+  refreshTimer = setTimeout(async () => {
+    // config ikut disegarkan agar jam pulang benar saat layar menyala lintas hari
+    if (todayKey() !== lastConfigDay) { lastConfigDay = todayKey(); await loadConfig(); }
+    await loadData();
+    scheduleRefresh();
+  }, REFRESH_MS);
+}
+let lastConfigDay = todayKey();
+
+// ── Init ────────────────────────────────────────────────
+(async () => {
+  await loadConfig();
+  await loadData();
+  scheduleRefresh();
+})();
+</script>
+</body>
+</html>

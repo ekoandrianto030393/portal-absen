@@ -462,39 +462,126 @@ const SoundFX = {
             gain.gain.exponentialRampToValueAtTime(0.001, now + 0.03);
             osc.start(now);
             osc.stop(now + 0.03);
-        } else if (type === 'shutter_crack') {
-            // [NEW] Heavy Mechanical Latch Unlock (Suara Buka Kunci Berat)
+        } else if (type === 'vault_ratchet') {
+            // [NEW] Suara Gigi Roda / Setir Kapal Berputar (Ratchet + Mechanical Whir)
             const t = audioCtx.currentTime;
-            
-            // 1. Low Thud (Hentakan Besi)
+            // Ritme klik mengikuti 2 tahap putaran (cepat -> jeda rebound -> mengunci)
+            const clickTimes = [0, 0.06, 0.12, 0.19, 0.27, 0.42, 0.51, 0.61, 0.72];
+            clickTimes.forEach((offset, idx) => {
+                const tickOsc = audioCtx.createOscillator();
+                const tickGain = audioCtx.createGain();
+                const bp = audioCtx.createBiquadFilter();
+                bp.type = 'bandpass';
+                bp.frequency.setValueAtTime(1600 + (idx * 90), t + offset);
+                bp.Q.value = 4.5;
+
+                tickOsc.type = 'triangle';
+                tickOsc.frequency.setValueAtTime(1200 + (idx % 3) * 260, t + offset);
+                tickOsc.frequency.exponentialRampToValueAtTime(280, t + offset + 0.032);
+
+                tickGain.gain.setValueAtTime(0.001, t + offset);
+                tickGain.gain.linearRampToValueAtTime(idx === 4 ? 0.14 : 0.09, t + offset + 0.004);
+                tickGain.gain.exponentialRampToValueAtTime(0.001, t + offset + 0.035);
+
+                tickOsc.connect(bp);
+                bp.connect(tickGain);
+                tickGain.connect(audioAnalyser);
+                tickOsc.start(t + offset);
+                tickOsc.stop(t + offset + 0.04);
+            });
+
+            // Dengung mekanis halus selama putaran setir
+            const whirOsc = audioCtx.createOscillator();
+            const whirGain = audioCtx.createGain();
+            whirOsc.type = 'sawtooth';
+            whirOsc.frequency.setValueAtTime(95, t);
+            whirOsc.frequency.linearRampToValueAtTime(155, t + 0.35);
+            whirOsc.frequency.linearRampToValueAtTime(115, t + 0.5);
+            whirOsc.frequency.linearRampToValueAtTime(175, t + 0.8);
+            whirGain.gain.setValueAtTime(0.001, t);
+            whirGain.gain.linearRampToValueAtTime(0.035, t + 0.1);
+            whirGain.gain.exponentialRampToValueAtTime(0.001, t + 0.85);
+
+            const whirFilter = audioCtx.createBiquadFilter();
+            whirFilter.type = 'lowpass';
+            whirFilter.frequency.setValueAtTime(420, t);
+
+            whirOsc.connect(whirFilter);
+            whirFilter.connect(whirGain);
+            whirGain.connect(audioAnalyser);
+            whirOsc.start(t);
+            whirOsc.stop(t + 0.86);
+
+        } else if (type === 'shutter_crack') {
+            // [UPGRADED] Heavy Mechanical Latch Unlock + Staggered Deadbolt Release
+            const t = audioCtx.currentTime;
+
+            // 1. Low Thud (Hentakan Besi Utama)
             const osc1 = audioCtx.createOscillator();
             const g1 = audioCtx.createGain();
             osc1.connect(g1); g1.connect(audioAnalyser);
             osc1.type = 'square';
-            osc1.frequency.setValueAtTime(100, t);
-            osc1.frequency.exponentialRampToValueAtTime(20, t + 0.2);
-            g1.gain.setValueAtTime(0.8, t);
-            g1.gain.exponentialRampToValueAtTime(0.01, t + 0.2);
-            osc1.start(t); osc1.stop(t + 0.2);
+            osc1.frequency.setValueAtTime(110, t);
+            osc1.frequency.exponentialRampToValueAtTime(22, t + 0.22);
+            g1.gain.setValueAtTime(0.35, t);
+            g1.gain.exponentialRampToValueAtTime(0.005, t + 0.24);
+            osc1.start(t); osc1.stop(t + 0.25);
 
-            // 2. Metallic Clank (Denting Logam)
+            // 2. Metallic Clank (Denting Logam Pembuka)
             const osc2 = audioCtx.createOscillator();
             const g2 = audioCtx.createGain();
             osc2.connect(g2); g2.connect(audioAnalyser);
             osc2.type = 'sawtooth';
-            osc2.frequency.setValueAtTime(1200, t);
-            osc2.frequency.exponentialRampToValueAtTime(100, t + 0.15);
-            g2.gain.setValueAtTime(0.2, t);
-            g2.gain.exponentialRampToValueAtTime(0.01, t + 0.15);
-            osc2.start(t); osc2.stop(t + 0.15);
+            osc2.frequency.setValueAtTime(1350, t);
+            osc2.frequency.exponentialRampToValueAtTime(120, t + 0.16);
+            g2.gain.setValueAtTime(0.14, t);
+            g2.gain.exponentialRampToValueAtTime(0.005, t + 0.17);
+            osc2.start(t); osc2.stop(t + 0.18);
+
+            // 3. Staggered 4 Deadbolt Clacks (Top -> Right -> Bottom -> Left)
+            [0.08, 0.17, 0.26, 0.35].forEach((delay, idx) => {
+                const boltOsc = audioCtx.createOscillator();
+                const boltGain = audioCtx.createGain();
+                boltOsc.type = 'triangle';
+                boltOsc.frequency.setValueAtTime(520 - idx * 45, t + delay);
+                boltOsc.frequency.exponentialRampToValueAtTime(75, t + delay + 0.08);
+
+                boltGain.gain.setValueAtTime(0.001, t + delay);
+                boltGain.gain.linearRampToValueAtTime(0.16, t + delay + 0.008);
+                boltGain.gain.exponentialRampToValueAtTime(0.001, t + delay + 0.09);
+
+                boltOsc.connect(boltGain);
+                boltGain.connect(audioAnalyser);
+                boltOsc.start(t + delay);
+                boltOsc.stop(t + delay + 0.095);
+            });
+
+        } else if (type === 'shutter_jammed') {
+            // [NEW] Mechanical Lock Jammed (Setir Terkunci / Tertahan Keras)
+            const t = audioCtx.currentTime;
+            [0, 0.14, 0.28].forEach((offset, idx) => {
+                const jamOsc = audioCtx.createOscillator();
+                const jamGain = audioCtx.createGain();
+                jamOsc.type = 'sawtooth';
+                jamOsc.frequency.setValueAtTime(idx === 0 ? 180 : 140, t + offset);
+                jamOsc.frequency.exponentialRampToValueAtTime(48, t + offset + 0.11);
+
+                jamGain.gain.setValueAtTime(0.18, t + offset);
+                jamGain.gain.exponentialRampToValueAtTime(0.005, t + offset + 0.12);
+
+                jamOsc.connect(jamGain);
+                jamGain.connect(audioAnalyser);
+                jamOsc.start(t + offset);
+                jamOsc.stop(t + offset + 0.125);
+            });
 
         } else if (type === 'shutter_open') {
-            // [NEW] Hydraulic Hiss & Heavy Slide (Suara Pintu Geser Hidrolik)
+            // [UPGRADED] Hydraulic Hiss & Heavy Slide (Seimbang agar suara TTS tetap jelas)
             const t = audioCtx.currentTime;
-            const duration = 3.5; // Diperpanjang untuk efek berat
+            const duration = 2.4;
 
-            // 1. White Noise (Steam/Hydraulics) - Procedural Noise Buffer
-            const bufferSize = audioCtx.sampleRate * duration;
+            // 1. White Noise (Pressurized Steam/Hydraulics)
+            const bufferSize = Math.floor(audioCtx.sampleRate * duration);
             const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
             const data = buffer.getChannelData(0);
             for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
@@ -502,13 +589,15 @@ const SoundFX = {
             const noise = audioCtx.createBufferSource();
             noise.buffer = buffer;
             const noiseFilter = audioCtx.createBiquadFilter();
-            noiseFilter.type = 'lowpass';
-            noiseFilter.frequency.setValueAtTime(800, t);
-            noiseFilter.frequency.linearRampToValueAtTime(2000, t + 2.0); // Filter opens up slower
-            
+            noiseFilter.type = 'bandpass';
+            noiseFilter.frequency.setValueAtTime(1100, t);
+            noiseFilter.frequency.exponentialRampToValueAtTime(550, t + duration);
+            noiseFilter.Q.value = 0.8;
+
             const noiseGain = audioCtx.createGain();
-            noiseGain.gain.setValueAtTime(0.6, t);
-            noiseGain.gain.exponentialRampToValueAtTime(0.01, t + duration);
+            noiseGain.gain.setValueAtTime(0.001, t);
+            noiseGain.gain.linearRampToValueAtTime(0.14, t + 0.08);
+            noiseGain.gain.exponentialRampToValueAtTime(0.005, t + duration);
 
             noise.connect(noiseFilter);
             noiseFilter.connect(noiseGain);
@@ -518,11 +607,16 @@ const SoundFX = {
             // 2. Low Rumble (Heavy Door Moving)
             const osc = audioCtx.createOscillator();
             const g = audioCtx.createGain();
-            osc.connect(g); g.connect(audioAnalyser);
+            const lp = audioCtx.createBiquadFilter();
+            lp.type = 'lowpass';
+            lp.frequency.setValueAtTime(180, t);
+
+            osc.connect(lp); lp.connect(g); g.connect(audioAnalyser);
             osc.type = 'sawtooth';
-            osc.frequency.setValueAtTime(60, t);
-            osc.frequency.linearRampToValueAtTime(30, t + duration);
-            g.gain.setValueAtTime(0.4, t);
+            osc.frequency.setValueAtTime(58, t);
+            osc.frequency.linearRampToValueAtTime(28, t + duration);
+            g.gain.setValueAtTime(0.001, t);
+            g.gain.linearRampToValueAtTime(0.13, t + 0.1);
             g.gain.linearRampToValueAtTime(0, t + duration);
             osc.start(t); osc.stop(t + duration);
         } else if (type === 'robotic') {
@@ -561,71 +655,100 @@ const SoundFX = {
     speak: async (text) => {
         if (isStealthMode) return; // Mute jika Stealth Mode aktif
 
-        const runBrowserTTS = () => {
-            if ('speechSynthesis' in window) {
-                window.speechSynthesis.cancel(); 
-                const utterance = new SpeechSynthesisUtterance(text);
-                const voices = window.speechSynthesis.getVoices();
-                
-                // Pencarian suara Bahasa Indonesia yang lebih akurat
-                const preferredVoice = voices.find(v => v.name.includes('Google Bahasa Indonesia')) 
-                                    || voices.find(v => v.lang.startsWith('id')) 
-                                    || voices.find(v => v.name.includes('Indonesian'))
-                                    || voices[0];
+        // --- [NEW] PIPER (Local Python TTS Server, ONNX) ---
+        // Dipakai saat offline ATAU saat suara browser gagal/diam (mis. suara Google
+        // butuh internet padahal navigator.onLine=true karena hanya terhubung LAN).
+        const playPiper = async () => {
+            const ctrl = new AbortController();
+            const timer = setTimeout(() => ctrl.abort(), 15000); // Cegah menggantung jika Piper hang
+            try {
+                // Gunakan Local Python TTS Server (Piper)
+                const response = await fetch('http://localhost:5002/tts', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ text: text }),
+                    signal: ctrl.signal
+                });
+                if (!response.ok) {
+                    throw new Error(`Local TTS HTTP error! status: ${response.status}`);
+                }
+                const arrayBuffer = await response.arrayBuffer();
 
-                if (preferredVoice) utterance.voice = preferredVoice;
-                utterance.lang = 'id-ID';
-                utterance.rate = 1.0;
-                utterance.pitch = 1.0;
-                window.speechSynthesis.speak(utterance);
+                // Coba bangunkan AudioContext (kebijakan autoplay browser)
+                if (audioCtx.state === 'suspended') {
+                    try { await audioCtx.resume(); } catch (_) {}
+                }
+
+                if (audioCtx.state === 'running') {
+                    SoundFX.play('comms_open'); // Play entry chime only on successful response
+                    const audioBuffer = await audioCtx.decodeAudioData(arrayBuffer);
+                    const source = audioCtx.createBufferSource();
+                    source.buffer = audioBuffer;
+                    source.connect(audioAnalyser); // Terhubung ke visualisator gelombang suara
+                    source.start(0);
+                } else {
+                    // AudioContext masih terkunci -> putar via elemen <audio> biasa
+                    const url = URL.createObjectURL(new Blob([arrayBuffer], { type: 'audio/wav' }));
+                    const el = new Audio(url);
+                    el.onended = () => URL.revokeObjectURL(url);
+                    await el.play();
+                }
+                logSystem('VOICE MODULE: Piper (offline ONNX) aktif.', 'text-sky-400');
+                return true;
+            } finally {
+                clearTimeout(timer);
             }
         };
 
-        // Jika Online, langsung gunakan bawaan browser (seperti Google Voice yg natural)
-        if (navigator.onLine) {
-            // Fix Chrome bug: getVoices() sering kosong saat dipanggil pertama kali
-            if (window.speechSynthesis.getVoices().length === 0) {
-                window.speechSynthesis.onvoiceschanged = runBrowserTTS;
-            } else {
-                runBrowserTTS();
-            }
-            return;
+        // Browser TTS dengan deteksi gagal: onerror, tidak ada suara ID, atau diam (tidak pernah mulai)
+        const tryBrowserTTS = (localOnly) => new Promise((resolve) => {
+            if (!('speechSynthesis' in window)) return resolve(false);
+            const voices = window.speechSynthesis.getVoices();
+            const pool = localOnly ? voices.filter(v => v.localService) : voices;
+
+            // Pencarian suara Bahasa Indonesia yang lebih akurat
+            const voice = pool.find(v => v.name.includes('Google Bahasa Indonesia'))
+                       || pool.find(v => v.lang && v.lang.toLowerCase().startsWith('id'))
+                       || pool.find(v => v.name.includes('Indonesian'));
+            if (!voice) return resolve(false);
+
+            window.speechSynthesis.cancel();
+            const utterance = new SpeechSynthesisUtterance(text);
+            utterance.voice = voice;
+            utterance.lang = 'id-ID';
+            utterance.rate = 1.0;
+            utterance.pitch = 1.0;
+
+            let settled = false;
+            let watchdog = null;
+            const done = (ok) => { if (!settled) { settled = true; clearTimeout(watchdog); resolve(ok); } };
+            // Suara Google online sering diam tanpa error saat internet putus -> anggap gagal setelah 3 detik
+            watchdog = setTimeout(() => { window.speechSynthesis.cancel(); done(false); }, 3000);
+            utterance.onstart = () => done(true);
+            utterance.onerror = () => done(false);
+            window.speechSynthesis.speak(utterance);
+        });
+
+        // Fix Chrome bug: getVoices() sering kosong saat dipanggil pertama kali
+        if ('speechSynthesis' in window && window.speechSynthesis.getVoices().length === 0) {
+            await new Promise((r) => {
+                const t = setTimeout(r, 1000);
+                window.speechSynthesis.onvoiceschanged = () => { clearTimeout(t); r(); };
+            });
         }
 
-        // --- FALLBACK OFFLINE ---
+        // Jika Online, utamakan bawaan browser (seperti Google Voice yg natural)
+        if (navigator.onLine && await tryBrowserTTS(false)) return;
+
+        // --- FALLBACK OFFLINE / BROWSER TTS GAGAL ---
         try {
-            // Gunakan Local Python TTS Server (Piper)
-            const response = await fetch('http://localhost:5002/tts', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json'
-                },
-                body: JSON.stringify({ text: text })
-            });
-
-            if (!response.ok) {
-                throw new Error(`Local TTS HTTP error! status: ${response.status}`);
-            }
-
-            SoundFX.play('comms_open'); // Play entry chime only on successful response
-
-            const arrayBuffer = await response.arrayBuffer();
-            const audioBuffer = await audioCtx.decodeAudioData(arrayBuffer);
-            const source = audioCtx.createBufferSource();
-            source.buffer = audioBuffer;
-            source.connect(audioAnalyser); // Terhubung ke visualisator gelombang suara
-            source.start(0);
-
+            await playPiper();
         } catch (e) {
             logSystem(`VOICE MODULE: Local TTS failed (${e.message}). Menggunakan Browser TTS.`, 'text-sky-400');
             console.warn("TTS fallback engaged:", e.message);
 
             // Jika Piper mati saat offline, coba panggil Browser TTS lagi (pakai suara lokal spt Microsoft Gadis)
-            if (window.speechSynthesis.getVoices().length === 0) {
-                window.speechSynthesis.onvoiceschanged = runBrowserTTS;
-            } else {
-                runBrowserTTS();
-            }
+            await tryBrowserTTS(true);
         }
     }
 };
@@ -4485,61 +4608,17 @@ async function processAttendance(karyawanId, imageBase64) {
             successOverlay.style.backgroundSize = 'cover'; // Restored
             successOverlay.style.backgroundPosition = 'center';
             successOverlay.style.backgroundRepeat = 'no-repeat';
+            // Warna & label dinamis untuk Lensa Reaktor di pusat Setir Kapal
+            const isLateOrWarning = ((result.telat_menit || 0) > 0) || (statusColor === 'yellow');
+            const reactorColor = !result.success
+                ? (statusColor === 'yellow' ? '#F59E0B' : '#FF0055')
+                : (isLateOrWarning ? '#F59E0B' : '#10B981');
+            const reactorLabel = !result.success
+                ? (statusColor === 'yellow' ? 'PERINGATAN' : 'DITOLAK')
+                : ((result.telat_menit || 0) > 0 ? `+${result.telat_menit}M TELAT` : (statusColor === 'yellow' ? 'PSW' : 'AMAN'));
+
             successOverlay.innerHTML = `
                 <style>
-                    .shutter-layer {
-                        position: fixed; inset: 0; z-index: 9999;
-                        display: flex; justify-content: center; align-items: center;
-                        /* Blur & background dihapus agar ID Card & Stamp terlihat tajam */
-                        perspective: 2000px; overflow: hidden;
-                        pointer-events: none;
-                    }
-                    .shutter-panel {
-                        position: absolute; top: 0; width: 50%; height: 100%;
-                        background: linear-gradient(135deg, #111, #222);
-                        border: 2px solid #333; box-shadow: inset 0 0 100px rgba(0,0,0,0.8);
-                        display: flex; flex-direction: column; justify-content: center; align-items: center;
-                        transition: transform 1s cubic-bezier(0.85, 0, 0.15, 1);
-                        z-index: 10;
-                    }
-                    .shutter-left { left: 0; border-right: 4px solid #DAA520; transform: translateX(0); }
-                    .shutter-right { right: 0; border-left: 4px solid #DAA520; transform: translateX(0); }
-                    
-                    /* Digital Lock Seal */
-                    .digital-lock-seal {
-                        position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%) scale(0);
-                        width: 350px; height: 350px; z-index: 50;
-                        display: flex; justify-content: center; align-items: center;
-                        transition: all 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
-                    }
-                    .shutter-startup .digital-lock-seal { transform: translate(-50%, -50%) scale(1); }
-                    
-                    .seal-ring {
-                        position: absolute; border: 2px solid ${finalStatusColor};
-                        border-radius: 50%; opacity: 0.5;
-                        animation: seal-spin 10s linear infinite;
-                    }
-                    .seal-ring-outer { width: 100%; height: 100%; border-style: dashed; }
-                    .seal-ring-inner { width: 80%; height: 80%; border-width: 1px; animation-direction: reverse; }
-                    
-                    .seal-core {
-                        width: 150px; height: 150px; background: rgba(0,0,0,0.8);
-                        border: 3px solid ${finalStatusColor}; border-radius: 50%;
-                        display: flex; flex-direction: column; justify-content: center; align-items: center;
-                        box-shadow: 0 0 30px ${finalStatusColor}, inset 0 0 20px ${finalStatusColor};
-                        z-index: 2; color: #FFF; font-family: 'Rajdhani', sans-serif;
-                    }
-                    .seal-core .status { font-size: 14px; font-weight: bold; letter-spacing: 2px; }
-                    .seal-core .id { font-size: 24px; font-weight: 900; }
-                    
-                    @keyframes seal-spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
-                    
-                    /* Shutter Open States */
-                    .shutter-crack .shutter-left { transform: translateX(-20px); }
-                    .shutter-crack .shutter-right { transform: translateX(20px); }
-                    .shutter-open .shutter-left { transform: translateX(-100%); }
-                    .shutter-open .shutter-right { transform: translateX(100%); }
-                    .shutter-open .digital-lock-seal { opacity: 0; transform: translate(-50%, -50%) scale(2); }
 
                     .render-line {
                         position: absolute;
@@ -5138,8 +5217,6 @@ async function processAttendance(karyawanId, imageBase64) {
                         0% { transform: translate(-30%, -30%) rotate(-20deg); }
                         30%, 100% { transform: translate(30%, 30%) rotate(-20deg); }
                     }
-               pointer-events: none;
-                    }
                     @keyframes silk-shine { 
                         0% { background-position: -100% 0; }
                         100% { background-position: 200% 0; }
@@ -5363,23 +5440,23 @@ async function processAttendance(karyawanId, imageBase64) {
                         51% { opacity: 0.06; transform: rotate(-45deg) translate(0,0); }
                     }
 
-                    /* --- [GOD TIER] 3D HYPER-TECH SHUTTER STYLES --- */
+                    /* --- [GOD TIER] 3D HYPER-TECH SHUTTER & SHIP'S HELM VAULT LOCK --- */
                     .shutter-layer {
-                        position: absolute; inset: 0; z-index: 9999;
-                        display: flex; pointer-events: none;
-                        perspective: 1500px; overflow: hidden;
+                        position: fixed; inset: 0; z-index: 9999;
+                        display: flex; align-items: stretch; pointer-events: none;
+                        perspective: 2000px; transform-style: preserve-3d; overflow: hidden;
                     }
                     .shutter-panel {
-                        flex: 1; 
-                        background: 
-                            /* LUXURY 3D MOTIF: Gold Dust + Hex Mesh + Deep Metal */
+                        flex: 1; height: 100%;
+                        background:
+                            /* LUXURY 3D MOTIF: Gold Dust + Hex Mesh + Deep Metal (Dipertahankan) */
                             radial-gradient(circle, rgba(255, 215, 0, 0.05) 1px, transparent 1px),
                             repeating-linear-gradient(60deg, rgba(20, 20, 20, 0.5) 0, rgba(20, 20, 20, 0.5) 1px, transparent 1px, transparent 15px),
                             repeating-linear-gradient(-60deg, rgba(20, 20, 20, 0.5) 0, rgba(20, 20, 20, 0.5) 1px, transparent 1px, transparent 15px),
                             linear-gradient(to bottom, #1a1a1a 0%, #000 40%, #000 60%, #1a1a1a 100%);
                         background-size: 20px 20px, 30px 52px, 30px 52px, 100% 100%;
                         position: relative;
-                        transition: transform 0.8s cubic-bezier(0.6, -0.28, 0.735, 0.045); /* Slower, heavier feel */
+                        transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
                         border-top: 3px solid ${finalStatusColor};
                         border-bottom: 3px solid ${finalStatusColor};
                         display: flex; flex-direction: column; justify-content: center;
@@ -5387,63 +5464,57 @@ async function processAttendance(karyawanId, imageBase64) {
                         overflow: hidden;
                         will-change: transform;
                     }
-                    .shutter-left { 
-                        transform-origin: left center; 
+                    .shutter-left {
+                        transform-origin: left center;
                         border-right: 4px solid ${finalStatusColor};
                         box-shadow: inset -20px 0 50px rgba(0,0,0,0.9), 10px 0 30px rgba(0,0,0,0.8);
                         z-index: 2;
                     }
-                    .shutter-right { 
-                        transform-origin: right center; 
+                    .shutter-right {
+                        transform-origin: right center;
                         border-left: 4px solid ${finalStatusColor};
                         box-shadow: inset 20px 0 50px rgba(0,0,0,0.9), -10px 0 30px rgba(0,0,0,0.8);
                         z-index: 2;
                     }
-                    
-                    /* HYPER-MECHANICAL BOLTS (Kunci Pintu) */
+
+                    /* HYPER-MECHANICAL BOLTS (Baut Pintu Chrome dengan Penarikan Berurutan) */
                     .mech-bolt {
-                        position: absolute; width: 160px; height: 70px; /* Lebih Besar & Mewah */
-                        /* [UPDATE] Silver/Chrome 3D Gradient */
+                        position: absolute; width: 160px; height: 70px;
                         background: linear-gradient(to bottom, #666, #ccc 30%, #fff 50%, #ccc 70%, #666);
                         border: 1px solid #555;
-                        box-shadow: 
-                            0 10px 30px rgba(0,0,0,0.9), 
+                        box-shadow:
+                            0 10px 30px rgba(0,0,0,0.9),
                             inset 0 1px 0 rgba(255,255,255,0.6);
                         z-index: 20;
-                        transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275); /* Springy retract */
                         display: flex; align-items: center; justify-content: center;
                     }
                     .mech-bolt::after {
                         content: ''; width: 80%; height: 2px; background: #555;
                         box-shadow: 0 1px 0 rgba(255,255,255,0.4);
                     }
-                    
                     .shutter-left .mech-bolt { right: -20px; border-radius: 4px 0 0 4px; border-right: none; }
                     .shutter-right .mech-bolt { left: -20px; border-radius: 0 4px 4px 0; border-left: none; }
-                    
-                    .bolt-top { top: 30%; }
-                    .bolt-bottom { bottom: 30%; }
 
-                    /* RETRACT ANIMATION FOR BOLTS */
-                    .shutter-crack .shutter-left .mech-bolt { transform: translateX(-110px); }
-                    .shutter-crack .shutter-right .mech-bolt { transform: translateX(110px); }
+                    .bolt-top { top: 30%; transition: transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) 0.10s; }
+                    .bolt-bottom { bottom: 30%; transition: transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) 0.22s; }
+
+                    .shutter-crack .shutter-left .mech-bolt { transform: translateX(-115px); }
+                    .shutter-crack .shutter-right .mech-bolt { transform: translateX(115px); }
 
                     .shutter-data {
                         position: absolute; top: 50%; width: 100%; transform: translateY(-50%);
-                        font-family: 'Rajdhani', sans-serif; font-size: 90px; /* Lebih Besar */
+                        font-family: 'Rajdhani', sans-serif; font-size: 90px;
                         font-weight: 900;
                         text-align: center; pointer-events: none; user-select: none;
                         white-space: nowrap; overflow: visible;
                         letter-spacing: 0.1em;
-                        /* Realistic 3D Gold Emboss Effect with Shine Sweep */
-                        background: 
+                        background:
                             linear-gradient(120deg, transparent 0%, transparent 35%, rgba(255, 255, 255, 1) 50%, transparent 65%, transparent 100%),
-                            linear-gradient(180deg, #B8860B 0%, #FFD700 30%, #FFFFF0 50%, #FFD700 70%, #B8860B 100%); /* Richer Gold */
+                            linear-gradient(180deg, #B8860B 0%, #FFD700 30%, #FFFFF0 50%, #FFD700 70%, #B8860B 100%);
                         background-size: 200% 100%, 100% 100%;
                         -webkit-background-clip: text; -webkit-text-fill-color: transparent;
                         animation: text-shine 2s ease-in-out infinite;
-                        /* Efek 3D Tebal & Menonjol */
-                        filter: 
+                        filter:
                             drop-shadow(0 2px 0 #3e2b0e)
                             drop-shadow(0 4px 0 #3e2b0e)
                             drop-shadow(0 6px 0 #3e2b0e)
@@ -5452,218 +5523,345 @@ async function processAttendance(karyawanId, imageBase64) {
                         z-index: 20;
                     }
 
-                    /* GOD-TIER LOCK MECHANISM (Mekanisme Kunci Tingkat Dewa) */
-                    .lock-half {
-                        position: absolute; top: 50%; width: 200px; height: 380px; /* Sedikit lebih besar */
-                        transform: translateY(-50%); z-index: 15;
+                    /* --- 3D SHIP'S WHEEL (SETIR KAPAL LAUT) VAULT LOCK --- */
+                    .vault-lock-container {
+                        position: absolute; top: 50%; left: 50%;
+                        width: 390px; height: 390px;
+                        z-index: 10002;
+                        display: flex; justify-content: center; align-items: center;
+                        transform-style: preserve-3d;
+                        transform: translate(-50%, -50%) translateZ(-40px) scale(0.72);
+                        opacity: 0;
                         pointer-events: none;
-                        display: flex; align-items: center;
-                        filter: drop-shadow(0 0 40px rgba(0,0,0,1)); /* Shadow lebih pekat */
+                        transition: transform 0.55s cubic-bezier(0.175, 0.885, 0.32, 1.275), opacity 0.35s ease;
+                    }
+                    .shutter-startup .vault-lock-container {
+                        transform: translate(-50%, -50%) translateZ(45px) scale(1);
+                        opacity: 1;
+                    }
+                    .shutter-open .vault-lock-container {
+                        transform: translate(-50%, -50%) translateZ(-140px) scale(0.55) rotate(-25deg);
+                        opacity: 0;
+                        transition: transform 0.6s cubic-bezier(0.55, 0, 1, 0.45), opacity 0.4s ease;
                     }
 
-                    .shutter-left .lock-half { right: -100px; justify-content: flex-end; }
-                    .shutter-right .lock-half { left: -100px; justify-content: flex-start; }
+                    /* Base Pelat Baja Brankas dengan Bezel Notch 12 Arah */
+                    .vault-base {
+                        position: absolute; width: 290px; height: 290px;
+                        border-radius: 50%;
+                        background:
+                            radial-gradient(circle, #181c22 0%, #0d1015 62%, transparent 63%),
+                            repeating-conic-gradient(from -2deg, rgba(212,175,55,0.28) 0deg 4deg, #0b0e13 4deg 30deg),
+                            radial-gradient(circle at 35% 30%, #343942 0%, #16191f 55%, #090b0e 100%);
+                        border: 5px solid #474e5a;
+                        box-shadow:
+                            0 24px 55px rgba(0,0,0,0.95),
+                            inset 0 0 35px #000,
+                            0 0 0 2px #111;
+                        transform: translateZ(2px);
+                        z-index: 2;
+                    }
 
-                    .lock-casing {
-                        width: 100%; height: 100%;
-                        background: 
-                            /* Interlocking Mechanism Texture */
-                            repeating-linear-gradient(45deg, transparent, transparent 5px, rgba(255,255,255,0.02) 5px, rgba(255,255,255,0.02) 10px),
-                            linear-gradient(180deg, #0a0a0a 0%, #252525 50%, #0a0a0a 100%);
-                        position: relative;
+                    /* Counter-Rotating Compass / Pressure Degree Ring */
+                    .compass-ring {
+                        position: absolute; width: 342px; height: 342px;
+                        border-radius: 50%;
+                        border: 2px dashed ${reactorColor}66;
+                        box-shadow: 0 0 25px rgba(0,0,0,0.85), inset 0 0 18px ${reactorColor}22;
+                        transform: translateZ(6px) rotate(0deg);
+                        transition: transform 1s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.3s ease;
+                        z-index: 1;
+                        pointer-events: none;
+                    }
+                    .compass-ring::before {
+                        content: '';
+                        position: absolute; inset: -10px;
+                        border-radius: 50%;
+                        background: repeating-conic-gradient(from -1deg, rgba(212, 175, 55, 0.75) 0deg 2deg, transparent 2deg 15deg);
+                        -webkit-mask-image: radial-gradient(closest-side, transparent 88%, black 89%, black 98%, transparent 99%);
+                        mask-image: radial-gradient(closest-side, transparent 88%, black 89%, black 98%, transparent 99%);
+                    }
+                    .compass-ring::after {
+                        content: '';
+                        position: absolute; top: -8px; left: 50%; transform: translateX(-50%);
+                        width: 10px; height: 14px;
+                        background: ${reactorColor};
+                        clip-path: polygon(50% 100%, 0 0, 100% 0);
+                        box-shadow: 0 0 12px ${reactorColor};
+                    }
+                    .shutter-startup .compass-ring { transform: translateZ(8px) rotate(-24deg); }
+                    .shutter-crack .compass-ring { transform: translateZ(12px) rotate(-145deg); }
+                    .shutter-jammed .compass-ring { transform: translateZ(8px) rotate(14deg); border-color: #FF0055; }
+
+                    /* 4 Heavy Radial Deadbolts (Staggered Retract) */
+                    .deadbolt {
+                        position: absolute;
+                        background: linear-gradient(180deg, #4b5563 0%, #d1d5db 35%, #f9fafb 50%, #9ca3af 70%, #374151 100%);
+                        border: 2px solid #1f2937;
+                        box-shadow: 0 8px 20px rgba(0,0,0,0.9), inset 0 1px 0 rgba(255,255,255,0.65);
+                        z-index: 1;
+                        border-radius: 6px;
+                    }
+                    .deadbolt::after {
+                        content: '';
+                        position: absolute; inset: 4px;
+                        border: 1px solid rgba(212, 175, 55, 0.55);
+                        border-radius: 3px;
+                    }
+                    .db-top, .db-bottom {
+                        width: 34px; height: 92px; left: 50%;
+                        background: linear-gradient(90deg, #4b5563 0%, #d1d5db 35%, #f9fafb 50%, #9ca3af 70%, #374151 100%);
+                    }
+                    .db-left, .db-right {
+                        width: 92px; height: 34px; top: 50%;
+                    }
+                    .db-top    { top: 4px;    transform: translateX(-50%) translateZ(4px); transition: transform 0.42s cubic-bezier(0.34, 1.56, 0.64, 1) 0.00s, opacity 0.25s ease 0.15s; }
+                    .db-right  { right: 4px;  transform: translateY(-50%) translateZ(4px); transition: transform 0.42s cubic-bezier(0.34, 1.56, 0.64, 1) 0.09s, opacity 0.25s ease 0.24s; }
+                    .db-bottom { bottom: 4px; transform: translateX(-50%) translateZ(4px); transition: transform 0.42s cubic-bezier(0.34, 1.56, 0.64, 1) 0.18s, opacity 0.25s ease 0.33s; }
+                    .db-left   { left: 4px;   transform: translateY(-50%) translateZ(4px); transition: transform 0.42s cubic-bezier(0.34, 1.56, 0.64, 1) 0.27s, opacity 0.25s ease 0.42s; }
+
+                    .shutter-crack .db-top    { transform: translateX(-50%) translateY(72px) translateZ(4px); opacity: 0.2; }
+                    .shutter-crack .db-right  { transform: translateY(-50%) translateX(-72px) translateZ(4px); opacity: 0.2; }
+                    .shutter-crack .db-bottom { transform: translateX(-50%) translateY(-72px) translateZ(4px); opacity: 0.2; }
+                    .shutter-crack .db-left   { transform: translateY(-50%) translateX(72px) translateZ(4px); opacity: 0.2; }
+
+                    .shutter-jammed .deadbolt {
+                        border-color: #FF0055;
+                        box-shadow: 0 0 18px rgba(255, 0, 85, 0.8), inset 0 0 8px rgba(255, 0, 85, 0.5);
+                    }
+
+                    /* Ship's Wheel / Kemudi Kapal Laut */
+                    .vault-wheel {
+                        position: absolute; width: 232px; height: 232px;
+                        border-radius: 50%;
+                        background: transparent;
+                        border: 18px solid #262930;
+                        box-shadow:
+                            inset 0 0 18px rgba(0,0,0,0.95),
+                            0 14px 32px rgba(0,0,0,0.9),
+                            0 0 0 2px #b8860b,
+                            inset 0 0 0 2px #d4af37;
+                        display: flex; justify-content: center; align-items: center;
+                        transform-style: preserve-3d;
+                        transform: translateZ(18px) rotate(0deg);
+                        transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+                        z-index: 4;
+                    }
+                    .vault-wheel::before {
+                        content: '';
+                        position: absolute;
+                        width: 134px; height: 134px;
+                        border-radius: 50%;
+                        background: radial-gradient(circle at 35% 35%, #374151 0%, #111827 75%, #030712 100%);
+                        border: 4px solid #b8860b;
+                        box-shadow: 0 6px 18px rgba(0,0,0,0.9), inset 0 0 15px rgba(0,0,0,0.9);
+                        transform: translateZ(1px);
+                        z-index: 1;
+                    }
+
+                    /* 4 Cross-Bars = 8 Protruding Ship Wheel Handles */
+                    .vault-spoke {
+                        position: absolute; width: 344px; height: 18px;
+                        background: linear-gradient(to bottom, #3f4652 0%, #9ca3af 25%, #1f2937 52%, #9ca3af 78%, #374151 100%);
+                        box-shadow: 0 6px 12px rgba(0,0,0,0.85), inset 0 0 6px rgba(0,0,0,0.9);
+                        border-radius: 10px;
+                        transform: translateZ(-2px);
+                        z-index: -2;
+                    }
+                    /* Pegangan Kayu-Baja / Brass Collar di ke-8 ujung kemudi */
+                    .vault-spoke::before, .vault-spoke::after {
+                        content: '';
+                        position: absolute;
+                        top: -5px; width: 34px; height: 28px;
+                        background: linear-gradient(to bottom, #78350f 0%, #d97706 25%, #fef3c7 45%, #92400e 75%, #451a03 100%);
+                        border-radius: 7px;
+                        box-shadow: 0 4px 10px rgba(0,0,0,0.9), inset 0 1px 2px rgba(255,255,255,0.4);
+                        border: 1px solid #d4af37;
+                    }
+                    .vault-spoke::before { left: 2px; }
+                    .vault-spoke::after { right: 2px; }
+                    .vault-spoke:nth-child(2) { transform: rotate(45deg) translateZ(-2px); }
+                    .vault-spoke:nth-child(3) { transform: rotate(90deg) translateZ(-2px); }
+                    .vault-spoke:nth-child(4) { transform: rotate(135deg) translateZ(-2px); }
+
+                    .shutter-startup .vault-wheel {
+                        transform: translateZ(18px) rotate(-18deg);
+                    }
+                    .shutter-crack .vault-wheel {
+                        animation: wheel-unlock-spin 0.95s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+                    }
+                    .shutter-jammed .vault-wheel {
+                        animation: wheel-jammed-shake 0.58s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+                    }
+                    @keyframes wheel-unlock-spin {
+                        0%   { transform: translateZ(18px) rotate(-18deg); }
+                        38%  { transform: translateZ(24px) rotate(198deg); }
+                        54%  { transform: translateZ(21px) rotate(172deg); } /* Ratchet rebound */
+                        84%  { transform: translateZ(26px) rotate(278deg); }
+                        100% { transform: translateZ(22px) rotate(270deg); }
+                    }
+                    @keyframes wheel-jammed-shake {
+                        0%   { transform: translateZ(18px) rotate(-18deg); }
+                        18%  { transform: translateZ(18px) rotate(24deg); }
+                        36%  { transform: translateZ(18px) rotate(-14deg); }
+                        54%  { transform: translateZ(18px) rotate(16deg); }
+                        72%  { transform: translateZ(18px) rotate(-9deg); }
+                        86%  { transform: translateZ(18px) rotate(6deg); }
+                        100% { transform: translateZ(18px) rotate(0deg); }
+                    }
+
+                    /* Central Reactor Core & Optical Lens */
+                    .reactor-core {
+                        position: absolute; width: 112px; height: 112px;
+                        border-radius: 50%;
+                        background: #05070a;
+                        border: 4px solid #4b5563;
+                        box-shadow:
+                            inset 0 0 22px #000,
+                            0 0 26px ${reactorColor}66,
+                            0 0 0 2px #d4af37;
+                        display: flex; justify-content: center; align-items: center;
                         overflow: hidden;
-                        border: 2px solid #555;
-                        box-shadow: inset 0 0 60px #000, 0 0 40px rgba(0,0,0,0.9);
+                        transform: translateZ(34px);
+                        z-index: 6;
                     }
-
-                    .shutter-left .lock-casing {
-                        border-radius: 30px 0 0 30px;
-                        /* Interlocking Shape (Female/Socket) */
-                        clip-path: polygon(0 10%, 20% 0, 100% 0, 100% 35%, 80% 50%, 100% 65%, 100% 100%, 20% 100%, 0 90%);
-                    }
-                    .shutter-right .lock-casing {
-                        border-radius: 0 30px 30px 0;
-                        /* Interlocking Shape (Male/Tooth) */
-                        clip-path: polygon(0 0, 80% 0, 100% 10%, 100% 90%, 80% 100%, 0 100%, 0 65%, 20% 50%, 0 35%);
-                    }
-
-                    /* Rotating Reactor Rings */
-                    .mag-ring {
-                        position: absolute; top: 50%; width: 280px; height: 280px;
+                    .reactor-lens {
+                        position: relative; width: 92px; height: 92px;
                         border-radius: 50%;
-                        transform: translateY(-50%);
-                        border: 2px solid transparent;
+                        background: radial-gradient(circle, ${reactorColor}55 0%, #030712 85%);
+                        border: 2px solid ${reactorColor};
+                        box-shadow: inset 0 0 20px ${reactorColor}88;
+                        display: flex; flex-direction: column; justify-content: center; align-items: center;
+                        overflow: hidden;
+                        animation: reactor-pulse 1.6s ease-in-out infinite alternate;
                     }
-                    .mag-ring::before {
-                        content: ''; position: absolute; inset: 0; border-radius: 50%;
-                        border: 10px dashed ${finalStatusColor}33;
-                        mask-image: linear-gradient(to bottom, transparent, black);
-                    }
-
-                    .shutter-left .mag-ring { right: -140px; animation: spin-cw 10s linear infinite; }
-                    .shutter-right .mag-ring { left: -140px; animation: spin-ccw 10s linear infinite; }
-
-                    .plasma-core {
-                        position: absolute; top: 50%; width: 140px; height: 140px;
+                    .reactor-lens::before {
+                        content: '';
+                        position: absolute; inset: 3px;
                         border-radius: 50%;
-                        background: radial-gradient(circle, ${finalStatusColor} 0%, transparent 70%);
-                        opacity: 0.3;
-                        transform: translateY(-50%);
-                        filter: blur(10px);
-                        animation: pulse-core 2s ease-in-out infinite;
+                        border: 1.5px dashed ${reactorColor}AA;
+                        animation: spin-cw-center 6s linear infinite;
+                        pointer-events: none;
                     }
-                    .shutter-left .plasma-core { right: -70px; }
-                    .shutter-right .plasma-core { left: -70px; }
-
-                    /* Locking Pins */
-                    .lock-pin {
-                        position: absolute; width: 60px; height: 20px; /* Lebih besar */
-                        background: linear-gradient(to bottom, #fff, #ccc, #fff); /* Metallic */
-                        box-shadow: 0 0 5px #000;
-                        top: 50%; transform: translateY(-50%);
-                        z-index: 20;
-                        transition: all 0.3s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+                    .shutter-crack .reactor-lens {
+                        box-shadow: inset 0 0 30px ${reactorColor}, 0 0 24px ${reactorColor};
                     }
-                    .shutter-left .lock-pin { right: -5px; border-radius: 4px 0 0 4px; }
-                    .shutter-right .lock-pin { left: -5px; border-radius: 0 4px 4px 0; }
+                    .reactor-badge {
+                        position: absolute; top: 242px; left: 50%; transform: translateX(-50%) translateZ(40px);
+                        background: rgba(5, 8, 15, 0.94);
+                        border: 1px solid ${reactorColor};
+                        color: ${reactorColor};
+                        font-family: 'Share Tech Mono', monospace;
+                        font-size: 9px; font-weight: 900; letter-spacing: 1.5px;
+                        padding: 2px 10px; border-radius: 999px;
+                        white-space: nowrap; z-index: 7;
+                        box-shadow: 0 2px 10px rgba(0,0,0,0.9), 0 0 10px ${reactorColor}55;
+                        text-shadow: 0 0 6px ${reactorColor};
+                    }
+                    @keyframes spin-cw-center {
+                        from { transform: rotate(0deg); }
+                        to   { transform: rotate(360deg); }
+                    }
+                    @keyframes reactor-pulse {
+                        0%   { transform: scale(0.96); filter: brightness(1); }
+                        100% { transform: scale(1.04); filter: brightness(1.35); }
+                    }
 
-                    /* INDICATOR LIGHT (Lampu Status) */
-                    .lock-indicator {
-                        position: absolute; top: 50%; width: 16px; height: 16px;
-                        background: #ff0000; /* Locked: RED */
+                    /* Status LED Indicator (Posisi atas Collar Reaktor) & Micro Telemetry Pill */
+                    .lock-status-led {
+                        position: absolute; top: 129px; left: 50%;
+                        width: 16px; height: 16px;
                         border-radius: 50%;
-                        box-shadow: 0 0 10px #ff0000, inset 0 0 5px #000;
-                        z-index: 25;
-                        transform: translateY(-50%);
-                        border: 1px solid #333;
-                        transition: all 0.2s ease;
+                        background: #FF0055;
+                        border: 2px solid #1f2937;
+                        box-shadow: 0 0 12px #FF0055, inset 0 0 4px #000;
+                        transform: translateX(-50%) translateZ(40px);
+                        z-index: 7;
+                        transition: all 0.25s ease;
                     }
-                    .shutter-left .lock-indicator { right: 35px; }
-                    .shutter-right .lock-indicator { left: 35px; }
-
-                    /* Tech Details */
-                    .vent-slots {
-                        position: absolute; width: 60%; height: 60px;
-                        background: repeating-linear-gradient(90deg, #000, #000 5px, #333 5px, #333 6px);
-                        opacity: 0.5;
+                    .shutter-crack .lock-status-led {
+                        background: ${reactorColor};
+                        box-shadow: 0 0 18px ${reactorColor}, 0 0 36px ${reactorColor};
                     }
-                    .shutter-left .vent-slots { left: 10px; top: 20px; transform: skewX(-20deg); }
-                    .shutter-right .vent-slots { right: 10px; bottom: 20px; transform: skewX(-20deg); }
-
-                    /* Animations */
-                    @keyframes spin-cw { from { transform: translateY(-50%) rotate(0deg); } to { transform: translateY(-50%) rotate(360deg); } }
-                    @keyframes spin-ccw { from { transform: translateY(-50%) rotate(360deg); } to { transform: translateY(-50%) rotate(0deg); } }
-                    @keyframes pulse-core { 0%, 100% { opacity: 0.3; transform: translateY(-50%) scale(1); } 50% { opacity: 0.6; transform: translateY(-50%) scale(1.2); } }
-
-                    /* GEAR ANIMATIONS */
-                    @keyframes gear-spin-cw { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
-                    @keyframes gear-spin-ccw { from { transform: rotate(360deg); } to { transform: rotate(0deg); } }
-
-                    /* GEAR MECHANISM */
-                    .gear-mechanism { position: absolute; inset: 0; z-index: 1; opacity: 0.6; pointer-events: none; }
-                    .gear {
-                        position: absolute; border-radius: 50%;
-                        background: conic-gradient(from 0deg, #111 0%, #444 10%, #111 20%, #444 30%, #111 40%, #444 50%, #111 60%, #444 70%, #111 80%, #444 90%, #111 100%);
-                        box-shadow: inset 0 0 10px #000, 0 5px 10px rgba(0,0,0,0.8);
-                        display: flex; align-items: center; justify-content: center;
-                        border: 1px solid #333;
+                    .shutter-jammed .lock-status-led {
+                        animation: led-jammed-blink 0.14s steps(2) infinite;
                     }
-                    .gear::after {
-                        content: ''; position: absolute; inset: -4px; border-radius: 50%;
-                        border: 4px dashed #555; box-sizing: border-box;
-                        mask-image: radial-gradient(transparent 65%, black 70%); -webkit-mask-image: radial-gradient(transparent 65%, black 70%);
+                    @keyframes led-jammed-blink {
+                        0%   { background: #FF0055; box-shadow: 0 0 25px #FF0055; }
+                        100% { background: #330011; box-shadow: none; }
                     }
-                    .gear::before { content: ''; position: absolute; width: 30%; height: 30%; background: radial-gradient(circle, #000 0%, #333 100%); border-radius: 50%; border: 1px solid #555; }
-                    .g-1 { width: 120px; height: 120px; top: -30px; right: -30px; animation: gear-spin-ccw 10s linear infinite; }
-                    .g-2 { 
-                        width: 45px; height: 45px; top: 70px; right: 35px; animation: gear-spin-cw 6s linear infinite;
-                        /* 3D Realistic Style */
-                        background: radial-gradient(circle at 30% 30%, #888, #222);
-                        box-shadow: inset 2px 2px 5px rgba(255,255,255,0.4), inset -2px -2px 5px rgba(0,0,0,0.9), 0 5px 15px rgba(0,0,0,0.8);
-                        border: none;
-                    }
-                    .g-2::after { border: 5px dashed #666; filter: drop-shadow(1px 1px 1px rgba(0,0,0,0.9)); inset: -5px; }
-                    .g-2::before { background: radial-gradient(circle at 70% 70%, #222, #000); box-shadow: inset 1px 1px 3px rgba(0,0,0,1); border: 1px solid #555; width: 35%; height: 35%; }
-                    .g-3 { width: 50px; height: 50px; bottom: 60px; right: 10px; animation: gear-spin-ccw 4s linear infinite; }
-                    .shutter-right .gear-mechanism { transform: scaleX(-1); }
-                    .shutter-crack .gear { animation-duration: 0.5s; filter: brightness(1.5); }
-
-                    /* HOLOGRAPHIC SEAL (Segel Tengah - Updated) */
-                    .holo-seal {
-                        position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
-                        width: 180px; height: 180px; border-radius: 50%;
-                        border: 2px solid ${finalStatusColor};
-                        box-shadow: 0 0 30px ${finalStatusColor}, inset 0 0 30px ${finalStatusColor};
-                        background: rgba(0, 0, 0, 0.3);
-                        z-index: 10001; pointer-events: none;
-                        display: flex; align-items: center; justify-content: center;
-                        transition: all 0.3s ease-out;
-                        backdrop-filter: blur(5px);
-                    }
-                    .holo-seal::after {
-                        content: 'SECURE'; font-family: 'Share Tech Mono'; color: ${finalStatusColor};
-                        font-size: 24px; letter-spacing: 4px; font-weight: bold; animation: blink 0.5s infinite;
-                        text-shadow: 0 0 10px ${finalStatusColor};
-                    }
-                    
-                    /* UNLOCK STATE */
-                    .shutter-crack .holo-seal {
-                        transform: translate(-50%, -50%) scale(2);
-                        opacity: 0; filter: blur(20px); /* Segel hologram pecah */
-                    }
-                    /* INDICATOR TURNS GREEN ON UNLOCK */
-                    .shutter-crack .lock-indicator {
-                        background: #00ff00; /* Unlocked: GREEN */
-                        box-shadow: 0 0 20px #00ff00, 0 0 40px #00ff00;
-                    }
-                    .shutter-crack .lock-pin { width: 0; opacity: 0; }
-                    .shutter-crack .mag-ring { border-color: #fff; box-shadow: 0 0 80px #fff; animation-duration: 0.5s; }
-                    .shutter-crack .plasma-core { background: radial-gradient(circle, #fff 0%, ${finalStatusColor} 50%, transparent 80%); opacity: 1; filter: blur(2px); transform: translateY(-50%) scale(1.5); }
-                    .shutter-crack .lock-casing {
-                        box-shadow: inset 0 0 50px ${finalStatusColor};
-                        border-color: #fff;
+                    .lock-telemetry-pill {
+                        position: absolute; bottom: -14px; left: 50%;
+                        transform: translateX(-50%) translateZ(42px);
+                        background: rgba(5, 8, 15, 0.92);
+                        border: 1px solid ${reactorColor}88;
+                        box-shadow: 0 4px 16px rgba(0,0,0,0.9), 0 0 12px ${reactorColor}33;
+                        padding: 4px 14px;
+                        border-radius: 999px;
+                        font-family: 'Share Tech Mono', monospace;
+                        font-size: 11px; font-weight: bold; letter-spacing: 2.5px;
+                        color: ${reactorColor};
+                        white-space: nowrap;
+                        z-index: 7;
                     }
 
-                    /* OPEN STATE - Pintu & Gembok Geser Bersama */
+                    /* TEASE & HEAVY SLIDE ANIMATIONS FOR DOOR PANELS */
+                    .shutter-crack .shutter-left {
+                        transform: translateX(-36px);
+                        transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1) 0.25s;
+                    }
+                    .shutter-crack .shutter-right {
+                        transform: translateX(36px);
+                        transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1) 0.25s;
+                    }
                     .shutter-open .shutter-panel {
-                        transition: transform 2.5s cubic-bezier(0.2, 0.6, 0.3, 1);
+                        transition: transform 2.2s cubic-bezier(0.65, 0, 0.35, 1);
+                        opacity: 1 !important;
                     }
-                    /* Tidak perlu animasi khusus untuk lock-half di sini karena dia anak dari shutter-panel, 
-                       jadi dia otomatis ikut bergeser keluar layar */
-                    
-                    /* TEASE STATE (Sedikit Terbuka - Mengintip) */
-                    .shutter-crack .shutter-left { transform: translateX(-40px); }
-                    .shutter-crack .shutter-right { transform: translateX(40px); }
+                    .shutter-open .shutter-left { transform: translateX(-105%); }
+                    .shutter-open .shutter-right { transform: translateX(105%); }
 
-                    /* OPEN STATE ANIMATION (Heavy Slide) */
-                    .shutter-open .shutter-panel {
-                        transition: transform 3.5s cubic-bezier(0.65, 0, 0.35, 1); /* Slower, heavier slide */
-                        opacity: 1 !important; /* Force opacity agar tidak memudar */
+                    /* CRYO-STEAM VENT (Hembusan Uap Hidrolik dari Celah Tengah) */
+                    .steam-vent {
+                        position: absolute; top: 15%; bottom: 15%; left: 50%;
+                        width: 140px;
+                        background: radial-gradient(ellipse at center, rgba(226, 248, 255, 0.42) 0%, rgba(160, 225, 255, 0.14) 45%, transparent 75%);
+                        filter: blur(18px);
+                        opacity: 0;
+                        z-index: 10000;
+                        pointer-events: none;
+                        transform: translateX(-50%) scaleX(0.3);
                     }
-                    .shutter-open .shutter-left { 
-                        transform: translateX(-105%); /* Slide fully off-screen left */
+                    .shutter-crack .steam-vent-left { animation: steam-burst-left 0.9s ease-out forwards 0.22s; }
+                    .shutter-crack .steam-vent-right { animation: steam-burst-right 0.9s ease-out forwards 0.22s; }
+                    @keyframes steam-burst-left {
+                        0%   { opacity: 0; transform: translateX(-50%) scaleX(0.3) scaleY(0.8); }
+                        22%  { opacity: 0.75; transform: translateX(-120px) scaleX(1.3) scaleY(1.1); }
+                        100% { opacity: 0; transform: translateX(-280px) scaleX(2.1) scaleY(1.4); }
                     }
-                    .shutter-open .shutter-right { 
-                        transform: translateX(105%); /* Slide fully off-screen right */
+                    @keyframes steam-burst-right {
+                        0%   { opacity: 0; transform: translateX(-50%) scaleX(0.3) scaleY(0.8); }
+                        22%  { opacity: 0.75; transform: translateX(20px) scaleX(1.3) scaleY(1.1); }
+                        100% { opacity: 0; transform: translateX(180px) scaleX(2.1) scaleY(1.4); }
                     }
 
                     /* ENERGY FLASH ON OPEN */
                     .energy-flash {
                         position: absolute; top: 0; left: 50%; width: 2px; height: 100%;
                         background: #fff;
-                        box-shadow: 0 0 50px #fff, 0 0 100px ${finalStatusColor};
+                        box-shadow: 0 0 50px #fff, 0 0 100px ${reactorColor};
                         z-index: 999; opacity: 0;
                         transform: translateX(-50%);
                     }
                     .shutter-crack .energy-flash {
-                        animation: flash-burst 0.3s ease-out forwards 0.3s;
+                        animation: flash-burst 0.35s ease-out forwards 0.28s;
                     }
                     @keyframes flash-burst {
-                        0% { opacity: 0; width: 2px; }
-                        50% { opacity: 1; width: 100px; }
+                        0%   { opacity: 0; width: 2px; }
+                        50%  { opacity: 1; width: 90px; }
                         100% { opacity: 0; width: 200vw; }
                     }
-                    
+
                     @keyframes text-shine {
                         0% { background-position: -200% 0, 0 0; }
                         100% { background-position: 200% 0, 0 0; }
@@ -5673,27 +5871,27 @@ async function processAttendance(karyawanId, imageBase64) {
                         50%, 100% { transform: translateX(200%) skewX(-20deg); }
                     }
 
-                    /* ELECTRIC SPARKS (Percikan Listrik) */
+                    /* ELECTRIC SPARKS (5 Percikan Listrik) */
                     .spark-gap {
-                        position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
-                        width: 60px; height: 100px; z-index: 10005; pointer-events: none;
+                        position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%) translateZ(50px);
+                        width: 60px; height: 120px; z-index: 10005; pointer-events: none;
                     }
                     .spark {
-                        position: absolute; left: 50%; top: 50%; width: 4px; height: 4px;
+                        position: absolute; left: 50%; top: 50%; width: 5px; height: 5px;
                         background: #fff; border-radius: 50%;
                         box-shadow: 0 0 10px #fff, 0 0 20px #FBBF24;
                         opacity: 0;
                     }
-                    .shutter-crack .spark { animation: spark-fly 0.4s ease-out forwards; }
-                    
-                    .shutter-crack .spark:nth-child(2) { --tx: -50px; --ty: -80px; animation-delay: 0s; }
-                    .shutter-crack .spark:nth-child(3) { --tx: 60px; --ty: -60px; animation-delay: 0.05s; }
-                    .shutter-crack .spark:nth-child(4) { --tx: -40px; --ty: 70px; animation-delay: 0.1s; }
-                    .shutter-crack .spark:nth-child(5) { --tx: 50px; --ty: 90px; animation-delay: 0.02s; }
-                    .shutter-crack .spark:nth-child(6) { --tx: -70px; --ty: -20px; animation-delay: 0.08s; }
+                    .shutter-crack .spark { animation: spark-fly 0.45s ease-out forwards; }
+
+                    .shutter-crack .spark:nth-child(2) { --tx: -65px; --ty: -95px; animation-delay: 0s; }
+                    .shutter-crack .spark:nth-child(3) { --tx: 75px; --ty: -75px; animation-delay: 0.05s; }
+                    .shutter-crack .spark:nth-child(4) { --tx: -55px; --ty: 85px; animation-delay: 0.1s; }
+                    .shutter-crack .spark:nth-child(5) { --tx: 65px; --ty: 95px; animation-delay: 0.02s; }
+                    .shutter-crack .spark:nth-child(6) { --tx: -85px; --ty: -25px; animation-delay: 0.08s; }
 
                     @keyframes spark-fly {
-                        0% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+                        0% { opacity: 1; transform: translate(-50%, -50%) scale(1.1); }
                         100% { opacity: 0; transform: translate(var(--tx), var(--ty)) scale(0); }
                     }
 
@@ -5720,36 +5918,54 @@ async function processAttendance(karyawanId, imageBase64) {
                     }
                 </style>
 
-                <!-- [GOD TIER] 3D SHUTTER CURTAIN (Overlay on top) -->
+                <!-- [GOD TIER] 3D SHUTTER CURTAIN + SHIP'S HELM VAULT LOCK -->
                 <div id="cyber-shutter" class="shutter-layer">
-                    <!-- Digital Lock Seal (Centerpiece) -->
-                    <div class="digital-lock-seal">
-                        <div class="seal-ring seal-ring-outer"></div>
-                        <div class="seal-ring seal-ring-inner"></div> 
-                        <div class="seal-core">
-                            <div class="status">${result.success ? 'AMAN' : 'DITOLAK'}</div>
-                            <div class="id" style="width:80px; height:80px; margin:5px 0; border-radius:50%; border:2px solid ${finalStatusColor}; overflow:hidden; display:flex; justify-content:center; align-items:center; background:#000;">
-                                ${employeeData && employeeData.foto ? `<img src="data:image/jpeg;base64,${employeeData.foto}" style="width:100%; height:100%; object-fit:cover;" alt="ID"/>` : `<span style="font-size:24px;">${karyawanId}</span>`}
-                            </div>
-                            <div style="font-size: 8px; opacity: 0.6; margin-top: 5px;">KUNCI BIOMETRIK</div>
+                    <!-- 3D Ship's Wheel Vault Lock (Centerpiece) -->
+                    <div class="vault-lock-container">
+                        <div class="compass-ring"></div>
+                        <div class="deadbolt db-top"></div>
+                        <div class="deadbolt db-right"></div>
+                        <div class="deadbolt db-bottom"></div>
+                        <div class="deadbolt db-left"></div>
+                        <div class="vault-base"></div>
+                        <div class="vault-wheel">
+                            <div class="vault-spoke"></div>
+                            <div class="vault-spoke"></div>
+                            <div class="vault-spoke"></div>
+                            <div class="vault-spoke"></div>
                         </div>
+                        <div class="reactor-core">
+                            <div class="reactor-lens">
+                                ${employeeData && employeeData.foto
+                                    ? `<img src="data:image/jpeg;base64,${employeeData.foto}" style="width:100%; height:100%; object-fit:cover; border-radius:50%; opacity:0.88;" alt="ID"/>`
+                                    : `<span style="font-family:'Rajdhani',sans-serif; font-size:20px; font-weight:900; color:#fff;">${karyawanId}</span>`}
+                            </div>
+                        </div>
+                        <div class="reactor-badge">${reactorLabel}</div>
+                        <div class="lock-status-led"></div>
+                        <div class="lock-telemetry-pill" id="vaultTelemetryText">TERKUNCI // STANDBY</div>
                     </div>
 
+                    <div class="steam-vent steam-vent-left"></div>
+                    <div class="steam-vent steam-vent-right"></div>
                     <div class="energy-flash"></div>
-                    
-                    <!-- Electric Sparks Container -->
+
+                    <!-- Electric Sparks Container (5 Sparks) -->
                     <div class="spark-gap">
                         <div class="arc-line"></div>
                         <div class="spark"></div>
                         <div class="spark"></div>
+                        <div class="spark"></div>
+                        <div class="spark"></div>
+                        <div class="spark"></div>
                     </div>
-                    
+
                     <div class="shutter-panel shutter-left">
                         <div class="mech-bolt bolt-top"></div>
                         <div class="mech-bolt bolt-bottom"></div>
                         <div class="shutter-data" style="font-size: 100px; letter-spacing: 20px; opacity: 0.25;">PUSKESMAS</div>
                     </div>
-                    
+
                     <div class="shutter-panel shutter-right">
                         <div class="mech-bolt bolt-top"></div>
                         <div class="mech-bolt bolt-bottom"></div>
@@ -5899,27 +6115,59 @@ async function processAttendance(karyawanId, imageBase64) {
                 };
             }
 
-            // [UPDATE] Trigger Shutter Sequence (Sequence: Startup -> Verify -> Open)
+            // [UPGRADED] Trigger Ship's Wheel Vault Shutter Sequence
             setTimeout(() => {
                 const shutter = document.getElementById('cyber-shutter');
-                if(shutter) {
-                    // Step 1: Munculkan Digital Seal (Startup)
-                    shutter.classList.add('shutter-startup');
-                    SoundFX.play('scan');
-                    
+                const vaultTelemetry = document.getElementById('vaultTelemetryText');
+                if (!shutter || !document.body.contains(shutter)) return;
+
+                // Step 1: Munculkan Kemudi Brankas 3D (Startup + Ratchet clicks)
+                shutter.classList.add('shutter-startup');
+                if (vaultTelemetry) vaultTelemetry.textContent = 'MEMUTAR KEMUDI...';
+                SoundFX.play('scan');
+                SoundFX.play('vault_ratchet');
+
+                if (result.success) {
                     setTimeout(() => {
-                        // Step 2: Kunci Bergetar (Verify/Crack)
+                        if (!document.body.contains(shutter)) return;
+                        // Step 2: Putaran 2-Tahap + Baut Terbuka Berurutan + Uap & Percikan
                         shutter.classList.add('shutter-crack');
+                        if (vaultTelemetry) vaultTelemetry.textContent = 'BAUT TERLEPAS // TERBUKA';
                         SoundFX.play('shutter_crack');
-                        triggerScreenFlash(finalStatusColor);
-                        
+                        triggerScreenFlash(reactorColor);
+
                         setTimeout(() => {
-                            // Step 3: Pintu Terbuka (Open)
+                            if (!document.body.contains(shutter)) return;
+                            // Step 3: Pintu Geser Terbuka + Suara Hidrolik
                             shutter.classList.add('shutter-open');
-                        }, 1200); 
-                    }, 1000);
+                            SoundFX.play('shutter_open');
+                        }, 950);
+                    }, 750);
+                } else {
+                    // Animasi Kunci Macet (Jammed Shake) lalu Override agar user tetap bisa membaca alasan penolakan
+                    setTimeout(() => {
+                        if (!document.body.contains(shutter)) return;
+                        shutter.classList.add('shutter-jammed');
+                        if (vaultTelemetry) vaultTelemetry.textContent = 'TERKUNCI // AKSES DITOLAK';
+                        SoundFX.play('shutter_jammed');
+                        triggerScreenFlash(reactorColor);
+
+                        setTimeout(() => {
+                            if (!document.body.contains(shutter)) return;
+                            shutter.classList.remove('shutter-jammed');
+                            shutter.classList.add('shutter-crack');
+                            if (vaultTelemetry) vaultTelemetry.textContent = 'OVERRIDE // MEMBUKA DETAIL';
+                            SoundFX.play('shutter_crack');
+
+                            setTimeout(() => {
+                                if (!document.body.contains(shutter)) return;
+                                shutter.classList.add('shutter-open');
+                                SoundFX.play('shutter_open');
+                            }, 750);
+                        }, 750);
+                    }, 600);
                 }
-            }, 500); // Jeda awal sebelum animasi dimulai
+            }, 400);
 
             // Animate hash
             animateHash('validation-hash');

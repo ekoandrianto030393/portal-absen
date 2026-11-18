@@ -1,0 +1,1460 @@
+/* =====================================================================
+   BANKING EXECUTIVE DESIGN SYSTEM v2.0
+   Terinspirasi portal perbankan korporat (Mandiri Kopra / DBS IDEAL /
+   BCA Bisnis / J.P. Morgan Access)
+   ---------------------------------------------------------------------
+   - Aktif saat <body data-theme="banking">.
+   - Terisolasi penuh di @media screen agar format cetak/PDF tetap asli.
+   - Seluruh warna tema lama (Emerald/Sapphire/Amethyst/Sunset/Midnight)
+     tetap berfungsi utuh melalui pemilih tema di header.
+   ===================================================================== */
+
+@media screen {
+
+body[data-theme="banking"] {
+    --primary-color: #1e4996;   /* Corporate Royal Blue */
+    --primary-dark:  #0a192f;   /* Institutional Deep Navy */
+    --accent-color:  #c59b27;   /* Champagne Gold (aksen terukur) */
+    --bg-color:      #f3f5f8;   /* Cool Platinum Canvas */
+    --text-main:     #0a192f;
+    --text-body:     #334155;
+    --border-color:  #dfe5ee;
+
+    --bk-navy-950: #061121;
+    --bk-navy-900: #0a192f;
+    --bk-navy-800: #0e2240;
+    --bk-navy-700: #16335e;
+    --bk-blue:     #1e4996;
+    --bk-blue-hov: #173a7a;
+    --bk-gold:     #c59b27;
+    --bk-line:     #dfe5ee;
+    --bk-line-2:   #cbd5e1;
+    --bk-muted:    #5b6b82;
+    --bk-surface:  #ffffff;
+    --bk-canvas:   #f3f5f8;
+    --bk-font-sans: 'Inter', 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+    --bk-font-mono: 'JetBrains Mono', 'Cascadia Mono', 'Consolas', ui-monospace, SFMono-Regular, monospace;
+
+    background-color: var(--bk-canvas) !important;
+    color: var(--text-body);
+    font-family: var(--bk-font-sans) !important;
+    font-feature-settings: "tnum" 1, "cv02" 1, "cv03" 1, "cv04" 1, "cv11" 1;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+}
+
+/* ---------- Tipografi Perbankan & Angka Tabular ---------- */
+body[data-theme="banking"] h1,
+body[data-theme="banking"] h2,
+body[data-theme="banking"] h3,
+body[data-theme="banking"] h4 {
+    font-family: var(--bk-font-sans) !important;
+    letter-spacing: -0.016em;
+}
+body[data-theme="banking"] .font-serif { font-family: var(--bk-font-sans) !important; }
+body[data-theme="banking"] .font-black { font-weight: 700 !important; }
+body[data-theme="banking"] .font-extrabold { font-weight: 600 !important; }
+body[data-theme="banking"] .page-header {
+    font-family: var(--bk-font-sans) !important;
+    text-transform: none !important;
+    font-weight: 700 !important;
+    letter-spacing: -0.018em !important;
+    color: var(--bk-navy-900) !important;
+}
+body[data-theme="banking"] .text-gradient { color: var(--bk-navy-900) !important; }
+body[data-theme="banking"] .font-mono,
+body[data-theme="banking"] #content-views-scroll table .font-mono,
+body[data-theme="banking"] #content-views-scroll td.font-mono {
+    font-family: var(--bk-font-mono) !important;
+    font-variant-numeric: tabular-nums !important;
+    font-feature-settings: "tnum" 1, "zero" 1;
+    letter-spacing: -0.015em;
+}
+body[data-theme="banking"] table,
+body[data-theme="banking"] thead th,
+body[data-theme="banking"] tbody td,
+body[data-theme="banking"] tfoot td,
+body[data-theme="banking"] #clock-time {
+    font-variant-numeric: tabular-nums !important;
+    font-feature-settings: "tnum" 1;
+}
+
+/* ---------- Hilangkan Efek Animasi Tidak Formal ---------- */
+body[data-theme="banking"] .animate-bounce,
+body[data-theme="banking"] .animate-ping { animation: none !important; }
+body[data-theme="banking"] .animate-ping { display: none !important; }
+body[data-theme="banking"] [class*="hover:-translate-y"]:hover,
+body[data-theme="banking"] [class*="hover:scale-"]:hover,
+body[data-theme="banking"] .card-academic:hover,
+body[data-theme="banking"] .nav-item:hover { transform: none !important; }
+body[data-theme="banking"] [class*="drop-shadow"] { filter: none !important; }
+body[data-theme="banking"] .btn-glow:hover { animation: none !important; }
+
+/* ---------- Scrollbar Bersih & Presisi ---------- */
+body[data-theme="banking"] ::-webkit-scrollbar { width: 8px !important; height: 8px !important; }
+body[data-theme="banking"] ::-webkit-scrollbar-thumb,
+body[data-theme="banking"] .table-scroll-pro::-webkit-scrollbar-thumb,
+body[data-theme="banking"] #env-table-container::-webkit-scrollbar-thumb,
+body[data-theme="banking"] #performance-table-scroll::-webkit-scrollbar-thumb,
+body[data-theme="banking"] #performance-cards-scroll::-webkit-scrollbar-thumb,
+body[data-theme="banking"] #akun-table-scroll::-webkit-scrollbar-thumb,
+body[data-theme="banking"] .custom-table-scroll::-webkit-scrollbar-thumb {
+    background: #b7c3d4 !important;
+    border-radius: 6px !important;
+    border: 2px solid #edf0f5 !important;
+}
+body[data-theme="banking"] ::-webkit-scrollbar-thumb:hover,
+body[data-theme="banking"] .table-scroll-pro::-webkit-scrollbar-thumb:hover,
+body[data-theme="banking"] #env-table-container::-webkit-scrollbar-thumb:hover,
+body[data-theme="banking"] #performance-table-scroll::-webkit-scrollbar-thumb:hover,
+body[data-theme="banking"] #performance-cards-scroll::-webkit-scrollbar-thumb:hover,
+body[data-theme="banking"] #akun-table-scroll::-webkit-scrollbar-thumb:hover,
+body[data-theme="banking"] .custom-table-scroll::-webkit-scrollbar-thumb:hover {
+    background: #8798b0 !important;
+}
+body[data-theme="banking"] ::-webkit-scrollbar-track,
+body[data-theme="banking"] .table-scroll-pro::-webkit-scrollbar-track,
+body[data-theme="banking"] #env-table-container::-webkit-scrollbar-track,
+body[data-theme="banking"] #performance-table-scroll::-webkit-scrollbar-track,
+body[data-theme="banking"] #performance-cards-scroll::-webkit-scrollbar-track,
+body[data-theme="banking"] #akun-table-scroll::-webkit-scrollbar-track,
+body[data-theme="banking"] .custom-table-scroll::-webkit-scrollbar-track {
+    background: #edf0f5 !important;
+}
+
+/* =====================================================================
+   LOGIN OVERLAY — Portal Eksekutif Navy + Garis Emas Tipis
+   ===================================================================== */
+body[data-theme="banking"] #login-overlay {
+    background: linear-gradient(145deg, #061121 0%, #0a192f 55%, #112a4f 100%) !important;
+    background-image:
+        linear-gradient(rgba(255, 255, 255, 0.024) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.024) 1px, transparent 1px),
+        linear-gradient(145deg, #061121 0%, #0a192f 55%, #112a4f 100%) !important;
+    background-size: 40px 40px, 40px 40px, 100% 100% !important;
+}
+body[data-theme="banking"] #login-overlay > .opacity-30 { display: none !important; }
+body[data-theme="banking"] #login-overlay > div.relative {
+    background: rgba(10, 25, 47, 0.94) !important;
+    border: 1px solid rgba(255, 255, 255, 0.14) !important;
+    border-radius: 14px !important;
+    box-shadow: inset 0 3px 0 var(--bk-gold), 0 24px 60px rgba(3, 10, 22, 0.55) !important;
+}
+body[data-theme="banking"] #login-overlay .bg-emerald-100 {
+    background: #ffffff !important;
+    border: 2px solid rgba(197, 155, 39, 0.65) !important;
+}
+body[data-theme="banking"] #login-subtitle { color: #cbd5e1 !important; }
+body[data-theme="banking"] #login-overlay label { color: #94a9c9 !important; letter-spacing: 0.08em; }
+body[data-theme="banking"] #login-overlay form i {
+    color: #93accf !important;
+    z-index: 2 !important;
+    pointer-events: none;
+}
+body[data-theme="banking"] #login-overlay input {
+    background: rgba(255, 255, 255, 0.07) !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    border-color: rgba(255, 255, 255, 0.18) !important;
+    border-radius: 10px !important;
+}
+body[data-theme="banking"] #login-overlay input:focus {
+    border-color: var(--bk-gold) !important;
+    --tw-ring-color: rgba(197, 155, 39, 0.28) !important;
+}
+body[data-theme="banking"] #btn-login-submit {
+    background: linear-gradient(180deg, #1e4996 0%, #153775 100%) !important;
+    border: 1px solid rgba(255, 255, 255, 0.15) !important;
+    box-shadow: 0 6px 18px rgba(10, 25, 50, 0.4) !important;
+    border-radius: 10px !important;
+    letter-spacing: 0.06em;
+}
+body[data-theme="banking"] #btn-login-submit:hover {
+    background: linear-gradient(180deg, #2558b3 0%, #19428c 100%) !important;
+}
+
+/* =====================================================================
+   SIDEBAR — Navigasi Korporat Navy Padat, Rapi & Bersih
+   ===================================================================== */
+body[data-theme="banking"] #sidebar.sidebar-patterned,
+body[data-theme="banking"] .sidebar-patterned {
+    background: linear-gradient(180deg, #0a192f 0%, #071324 100%) !important;
+    background-image: linear-gradient(180deg, #0a192f 0%, #071324 100%) !important;
+    border-right: 1px solid rgba(255, 255, 255, 0.07) !important;
+    box-shadow: 2px 0 10px rgba(6, 17, 33, 0.12) !important;
+}
+body[data-theme="banking"] #sidebar .pointer-events-none,
+body[data-theme="banking"] #sidebar .h-20 > div.absolute,
+body[data-theme="banking"] #sidebar > div:last-of-type > div.absolute {
+    display: none !important;
+}
+body[data-theme="banking"] #sidebar .h-20 {
+    height: 4rem !important;
+    background: rgba(4, 10, 22, 0.34) !important;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+    padding-left: 1.15rem !important;
+    padding-right: 1.15rem !important;
+}
+body[data-theme="banking"] #sidebar .h-20 > div:first-of-type:not(.absolute) {
+    width: 2.5rem !important;
+    height: 2.5rem !important;
+    border: 1px solid rgba(197, 155, 39, 0.6) !important;
+    box-shadow: none !important;
+    --tw-ring-shadow: 0 0 #0000 !important;
+    border-radius: 9px !important;
+}
+body[data-theme="banking"] #sidebar .dynamic-instansi-nama-prefix {
+    color: #ffffff !important;
+    font-weight: 700 !important;
+    letter-spacing: 0.05em !important;
+    font-size: 13.5px !important;
+}
+body[data-theme="banking"] #sidebar .dynamic-instansi-nama-suffix {
+    color: var(--bk-gold) !important;
+    font-weight: 600 !important;
+    font-size: 10px !important;
+    letter-spacing: 0.22em !important;
+}
+body[data-theme="banking"] #sidebar .h-20 span[class*="h-[1px]"] { background: rgba(255, 255, 255, 0.14) !important; }
+
+/* Accordion Menu Induk & Sub-Menu Korporat */
+body[data-theme="banking"] #sidebar nav {
+    padding-top: 0.85rem !important;
+    padding-bottom: 0.85rem !important;
+}
+body[data-theme="banking"] #sidebar nav > ul {
+    padding-left: 0.75rem !important;
+    padding-right: 0.75rem !important;
+}
+body[data-theme="banking"] #sidebar .nav-group {
+    margin-top: 0.25rem;
+}
+body[data-theme="banking"] #sidebar .nav-parent-btn {
+    text-transform: none !important;
+    letter-spacing: -0.005em !important;
+    font-size: 13px !important;
+    font-weight: 600 !important;
+    color: #c9d5e8 !important;
+    padding: 0.5rem 0.65rem !important;
+    border-radius: 6px !important;
+    border-left: 3px solid transparent;
+}
+body[data-theme="banking"] #sidebar .nav-parent-btn:hover {
+    background: rgba(255, 255, 255, 0.06) !important;
+    color: #ffffff !important;
+}
+body[data-theme="banking"] #sidebar .nav-parent-btn i:not(.nav-chevron) {
+    color: #849bc0 !important;
+    font-size: 13px !important;
+}
+body[data-theme="banking"] #sidebar .nav-group.has-active-child > .nav-parent-btn,
+body[data-theme="banking"] #sidebar .nav-group.is-open > .nav-parent-btn {
+    color: #ffffff !important;
+    background: rgba(255, 255, 255, 0.04) !important;
+}
+body[data-theme="banking"] #sidebar .nav-group.has-active-child > .nav-parent-btn i:not(.nav-chevron) {
+    color: var(--bk-gold) !important;
+}
+body[data-theme="banking"] #sidebar .nav-chevron {
+    color: #7b92b5 !important;
+    font-size: 10px !important;
+}
+body[data-theme="banking"] #sidebar .nav-submenu {
+    margin-left: 1.05rem !important;
+    padding-left: 0.6rem !important;
+    border-left: 1px solid rgba(255, 255, 255, 0.12) !important;
+    margin-top: 0.2rem !important;
+    margin-bottom: 0.35rem !important;
+}
+
+/* Item Menu Utama & Sub-Menu Sidebar */
+body[data-theme="banking"] .nav-item {
+    border: none !important;
+    border-left: 3px solid transparent !important;
+    background: transparent !important;
+    border-radius: 6px !important;
+    color: #b9c8de !important;
+    box-shadow: none !important;
+    padding: 0.45rem 0.65rem !important;
+    font-size: 12.75px !important;
+}
+body[data-theme="banking"] .nav-subitem {
+    padding: 0.4rem 0.6rem !important;
+    font-size: 12.5px !important;
+    border-left-width: 2px !important;
+}
+body[data-theme="banking"] .nav-item:hover {
+    background: rgba(255, 255, 255, 0.06) !important;
+    color: #ffffff !important;
+}
+body[data-theme="banking"] .nav-item i { color: #7e97bd !important; text-shadow: none !important; font-size: 12.5px !important; }
+body[data-theme="banking"] .nav-item:hover i { color: #ffffff !important; }
+body[data-theme="banking"] .nav-item.active {
+    background: rgba(255, 255, 255, 0.11) !important;
+    border: none !important;
+    border-left: 3px solid var(--bk-gold) !important;
+    box-shadow: none !important;
+    color: #ffffff !important;
+    font-weight: 600 !important;
+}
+body[data-theme="banking"] .nav-subitem.active {
+    border-left-width: 2px !important;
+}
+body[data-theme="banking"] .nav-item.active i { color: var(--bk-gold) !important; text-shadow: none !important; }
+body[data-theme="banking"] .nav-item.active::after { display: none !important; }
+
+body[data-theme="banking"] #sidebar-parent-jl-badge {
+    background: var(--bk-gold) !important;
+    color: #0a192f !important;
+}
+body[data-theme="banking"] #sidebar .nav-logout-btn {
+    color: #fda4af !important;
+    padding: 0.45rem 0.65rem !important;
+    font-size: 12.75px !important;
+}
+body[data-theme="banking"] #sidebar .nav-logout-btn:hover {
+    background: rgba(225, 29, 72, 0.18) !important;
+    color: #ffffff !important;
+}
+
+/* Badge Micro Tags di Sidebar */
+body[data-theme="banking"] #sidebar nav span[class*="text-[9px]"] {
+    background: rgba(255, 255, 255, 0.07) !important;
+    color: #9cb0cc !important;
+    border: 1px solid rgba(255, 255, 255, 0.10) !important;
+    font-weight: 600 !important;
+    letter-spacing: 0.04em;
+    border-radius: 4px !important;
+}
+body[data-theme="banking"] #sidebar-jadwal-libur-badge {
+    background: var(--bk-gold) !important;
+    color: #0a192f !important;
+}
+
+/* Footer Sidebar */
+body[data-theme="banking"] #sidebar > div:last-of-type {
+    padding: 0.75rem 1rem !important;
+    background: rgba(4, 10, 22, 0.36) !important;
+    border-top: 1px solid rgba(255, 255, 255, 0.08) !important;
+    box-shadow: none !important;
+}
+body[data-theme="banking"] #sidebar > div:last-of-type > div.inline-flex {
+    background: rgba(255, 255, 255, 0.06) !important;
+    border-color: rgba(255, 255, 255, 0.12) !important;
+}
+body[data-theme="banking"] #sidebar > div:last-of-type > div.inline-flex span:last-child { color: #9cb0cc !important; }
+body[data-theme="banking"] #sidebar > div:last-of-type .animate-pulse { animation: none !important; background-color: #22c55e !important; }
+body[data-theme="banking"] #sidebar > div:last-of-type .italic { font-style: normal !important; color: #e2e8f0 !important; font-weight: 600 !important; }
+body[data-theme="banking"] #sidebar > div:last-of-type p:last-child { color: #647b9e !important; }
+
+/* =====================================================================
+   HEADER ATAS & TICKER — Command Bar Korporat Putih + Strip Navy
+   ===================================================================== */
+body[data-theme="banking"] main > header {
+    height: 4rem !important;
+    background: #ffffff !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    border-bottom: 1px solid var(--bk-line) !important;
+    box-shadow: 0 1px 2px rgba(10, 25, 47, 0.04) !important;
+}
+body[data-theme="banking"] main > header .hidden.sm\:flex.flex-col.gap-1 { display: none !important; }
+body[data-theme="banking"] #btn-toggle-sidebar {
+    border-color: var(--bk-line-2) !important;
+    background: #f6f8fb !important;
+    border-radius: 8px !important;
+    padding: 0.5rem 0.6rem !important;
+}
+body[data-theme="banking"] #btn-toggle-sidebar:hover {
+    background: #eef3fa !important;
+    border-color: var(--bk-blue) !important;
+}
+body[data-theme="banking"] #btn-toggle-sidebar:hover i { color: var(--bk-blue) !important; }
+body[data-theme="banking"] #page-breadcrumb {
+    font-size: 10px !important;
+    font-weight: 600 !important;
+    letter-spacing: 0.055em !important;
+    color: var(--bk-muted) !important;
+    margin-bottom: 1px;
+}
+body[data-theme="banking"] #page-breadcrumb > span:last-child {
+    color: var(--bk-blue) !important;
+}
+body[data-theme="banking"] #page-title { font-size: 16.5px !important; color: var(--bk-navy-900) !important; }
+body[data-theme="banking"] main > header p.tracking-widest {
+    color: var(--bk-muted) !important;
+    letter-spacing: 0.07em !important;
+}
+
+/* Dropdown Portal & Modul Terhubung di Header */
+body[data-theme="banking"] #btn-header-apps {
+    background: #ffffff !important;
+    color: var(--bk-navy-800) !important;
+    border: 1px solid var(--bk-line-2) !important;
+    border-radius: 7px !important;
+    font-weight: 600 !important;
+    box-shadow: none !important;
+}
+body[data-theme="banking"] #btn-header-apps:hover,
+body[data-theme="banking"] #btn-header-apps[aria-expanded="true"] {
+    background: #f0f5fc !important;
+    border-color: var(--bk-blue) !important;
+    color: var(--bk-navy-900) !important;
+}
+body[data-theme="banking"] #btn-header-apps i:first-child { color: var(--bk-blue) !important; }
+body[data-theme="banking"] #header-app-menu {
+    border: 1px solid var(--bk-line-2) !important;
+    border-radius: 10px !important;
+    box-shadow: 0 12px 28px -6px rgba(10, 25, 47, 0.16) !important;
+}
+body[data-theme="banking"] #header-app-menu a:hover { background: #f3f7fc !important; }
+body[data-theme="banking"] #header-app-menu a span.w-7 {
+    background: #eef3fa !important;
+    color: var(--bk-blue) !important;
+}
+body[data-theme="banking"] #header-app-menu a:hover span.w-7 {
+    background: var(--bk-blue) !important;
+    color: #ffffff !important;
+}
+
+/* Search Command Palette Button */
+body[data-theme="banking"] main > header button[onclick="openCommandPalette()"] {
+    background: #f3f5f8 !important;
+    border: 1px solid var(--bk-line-2) !important;
+    box-shadow: none !important;
+    border-radius: 8px !important;
+}
+body[data-theme="banking"] main > header button[onclick="openCommandPalette()"]:hover {
+    background: #eaeff7 !important;
+    border-color: var(--bk-blue) !important;
+}
+body[data-theme="banking"] main > header button[onclick="openCommandPalette()"] i { color: var(--bk-blue) !important; }
+
+/* Kotak Status & Jam Digital */
+body[data-theme="banking"] main > header [class*="from-emerald-50"] {
+    background: #f6f8fb !important;
+    background-image: none !important;
+    border: 1px solid var(--bk-line) !important;
+    box-shadow: none !important;
+    border-radius: 8px !important;
+}
+body[data-theme="banking"] #clock-time { color: var(--bk-navy-900) !important; font-weight: 700 !important; font-size: 16px !important; }
+body[data-theme="banking"] #clock-time span { color: var(--bk-muted) !important; animation: none !important; }
+body[data-theme="banking"] main > header .text-emerald-600 { color: #15693b !important; }
+
+/* Ticker Operational Strip (Tipis & Berwibawa + Density Toggle) */
+body[data-theme="banking"] main > header + div {
+    background: #0d1f3a !important;
+    background-image: none !important;
+    padding-top: 0.3rem !important;
+    padding-bottom: 0.3rem !important;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+}
+body[data-theme="banking"] main > header + div > div:first-child > span:first-child {
+    background: rgba(197, 155, 39, 0.14) !important;
+    border-color: rgba(197, 155, 39, 0.38) !important;
+    color: #e8cf79 !important;
+    font-size: 10px !important;
+    letter-spacing: 0.06em !important;
+}
+body[data-theme="banking"] #ticker-attendance-rate { color: #6ee7b7 !important; }
+body[data-theme="banking"] #table-density-switch {
+    background: rgba(255, 255, 255, 0.07) !important;
+    border-color: rgba(255, 255, 255, 0.15) !important;
+    border-radius: 6px !important;
+}
+body[data-theme="banking"] #table-density-switch button.is-active {
+    background: var(--bk-gold) !important;
+    color: #061121 !important;
+    font-weight: 700 !important;
+}
+body[data-theme="banking"] main > header + div button[onclick="openCommandPalette()"] {
+    background: rgba(255, 255, 255, 0.08) !important;
+    border-color: rgba(255, 255, 255, 0.18) !important;
+    color: #dbe5f5 !important;
+}
+body[data-theme="banking"] main > header + div button[onclick="openCommandPalette()"]:hover {
+    background: rgba(255, 255, 255, 0.16) !important;
+    color: #ffffff !important;
+}
+
+/* =====================================================================
+   AREA KONTEN UTAMA & KARTU
+   ===================================================================== */
+body[data-theme="banking"] #content-views-scroll {
+    background: var(--bk-canvas) !important;
+    background-image: none !important;
+    padding: 1.25rem 1.5rem !important;
+}
+body[data-theme="banking"] .card-academic {
+    background: #ffffff !important;
+    border: 1px solid var(--bk-line) !important;
+    border-top: 1px solid var(--bk-line) !important;
+    border-radius: 10px !important;
+    box-shadow: 0 1px 2px rgba(10, 25, 47, 0.04) !important;
+}
+body[data-theme="banking"] .card-academic::before { display: none !important; }
+body[data-theme="banking"] .card-academic:hover { box-shadow: 0 3px 10px rgba(10, 25, 47, 0.06) !important; }
+body[data-theme="banking"] #content-views-scroll .rounded-2xl { border-radius: 10px !important; }
+body[data-theme="banking"] #content-views-scroll [class*="shadow-xl"],
+body[data-theme="banking"] #content-views-scroll [class*="shadow-lg"] {
+    box-shadow: 0 1px 3px rgba(10, 25, 47, 0.05), 0 1px 2px rgba(10, 25, 47, 0.03) !important;
+}
+
+/* ---------- Overview: 5x2 Quick Action Command Grid (Bisa Dilipat) ---------- */
+body[data-theme="banking"] #overview-quick-actions {
+    background: #ffffff !important;
+    border: 1px solid var(--bk-line) !important;
+    border-radius: 10px !important;
+    padding: 0.9rem 1.15rem !important;
+    box-shadow: 0 1px 2px rgba(10, 25, 47, 0.04) !important;
+}
+body[data-theme="banking"] #overview-quick-actions.is-collapsed {
+    padding: 0.65rem 1.15rem !important;
+}
+body[data-theme="banking"] #overview-quick-actions.is-collapsed #overview-quick-actions-grid {
+    display: none !important;
+}
+body[data-theme="banking"] #btn-toggle-quick-actions {
+    background: #f6f8fb !important;
+    border-color: var(--bk-line-2) !important;
+    color: var(--bk-navy-800) !important;
+    border-radius: 7px !important;
+}
+body[data-theme="banking"] #btn-toggle-quick-actions:hover {
+    background: #eef3fa !important;
+    border-color: var(--bk-blue) !important;
+    color: var(--bk-blue) !important;
+}
+body[data-theme="banking"] #overview-quick-actions > div:first-child > div > div.w-9 {
+    background: var(--bk-navy-900) !important;
+    background-image: none !important;
+    box-shadow: none !important;
+    border-radius: 8px !important;
+}
+body[data-theme="banking"] #overview-quick-actions-grid {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 0.5rem !important;
+}
+@media (min-width: 768px) {
+    body[data-theme="banking"] #overview-quick-actions-grid {
+        grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+    }
+}
+body[data-theme="banking"] #overview-quick-actions-grid > a,
+body[data-theme="banking"] #overview-quick-actions-grid > button {
+    background: #fafbfd !important;
+    background-image: none !important;
+    color: var(--bk-navy-800) !important;
+    border: 1px solid var(--bk-line) !important;
+    box-shadow: none !important;
+    border-radius: 8px !important;
+    padding: 0.5rem 0.65rem !important;
+    font-size: 11.5px !important;
+    font-weight: 600 !important;
+    justify-content: flex-start !important;
+    min-width: 0 !important;
+    width: 100% !important;
+}
+body[data-theme="banking"] #overview-quick-actions-grid > a i,
+body[data-theme="banking"] #overview-quick-actions-grid > button i {
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    background: #eef3fa;
+    color: var(--bk-blue) !important;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+    flex-shrink: 0;
+}
+body[data-theme="banking"] #overview-quick-actions-grid > a:hover,
+body[data-theme="banking"] #overview-quick-actions-grid > button:hover {
+    background: #f0f5fc !important;
+    border-color: var(--bk-blue) !important;
+    color: var(--bk-navy-900) !important;
+}
+body[data-theme="banking"] #overview-quick-actions-grid > a:hover i,
+body[data-theme="banking"] #overview-quick-actions-grid > button:hover i {
+    background: var(--bk-blue);
+    color: #ffffff !important;
+}
+body[data-theme="banking"] #overview-jl-badge {
+    margin-left: auto !important;
+    background: #fef3c7 !important;
+    color: #92400e !important;
+    border: 1px solid #f59e0b !important;
+}
+
+/* ---------- Kartu KPI Overview (.stat-card-pattern.relative) ---------- */
+body[data-theme="banking"] .stat-card-pattern.relative {
+    background: #ffffff !important;
+    background-image: none !important;
+    color: var(--text-main) !important;
+    border: 1px solid var(--bk-line) !important;
+    border-left: 4px solid var(--bk-blue) !important;
+    border-radius: 10px !important;
+    padding: 1.1rem 1.25rem !important;
+    box-shadow: 0 1px 2px rgba(10, 25, 47, 0.04) !important;
+}
+body[data-theme="banking"] .stat-card-pattern.relative:hover {
+    box-shadow: 0 4px 12px rgba(10, 25, 47, 0.07) !important;
+    border-color: var(--bk-line-2) !important;
+}
+body[data-theme="banking"] .stat-card-pattern.relative > .absolute { display: none !important; }
+body[data-theme="banking"] .stat-card-pattern.relative[class*="from-blue-"]    { border-left-color: #1e4996 !important; }
+body[data-theme="banking"] .stat-card-pattern.relative[class*="from-emerald-"] { border-left-color: #15693b !important; }
+body[data-theme="banking"] .stat-card-pattern.relative[class*="from-amber-"]   { border-left-color: #b45309 !important; }
+body[data-theme="banking"] .stat-card-pattern.relative[class*="from-rose-"]    { border-left-color: #9b1c1c !important; }
+body[data-theme="banking"] .stat-card-pattern.relative[class*="from-violet-"]  { border-left-color: #43389c !important; }
+body[data-theme="banking"] .stat-card-pattern.relative[class*="from-cyan-"]    { border-left-color: #0369a1 !important; }
+body[data-theme="banking"] .stat-card-pattern.relative[class*="from-fuchsia-"] { border-left-color: #334155 !important; }
+body[data-theme="banking"] .stat-card-pattern.relative[class*="from-teal-"]    { border-left-color: #0f766e !important; }
+
+body[data-theme="banking"] .stat-card-pattern.relative span,
+body[data-theme="banking"] .stat-card-pattern.relative p { color: var(--bk-muted) !important; }
+body[data-theme="banking"] .stat-card-pattern.relative [class*="text-3xl"],
+body[data-theme="banking"] .stat-card-pattern.relative [class*="text-2xl"] {
+    color: var(--bk-navy-900) !important;
+    font-weight: 700 !important;
+    letter-spacing: -0.025em !important;
+}
+body[data-theme="banking"] .stat-card-pattern.relative [class*="tracking-widest"] {
+    letter-spacing: 0.06em !important;
+    font-weight: 600 !important;
+}
+body[data-theme="banking"] .stat-card-pattern.relative [class*="bg-white/"] {
+    background: #eef3fa !important;
+    color: var(--bk-navy-800) !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+    border-radius: 8px !important;
+}
+body[data-theme="banking"] .stat-card-pattern.relative i { color: var(--bk-blue) !important; }
+body[data-theme="banking"] .stat-card-pattern.relative[class*="from-emerald-"] i { color: #15693b !important; }
+body[data-theme="banking"] .stat-card-pattern.relative[class*="from-amber-"] i   { color: #b45309 !important; }
+body[data-theme="banking"] .stat-card-pattern.relative[class*="from-rose-"] i    { color: #9b1c1c !important; }
+body[data-theme="banking"] .stat-card-pattern.relative[class*="from-violet-"] i  { color: #43389c !important; }
+body[data-theme="banking"] .stat-card-pattern.relative[class*="from-cyan-"] i    { color: #0369a1 !important; }
+body[data-theme="banking"] .stat-card-pattern.relative[class*="from-fuchsia-"] i { color: #334155 !important; }
+body[data-theme="banking"] .stat-card-pattern.relative[class*="from-teal-"] i    { color: #0f766e !important; }
+
+body[data-theme="banking"] .stat-card-pattern.relative [class*="bg-black/"] { background: #e8edf4 !important; }
+body[data-theme="banking"] #stat-rate-bar { background: var(--bk-blue) !important; }
+body[data-theme="banking"] #stat-rate-label { color: var(--bk-blue) !important; }
+body[data-theme="banking"] #stat-leave-breakdown span {
+    background: #eef3fa !important;
+    color: var(--bk-navy-800) !important;
+    border: 1px solid #d5e0f0;
+}
+body[data-theme="banking"] .stat-card-pattern.relative button { color: var(--bk-blue) !important; }
+
+/* ---------- Overview Widget Cards (Log, Top 5, Jabatan) ---------- */
+body[data-theme="banking"] #recent-activity-list > div,
+body[data-theme="banking"] #overview-top-early-list > div,
+body[data-theme="banking"] #overview-jabatan-list > div {
+    background: #f8fafc !important;
+    border: 1px solid #e6ecf4 !important;
+    border-radius: 8px !important;
+    box-shadow: none !important;
+    padding: 0.65rem 0.75rem !important;
+}
+body[data-theme="banking"] #recent-activity-list > div:hover,
+body[data-theme="banking"] #overview-top-early-list > div:hover {
+    background: #f0f5fc !important;
+    border-color: #bfd0e6 !important;
+}
+body[data-theme="banking"] #recent-activity-list > div > div:first-child {
+    width: 2.15rem !important;
+    height: 2.15rem !important;
+    background: #eef3fa !important;
+    background-image: none !important;
+    color: var(--bk-navy-900) !important;
+    border: 1px solid #d2ddec !important;
+    box-shadow: none !important;
+    border-radius: 7px !important;
+}
+body[data-theme="banking"] #recent-activity-list > div:hover p.font-bold { color: var(--bk-blue) !important; }
+
+body[data-theme="banking"] #overview-top-early-list > div > div:first-child > div:first-child {
+    background: var(--bk-navy-800) !important;
+    background-image: none !important;
+    color: #ffffff !important;
+    box-shadow: none !important;
+}
+body[data-theme="banking"] #overview-top-early-list > div:first-child > div:first-child > div:first-child {
+    background: var(--bk-navy-900) !important;
+    color: #f3d778 !important;
+    border: 1px solid var(--bk-gold) !important;
+}
+body[data-theme="banking"] #overview-jabatan-list div[class*="bg-gradient-to-r"] {
+    background: var(--bk-blue) !important;
+    background-image: none !important;
+}
+body[data-theme="banking"] #overview-bottom-grid button[onclick^="switchTab"],
+body[data-theme="banking"] #overview-charts-grid button[onclick^="switchTab"] {
+    color: var(--bk-blue) !important;
+}
+body[data-theme="banking"] #overview-bottom-grid .card-academic > div:first-child .w-8 {
+    background: #eef3fa !important;
+    color: var(--bk-blue) !important;
+}
+
+/* =====================================================================
+   COMPACT ACTION BANNER & HEADER BAR UNTUK HALAMAN SEKUNDER
+   ===================================================================== */
+body[data-theme="banking"] #content-views-scroll > div > .stat-card-pattern:not(.relative),
+body[data-theme="banking"] #view-jadwal-libur > div:first-child,
+body[data-theme="banking"] #view-environment > div:first-child {
+    background: linear-gradient(120deg, #0a192f 0%, #102a4f 100%) !important;
+    background-image: linear-gradient(120deg, #0a192f 0%, #102a4f 100%) !important;
+    border: 1px solid #0a192f !important;
+    border-bottom: 2px solid var(--bk-gold) !important;
+    border-radius: 10px !important;
+    padding: 0.7rem 1.15rem !important;
+    box-shadow: 0 2px 6px rgba(10, 25, 47, 0.12) !important;
+}
+body[data-theme="banking"] #content-views-scroll > div > .stat-card-pattern:not(.relative) h1,
+body[data-theme="banking"] #content-views-scroll > div > .stat-card-pattern:not(.relative) h2,
+body[data-theme="banking"] #content-views-scroll > div > .stat-card-pattern:not(.relative) h3,
+body[data-theme="banking"] #view-jadwal-libur > div:first-child h3,
+body[data-theme="banking"] #view-environment > div:first-child h2 {
+    color: #ffffff !important;
+    font-size: 15.5px !important;
+    line-height: 1.25 !important;
+    margin-top: 2px !important;
+}
+body[data-theme="banking"] #content-views-scroll > div > .stat-card-pattern:not(.relative) p,
+body[data-theme="banking"] #view-jadwal-libur > div:first-child p,
+body[data-theme="banking"] #view-environment > div:first-child .text-slate-300 {
+    color: #cbd5e1 !important;
+    font-size: 11.5px !important;
+    line-height: 1.35 !important;
+    margin-top: 2px !important;
+}
+body[data-theme="banking"] #content-views-scroll > div > .stat-card-pattern:not(.relative) > div:first-child > div.w-14,
+body[data-theme="banking"] #view-environment > div:first-child .w-8 {
+    width: 2.5rem !important;
+    height: 2.5rem !important;
+    font-size: 1rem !important;
+    border-radius: 8px !important;
+    background: rgba(255, 255, 255, 0.08) !important;
+    border-color: rgba(255, 255, 255, 0.16) !important;
+    box-shadow: none !important;
+}
+body[data-theme="banking"] #content-views-scroll > div > .stat-card-pattern:not(.relative) span.rounded-full,
+body[data-theme="banking"] #view-jadwal-libur > div:first-child span.rounded-full,
+body[data-theme="banking"] #view-environment > div:first-child span.rounded-full {
+    background: rgba(197, 155, 39, 0.14) !important;
+    border: 1px solid rgba(197, 155, 39, 0.35) !important;
+    color: #f3d778 !important;
+    font-size: 9.5px !important;
+    padding: 1px 7px !important;
+}
+body[data-theme="banking"] #content-views-scroll > div > .stat-card-pattern:not(.relative) code,
+body[data-theme="banking"] #view-environment > div:first-child span.font-mono {
+    color: #e8cf79 !important;
+}
+/* Tombol Aksi di dalam Banner Navy */
+body[data-theme="banking"] #view-shifts > div:first-child button.bg-emerald-500,
+body[data-theme="banking"] #view-payroll > div:first-child button.bg-amber-500,
+body[data-theme="banking"] #view-environment #btn-env-save,
+body[data-theme="banking"] #view-jadwal-libur > div:first-child button[onclick="loadJadwalLiburRequests()"] {
+    background: #ffffff !important;
+    background-image: none !important;
+    color: var(--bk-navy-900) !important;
+    border: 1px solid #ffffff !important;
+    border-radius: 7px !important;
+    font-weight: 700 !important;
+    box-shadow: none !important;
+}
+body[data-theme="banking"] #view-shifts > div:first-child button.bg-emerald-500:hover,
+body[data-theme="banking"] #view-payroll > div:first-child button.bg-amber-500:hover,
+body[data-theme="banking"] #view-environment #btn-env-save:hover,
+body[data-theme="banking"] #view-jadwal-libur > div:first-child button[onclick="loadJadwalLiburRequests()"]:hover {
+    background: #eef3fa !important;
+}
+
+/* Header Card Bar di Atas Tabel (Putih Bersih -> Serasi dengan thead #f1f4f9) */
+body[data-theme="banking"] #performance-table-container > div:first-child,
+body[data-theme="banking"] #employees-table-container > div:first-child,
+body[data-theme="banking"] #view-scan-portal .card-academic > div.bg-slate-900,
+body[data-theme="banking"] #view-analytics .card-academic > div.text-white[class*="bg-gradient-to-"] {
+    background: #ffffff !important;
+    background-image: none !important;
+    color: var(--bk-navy-900) !important;
+    border-bottom: 1px solid var(--bk-line) !important;
+    padding: 0.85rem 1.25rem !important;
+}
+body[data-theme="banking"] #performance-table-container > div:first-child h3,
+body[data-theme="banking"] #employees-table-container > div:first-child h3,
+body[data-theme="banking"] #view-scan-portal .card-academic > div.bg-slate-900 h3,
+body[data-theme="banking"] #view-analytics .card-academic > div.text-white[class*="bg-gradient-to-"] h3 {
+    color: var(--bk-navy-900) !important;
+}
+body[data-theme="banking"] #performance-table-container > div:first-child i,
+body[data-theme="banking"] #employees-table-container > div:first-child i,
+body[data-theme="banking"] #view-scan-portal .card-academic > div.bg-slate-900 i,
+body[data-theme="banking"] #view-analytics .card-academic > div.text-white[class*="bg-gradient-to-"] i {
+    color: var(--bk-blue) !important;
+}
+body[data-theme="banking"] #view-scan-portal .card-academic > div.bg-slate-900 code {
+    color: var(--bk-blue) !important;
+    background: #eef3fa;
+    padding: 1px 5px;
+    border-radius: 4px;
+}
+body[data-theme="banking"] #performance-table-container > div:first-child > span,
+body[data-theme="banking"] #employees-table-container > div:first-child > span,
+body[data-theme="banking"] #view-scan-portal .card-academic > div.bg-slate-900 > span,
+body[data-theme="banking"] #view-analytics .card-academic > div.text-white[class*="bg-gradient-to-"] > span {
+    background: #eef3fa !important;
+    color: var(--bk-navy-800) !important;
+    border-color: #d2ddec !important;
+}
+
+/* ---------- Kartu Statistik Ringkasan di Halaman Sekunder ---------- */
+body[data-theme="banking"] #view-jadwal-libur > div:nth-child(2) > div,
+body[data-theme="banking"] #view-catatan > div:nth-child(2) > div,
+body[data-theme="banking"] #view-scan-portal > div:nth-child(2) > div.card-academic,
+body[data-theme="banking"] #view-analytics > div:nth-child(2) > div.card-academic,
+body[data-theme="banking"] #view-shifts > div:nth-child(2) > div.card-academic,
+body[data-theme="banking"] #view-payroll > div:nth-child(2) > div.card-academic {
+    background: #ffffff !important;
+    background-image: none !important;
+    border: 1px solid var(--bk-line) !important;
+    border-top: 1px solid var(--bk-line) !important;
+    border-left: 4px solid var(--bk-blue) !important;
+    border-radius: 10px !important;
+    box-shadow: 0 1px 2px rgba(10, 25, 47, 0.04) !important;
+}
+body[data-theme="banking"] #view-jadwal-libur > div:nth-child(2) > div:nth-child(1) { border-left-color: #b45309 !important; }
+body[data-theme="banking"] #view-jadwal-libur > div:nth-child(2) > div:nth-child(2) { border-left-color: #0369a1 !important; }
+body[data-theme="banking"] #view-jadwal-libur > div:nth-child(2) > div:nth-child(3) { border-left-color: #1e4996 !important; }
+body[data-theme="banking"] #view-jadwal-libur > div:nth-child(2) > div:nth-child(4) { border-left-color: #15693b !important; }
+
+body[data-theme="banking"] #view-catatan > div:nth-child(2) > div:nth-child(1) { border-left-color: #1e4996 !important; }
+body[data-theme="banking"] #view-catatan > div:nth-child(2) > div:nth-child(2) { border-left-color: #15693b !important; }
+body[data-theme="banking"] #view-catatan > div:nth-child(2) > div:nth-child(3) { border-left-color: #b45309 !important; }
+body[data-theme="banking"] #view-catatan > div:nth-child(2) > div:nth-child(4) { border-left-color: #43389c !important; }
+
+body[data-theme="banking"] #view-analytics > div:nth-child(2) > div:nth-child(1) { border-left-color: var(--bk-gold) !important; }
+body[data-theme="banking"] #view-analytics > div:nth-child(2) > div:nth-child(2) { border-left-color: #15693b !important; }
+body[data-theme="banking"] #view-analytics > div:nth-child(2) > div:nth-child(3) { border-left-color: #1e4996 !important; }
+body[data-theme="banking"] #view-analytics > div:nth-child(2) > div:nth-child(4) { border-left-color: #9b1c1c !important; }
+
+body[data-theme="banking"] #view-shifts > div:nth-child(2) > div:nth-child(1) { border-left-color: #15693b !important; }
+body[data-theme="banking"] #view-shifts > div:nth-child(2) > div:nth-child(2) { border-left-color: #1e4996 !important; }
+body[data-theme="banking"] #view-shifts > div:nth-child(2) > div:nth-child(3) { border-left-color: #43389c !important; }
+body[data-theme="banking"] #view-shifts > div:nth-child(2) > div:nth-child(4) { border-left-color: #b45309 !important; }
+
+body[data-theme="banking"] #view-payroll > div:nth-child(2) > div:nth-child(1) { border-left-color: #0a192f !important; }
+body[data-theme="banking"] #view-payroll > div:nth-child(2) > div:nth-child(2) { border-left-color: #1e4996 !important; }
+body[data-theme="banking"] #view-payroll > div:nth-child(2) > div:nth-child(3) { border-left-color: #9b1c1c !important; }
+body[data-theme="banking"] #view-payroll > div:nth-child(2) > div:nth-child(4) { border-left-color: #15693b !important; }
+
+body[data-theme="banking"] #view-jadwal-libur > div:nth-child(2) .w-8,
+body[data-theme="banking"] #view-catatan > div:nth-child(2) .w-10,
+body[data-theme="banking"] #view-scan-portal > div:nth-child(2) .w-11 {
+    background: #eef3fa !important;
+    color: var(--bk-navy-800) !important;
+}
+body[data-theme="banking"] #jl-stat-pending,
+body[data-theme="banking"] #jl-stat-libur,
+body[data-theme="banking"] #jl-stat-dl,
+body[data-theme="banking"] #jl-stat-processed,
+body[data-theme="banking"] #catatan-stat-total,
+body[data-theme="banking"] #catatan-stat-masuk-pulang,
+body[data-theme="banking"] #catatan-stat-keluar-kembali,
+body[data-theme="banking"] #catatan-stat-lainnya,
+body[data-theme="banking"] #payroll-total-base,
+body[data-theme="banking"] #payroll-total-allowance,
+body[data-theme="banking"] #payroll-total-net,
+body[data-theme="banking"] #analytic-top1-name,
+body[data-theme="banking"] #analytic-avg-score,
+body[data-theme="banking"] #analytic-zero-alpa {
+    color: var(--bk-navy-900) !important;
+}
+body[data-theme="banking"] #payroll-total-deduction,
+body[data-theme="banking"] #analytic-total-late-min { color: #9b1c1c !important; }
+body[data-theme="banking"] #payroll-total-base,
+body[data-theme="banking"] #payroll-total-allowance,
+body[data-theme="banking"] #payroll-total-deduction,
+body[data-theme="banking"] #payroll-total-net {
+    font-family: var(--bk-font-mono) !important;
+    font-variant-numeric: tabular-nums !important;
+    font-size: 19px !important;
+    letter-spacing: -0.025em !important;
+}
+body[data-theme="banking"] #view-payroll > div:nth-child(2) > div:nth-child(4) {
+    background: #f5f9fe !important;
+}
+body[data-theme="banking"] #view-settings .settings-section-badge {
+    background: var(--bk-navy-900) !important;
+    color: #f3d778 !important;
+    border: 1px solid rgba(197, 155, 39, 0.45);
+}
+
+/* ---------- Modul Analytics Leaderboard (#analytics-top-list / bottom-list) ---------- */
+body[data-theme="banking"] #analytics-top-list > div,
+body[data-theme="banking"] #analytics-bottom-list > div {
+    background: #f8fafc !important;
+    border: 1px solid #e2e8f0 !important;
+    border-radius: 8px !important;
+}
+body[data-theme="banking"] #analytics-top-list > div:hover,
+body[data-theme="banking"] #analytics-bottom-list > div:hover {
+    background: #f0f5fc !important;
+    border-color: #bfd0e6 !important;
+}
+body[data-theme="banking"] #analytics-top-list > div span:first-child {
+    background: #eef3fa !important;
+    color: var(--bk-navy-900) !important;
+}
+body[data-theme="banking"] #analytics-top-list > div:first-child span:first-child {
+    background: var(--bk-navy-900) !important;
+    color: #f3d778 !important;
+    border: 1px solid var(--bk-gold) !important;
+}
+body[data-theme="banking"] #analytics-top-list > div > div:last-child span {
+    background: #eff5ff !important;
+    color: var(--bk-blue) !important;
+    border: 1px solid #c2d6f8 !important;
+    border-radius: 6px !important;
+}
+body[data-theme="banking"] #analytics-bottom-list > div > div:last-child span {
+    background: #fef2f2 !important;
+    color: #9b1c1c !important;
+    border: 1px solid #f6c4c4 !important;
+    border-radius: 6px !important;
+}
+
+/* ---------- Modul Broadcast & Kesehatan Sistem ---------- */
+body[data-theme="banking"] #view-broadcast .grid > .card-academic:nth-child(2) .bg-emerald-50 {
+    background: #f8fafc !important;
+    border-color: var(--bk-line) !important;
+    border-left: 4px solid #15693b !important;
+}
+body[data-theme="banking"] #view-broadcast .grid > .card-academic:nth-child(2) .bg-blue-50 {
+    background: #f8fafc !important;
+    border-color: var(--bk-line) !important;
+    border-left: 4px solid var(--bk-blue) !important;
+}
+body[data-theme="banking"] #enterprise-audit-log > div,
+body[data-theme="banking"] #broadcast-history-list > div {
+    background: #f8fafc !important;
+    border-color: #e2e8f0 !important;
+    border-radius: 8px !important;
+}
+body[data-theme="banking"] #enterprise-audit-log span.rounded-full { background-color: var(--bk-blue) !important; }
+
+/* ---------- Tombol Primer, Segmented Tabs & Filter ---------- */
+body[data-theme="banking"] #content-views-scroll button[class*="bg-gradient-to-"],
+body[data-theme="banking"] #content-views-scroll a[class*="bg-gradient-to-"] {
+    background: var(--bk-navy-800) !important;
+    background-image: none !important;
+    color: #ffffff !important;
+    border: 1px solid var(--bk-navy-800) !important;
+    box-shadow: none !important;
+    border-radius: 8px !important;
+    font-weight: 600 !important;
+}
+body[data-theme="banking"] #content-views-scroll button[class*="bg-gradient-to-"]:hover,
+body[data-theme="banking"] #content-views-scroll a[class*="bg-gradient-to-"]:hover {
+    background: var(--bk-blue) !important;
+    border-color: var(--bk-blue) !important;
+}
+body[data-theme="banking"] #content-views-scroll button[class*="bg-gradient-to-"] i,
+body[data-theme="banking"] #content-views-scroll a[class*="bg-gradient-to-"] i { color: #dbe5f5 !important; }
+
+body[data-theme="banking"] #content-views-scroll button.bg-emerald-600,
+body[data-theme="banking"] #content-views-scroll button.bg-emerald-700,
+body[data-theme="banking"] #content-views-scroll button.bg-teal-600 {
+    background-color: var(--bk-navy-800) !important;
+    border-color: var(--bk-navy-800) !important;
+    color: #ffffff !important;
+}
+body[data-theme="banking"] #content-views-scroll button.bg-emerald-600:hover,
+body[data-theme="banking"] #content-views-scroll button.bg-emerald-700:hover,
+body[data-theme="banking"] #content-views-scroll button.bg-teal-600:hover {
+    background-color: var(--bk-blue) !important;
+}
+body[data-theme="banking"] #view-performance button.text-emerald-800,
+body[data-theme="banking"] #view-performance button.text-emerald-700,
+body[data-theme="banking"] #view-employees button.text-emerald-700 {
+    color: var(--bk-navy-900) !important;
+}
+body[data-theme="banking"] #view-monthly button,
+body[data-theme="banking"] #view-view-db-monthly button {
+    border-radius: 7px !important;
+    box-shadow: none !important;
+}
+body[data-theme="banking"] #view-monthly button.bg-slate-800,
+body[data-theme="banking"] #view-view-db-monthly button.bg-slate-800 {
+    background-color: var(--bk-navy-800) !important;
+    border-color: var(--bk-navy-800) !important;
+    color: #ffffff !important;
+}
+body[data-theme="banking"] #view-monthly button.bg-slate-800:hover,
+body[data-theme="banking"] #view-view-db-monthly button.bg-slate-800:hover {
+    background-color: var(--bk-blue) !important;
+    border-color: var(--bk-blue) !important;
+}
+body[data-theme="banking"] #view-monthly button.bg-emerald-700 {
+    background-color: #ffffff !important;
+    color: #15693b !important;
+    border: 1px solid #b5dcc4 !important;
+}
+body[data-theme="banking"] #view-monthly button.bg-emerald-700:hover {
+    background-color: #eef9f2 !important;
+    border-color: #15693b !important;
+}
+body[data-theme="banking"] #view-monthly button.bg-red-600,
+body[data-theme="banking"] #view-view-db-monthly button.bg-red-600 {
+    background-color: #ffffff !important;
+    color: #9b1c1c !important;
+    border: 1px solid #f0bcbc !important;
+}
+body[data-theme="banking"] #view-monthly button.bg-red-600:hover,
+body[data-theme="banking"] #view-view-db-monthly button.bg-red-600:hover {
+    background-color: #fef2f2 !important;
+    border-color: #9b1c1c !important;
+}
+
+/* Kontrol Produktivitas Tabel: Density Compact, Search Clear (x) & Row Counter */
+body[data-theme="banking"][data-table-density="compact"] #content-views-scroll thead th,
+body[data-theme="banking"][data-table-density="compact"] .table-head-pro th {
+    padding-top: 7px !important;
+    padding-bottom: 7px !important;
+    font-size: 10.5px !important;
+}
+body[data-theme="banking"][data-table-density="compact"] #content-views-scroll tbody td,
+body[data-theme="banking"][data-table-density="compact"] .table-pro-body td {
+    padding-top: 5.5px !important;
+    padding-bottom: 5.5px !important;
+    font-size: 12px !important;
+    line-height: 1.32 !important;
+}
+body[data-theme="banking"] .bk-row-count-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 3px 9px;
+    border-radius: 6px;
+    background: #eef3fa;
+    border: 1px solid #d5e0f0;
+    color: var(--bk-navy-800);
+    font-family: var(--bk-font-mono);
+    font-size: 10.5px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+body[data-theme="banking"] .bk-row-count-pill.is-filtered {
+    background: #fef9ec;
+    border-color: #f4dc9c;
+    color: #945608;
+}
+.bk-search-clear-btn {
+    position: absolute;
+    right: 6px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 18px;
+    height: 18px;
+    border-radius: 9999px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: #94a3b8;
+    font-size: 10px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    background: transparent;
+    border: none;
+}
+.bk-search-clear-btn:hover {
+    color: #9b1c1c;
+    background: #fee2e2;
+}
+
+/* =====================================================================
+   TABEL — Gaya Buku Besar Keuangan (13 Tabel Seragam, Garis Kolom Jelas)
+   ===================================================================== */
+body[data-theme="banking"] #content-views-scroll table {
+    border-collapse: separate !important;
+    border-spacing: 0 !important;
+    font-family: var(--bk-font-sans) !important;
+    font-size: 12.5px !important;
+    line-height: 1.4 !important;
+    font-variant-numeric: tabular-nums !important;
+}
+body[data-theme="banking"] #table-rekap caption {
+    margin-bottom: 12px !important;
+    padding: 4px 16px 12px !important;
+    border-bottom: 1px solid var(--bk-line) !important;
+}
+body[data-theme="banking"] #table-rekap caption h2 {
+    font-size: 16px !important;
+    letter-spacing: 0.04em !important;
+    color: var(--bk-navy-900) !important;
+}
+body[data-theme="banking"] #table-rekap caption p {
+    font-style: normal !important;
+    font-size: 12px !important;
+    font-weight: 500 !important;
+    color: var(--bk-muted) !important;
+}
+body[data-theme="banking"] #content-views-scroll thead tr,
+body[data-theme="banking"] #content-views-scroll thead th,
+body[data-theme="banking"] .table-head-pro,
+body[data-theme="banking"] .table-head-pro th {
+    background: #eef2f8 !important;
+    background-image: none !important;
+    color: #2f3e56 !important;
+    font-family: var(--bk-font-sans) !important;
+    font-weight: 600 !important;
+    font-size: 11px !important;
+    line-height: 1.35 !important;
+    letter-spacing: 0.045em !important;
+    text-transform: uppercase !important;
+    padding-top: 10px !important;
+    padding-bottom: 10px !important;
+    border-top: none !important;
+    border-left: none !important;
+    border-bottom: 2px solid #b8c6da !important;
+    border-right: 1px solid #ced8e7 !important;
+}
+body[data-theme="banking"] #content-views-scroll thead th.text-red-400 {
+    color: #b91c1c !important;
+    background: #fdf1f1 !important;
+}
+body[data-theme="banking"] #content-views-scroll thead th:last-child,
+body[data-theme="banking"] .table-head-pro th:last-child {
+    border-right: none !important;
+}
+body[data-theme="banking"] #content-views-scroll thead th:hover {
+    background: #e3e9f3 !important;
+}
+body[data-theme="banking"] #content-views-scroll thead th i { color: #64748b !important; }
+
+body[data-theme="banking"] #content-views-scroll tbody tr {
+    background-color: #ffffff;
+}
+body[data-theme="banking"] #content-views-scroll tbody td {
+    font-family: var(--bk-font-sans) !important;
+    font-size: 12.5px !important;
+    line-height: 1.4 !important;
+    border-top: none !important;
+    border-left: none !important;
+    border-bottom: 1px solid #dfe6f0 !important;
+    border-right: 1px solid #dfe6f0 !important;
+    color: #1e293b;
+    vertical-align: middle !important;
+    font-variant-numeric: tabular-nums !important;
+}
+body[data-theme="banking"] #content-views-scroll tbody td:last-child {
+    border-right: none !important;
+}
+body[data-theme="banking"] #content-views-scroll tbody tr:last-child td {
+    border-bottom: none !important;
+}
+body[data-theme="banking"] #content-views-scroll tbody tr:nth-child(even),
+body[data-theme="banking"] .table-pro-body tr:nth-child(even) {
+    background-color: #f8fafd !important;
+}
+body[data-theme="banking"] #content-views-scroll tbody tr:hover td,
+body[data-theme="banking"] .table-pro-body tr:hover {
+    background-color: #eef4fc !important;
+    border-right-color: #cbd7e8 !important;
+    box-shadow: none !important;
+}
+body[data-theme="banking"] #content-views-scroll tbody tr:hover td:first-child,
+body[data-theme="banking"] .table-pro-body tr:hover td:first-child {
+    box-shadow: inset 3px 0 0 var(--bk-blue) !important;
+}
+
+/* Kolom Sticky Kiri Rekap Bulanan + Pembatas Vertikal Tegas */
+body[data-theme="banking"] #table-rekap thead th:nth-child(3).md\:sticky,
+body[data-theme="banking"] #table-rekap-body td.sticky-col:nth-child(3) {
+    border-right: 1px solid #bcc9dc !important;
+    box-shadow: 2px 0 6px -2px rgba(10, 25, 47, 0.08) !important;
+}
+body[data-theme="banking"] #table-rekap-body td.sticky-col {
+    background-color: #ffffff !important;
+}
+body[data-theme="banking"] #table-rekap-body tr:nth-child(even) td.sticky-col {
+    background-color: #f8fafd !important;
+}
+body[data-theme="banking"] #table-rekap-body tr:hover td.sticky-col {
+    background-color: #eef4fc !important;
+}
+body[data-theme="banking"] #table-rekap-body td.bg-rose-50\/40,
+body[data-theme="banking"] #table-rekap-body td.bg-purple-50\/40,
+body[data-theme="banking"] #table-rekap-body td.bg-amber-50\/40 {
+    background-color: transparent !important;
+}
+body[data-theme="banking"] #table-rekap-body tr:hover span.group-hover\:text-emerald-700,
+body[data-theme="banking"] #table-performance-body tr:hover span.group-hover\:text-emerald-700 {
+    color: var(--bk-blue) !important;
+}
+
+/* Baris Pending Jadwal Libur & Baris Dimodifikasi (.env) */
+body[data-theme="banking"] #table-jadwal-libur-body tr.bg-amber-50\/35 td,
+body[data-theme="banking"] #env-table-body tr.bg-amber-50\/40 td {
+    background-color: #fffcf0 !important;
+}
+body[data-theme="banking"] #table-jadwal-libur-body tr.bg-amber-50\/35 td:first-child,
+body[data-theme="banking"] #env-table-body tr.bg-amber-50\/40 td:first-child {
+    box-shadow: inset 3px 0 0 var(--bk-gold) !important;
+}
+body[data-theme="banking"] #table-jadwal-libur-body tr.bg-amber-50\/35:hover td,
+body[data-theme="banking"] #env-table-body tr.bg-amber-50\/40:hover td {
+    background-color: #eef4fc !important;
+}
+body[data-theme="banking"] #table-jadwal-libur-body tr.bg-amber-50\/35:hover td:first-child,
+body[data-theme="banking"] #env-table-body tr.bg-amber-50\/40:hover td:first-child {
+    box-shadow: inset 3px 0 0 var(--bk-blue) !important;
+}
+
+/* Baris Total Ringkasan & Estimasi Gaji (#table-rekap Footer Rows) */
+body[data-theme="banking"] #table-rekap-body tr[class*="from-slate-900"],
+body[data-theme="banking"] #table-rekap-body tr[class*="from-slate-900"] td,
+body[data-theme="banking"] #table-rekap-body tr[class*="from-slate-900"]:hover td {
+    background: #0d203d !important;
+    background-image: none !important;
+    color: #e2e8f0 !important;
+    border-top: 2px solid var(--bk-gold) !important;
+    border-bottom: 1px solid #1e3a63 !important;
+    border-right: 1px solid #24406b !important;
+    box-shadow: none !important;
+}
+body[data-theme="banking"] #table-rekap-body tr[class*="from-emerald-950"],
+body[data-theme="banking"] #table-rekap-body tr[class*="from-emerald-950"] td,
+body[data-theme="banking"] #table-rekap-body tr[class*="from-emerald-950"]:hover td {
+    background: #081529 !important;
+    background-image: none !important;
+    color: #f8fafc !important;
+    border-top: 1px solid #24406b !important;
+    border-bottom: none !important;
+    border-right: none !important;
+    box-shadow: none !important;
+}
+body[data-theme="banking"] #table-rekap-body tr[class*="from-slate-900"] td:last-child,
+body[data-theme="banking"] #table-rekap-body tr[class*="from-emerald-950"] td:last-child {
+    border-right: none !important;
+}
+body[data-theme="banking"] #table-rekap-body tr[class*="from-emerald-950"] td:nth-child(2) {
+    color: #fcd34d !important;
+    font-family: var(--bk-font-mono) !important;
+    font-size: 16px !important;
+    font-weight: 700 !important;
+}
+
+/* ---------- Status Pills Korporat ---------- */
+body[data-theme="banking"] .badge-pro-emerald {
+    background-color: #eef9f2 !important;
+    color: #15693b !important;
+    border-color: #bce3cc !important;
+    border-radius: 6px !important;
+    font-weight: 600 !important;
+    box-shadow: none !important;
+}
+body[data-theme="banking"] .badge-pro-blue {
+    background-color: #eff5ff !important;
+    color: #1d4991 !important;
+    border-color: #c2d6f8 !important;
+    border-radius: 6px !important;
+    font-weight: 600 !important;
+    box-shadow: none !important;
+}
+body[data-theme="banking"] .badge-pro-amber {
+    background-color: #fef9ec !important;
+    color: #945608 !important;
+    border-color: #f4dc9c !important;
+    border-radius: 6px !important;
+    font-weight: 600 !important;
+    box-shadow: none !important;
+}
+body[data-theme="banking"] .badge-pro-rose {
+    background-color: #fef2f2 !important;
+    color: #9b1c1c !important;
+    border-color: #f6c4c4 !important;
+    border-radius: 6px !important;
+    font-weight: 600 !important;
+    box-shadow: none !important;
+}
+body[data-theme="banking"] .badge-pro-purple {
+    background-color: #f3f2ff !important;
+    color: #43389c !important;
+    border-color: #d1cdf6 !important;
+    border-radius: 6px !important;
+    font-weight: 600 !important;
+    box-shadow: none !important;
+}
+body[data-theme="banking"] .badge-pro-cyan {
+    background-color: #f0f9ff !important;
+    color: #075985 !important;
+    border-color: #bae6fd !important;
+    border-radius: 6px !important;
+    font-weight: 600 !important;
+    box-shadow: none !important;
+}
+
+/* ---------- Mode Kartu Pegawai & Kinerja ---------- */
+body[data-theme="banking"] #employees-grid > div {
+    border: 1px solid var(--bk-line) !important;
+    border-radius: 10px !important;
+    box-shadow: 0 1px 2px rgba(10, 25, 47, 0.04) !important;
+}
+body[data-theme="banking"] #employees-grid > div:hover {
+    box-shadow: 0 4px 12px rgba(10, 25, 47, 0.08) !important;
+    border-color: var(--bk-line-2) !important;
+}
+body[data-theme="banking"] #employees-grid > div > div:first-child {
+    height: 3px !important;
+    background: var(--bk-blue) !important;
+    background-image: none !important;
+}
+body[data-theme="banking"] #employees-grid h4 { color: var(--bk-navy-900) !important; }
+body[data-theme="banking"] #performance-grid > div {
+    border-radius: 10px !important;
+    box-shadow: 0 1px 2px rgba(10, 25, 47, 0.04) !important;
+}
+body[data-theme="banking"] #performance-grid > div h3 { color: var(--bk-navy-900) !important; }
+body[data-theme="banking"] #performance-grid span.bg-clip-text {
+    background: none !important;
+    -webkit-text-fill-color: var(--bk-navy-900) !important;
+    color: var(--bk-navy-900) !important;
+}
+
+/* ---------- Input, Select & Textarea ---------- */
+body[data-theme="banking"] #content-views-scroll input:not([type="checkbox"]):not([type="radio"]),
+body[data-theme="banking"] #content-views-scroll select,
+body[data-theme="banking"] #content-views-scroll textarea {
+    border-color: var(--bk-line-2) !important;
+    border-radius: 8px !important;
+}
+body[data-theme="banking"] #content-views-scroll input:focus,
+body[data-theme="banking"] #content-views-scroll select:focus,
+body[data-theme="banking"] #content-views-scroll textarea:focus {
+    border-color: var(--bk-blue) !important;
+    --tw-ring-color: rgba(30, 73, 150, 0.22) !important;
+    outline: none !important;
+}
+
+/* ---------- Standarisasi Corporate Dialog Frame Modals & Loading Overlay ---------- */
+body[data-theme="banking"] #modal-content > div.relative.h-24,
+body[data-theme="banking"] #modal-catatan div[class*="from-teal-800"] {
+    background: linear-gradient(120deg, #0a192f 0%, #102a4f 100%) !important;
+    background-image: linear-gradient(120deg, #0a192f 0%, #102a4f 100%) !important;
+    border-bottom: 2px solid var(--bk-gold) !important;
+}
+body[data-theme="banking"] #modal-add-env-variable > div > div:first-child {
+    background: #f6f8fb !important;
+    border-bottom-color: var(--bk-line) !important;
+}
+body[data-theme="banking"] #modal-add-env-variable > div > div:first-child .bg-teal-600 {
+    background: var(--bk-navy-800) !important;
+}
+body[data-theme="banking"] #modal-command-palette > div,
+body[data-theme="banking"] #modal-catatan > div,
+body[data-theme="banking"] #modal-edit-absensi-content,
+body[data-theme="banking"] #modal-manual-content,
+body[data-theme="banking"] #modal-edit-content,
+body[data-theme="banking"] #modal-add-env-variable > div,
+body[data-theme="banking"] #modal-env-restart-prompt > div {
+    border-radius: 10px !important;
+    border: 1px solid var(--bk-line-2) !important;
+    box-shadow: 0 20px 45px -12px rgba(10, 25, 47, 0.25) !important;
+}
+body[data-theme="banking"] #modal-edit-absensi-content h3,
+body[data-theme="banking"] #modal-manual-content h3,
+body[data-theme="banking"] #modal-edit-content h3 {
+    color: var(--bk-navy-900) !important;
+    font-size: 15px !important;
+    font-weight: 700 !important;
+    padding-bottom: 10px !important;
+    border-bottom: 1px solid var(--bk-line) !important;
+}
+body[data-theme="banking"] #modal-edit-absensi-content input:not([type="checkbox"]),
+body[data-theme="banking"] #modal-edit-absensi-content select,
+body[data-theme="banking"] #modal-edit-absensi-content textarea,
+body[data-theme="banking"] #modal-manual-content input:not([type="checkbox"]),
+body[data-theme="banking"] #modal-manual-content select,
+body[data-theme="banking"] #modal-manual-content textarea,
+body[data-theme="banking"] #modal-edit-content input:not([type="checkbox"]):not([type="file"]),
+body[data-theme="banking"] #modal-catatan input:not([type="checkbox"]),
+body[data-theme="banking"] #modal-catatan select,
+body[data-theme="banking"] #modal-catatan textarea,
+body[data-theme="banking"] #modal-add-env-variable input {
+    border-color: var(--bk-line-2) !important;
+    border-radius: 7px !important;
+    font-size: 13px !important;
+}
+body[data-theme="banking"] #modal-edit-absensi-content input:focus,
+body[data-theme="banking"] #modal-manual-content input:focus,
+body[data-theme="banking"] #modal-edit-content input:focus,
+body[data-theme="banking"] #modal-catatan input:focus,
+body[data-theme="banking"] #modal-catatan select:focus,
+body[data-theme="banking"] #modal-catatan textarea:focus,
+body[data-theme="banking"] #modal-add-env-variable input:focus {
+    border-color: var(--bk-blue) !important;
+    box-shadow: 0 0 0 2px rgba(30, 73, 150, 0.14) !important;
+    outline: none !important;
+}
+body[data-theme="banking"] #modal-catatan button[onclick="tutupModalCatatan()"],
+body[data-theme="banking"] #modal-manual-content button[onclick="closeManualModal()"],
+body[data-theme="banking"] #modal-edit-absensi-content button[onclick="closeEditAbsensiModal()"],
+body[data-theme="banking"] #modal-edit-content button[onclick="closeEditModal()"],
+body[data-theme="banking"] #modal-add-env-variable button[onclick="closeAddEnvModal()"] {
+    background: #ffffff !important;
+    color: var(--bk-muted) !important;
+    border: 1px solid var(--bk-line-2) !important;
+    border-radius: 7px !important;
+    font-weight: 600 !important;
+}
+body[data-theme="banking"] #modal-catatan button[onclick="tutupModalCatatan()"]:hover,
+body[data-theme="banking"] #modal-manual-content button[onclick="closeManualModal()"]:hover,
+body[data-theme="banking"] #modal-edit-absensi-content button[onclick="closeEditAbsensiModal()"]:hover,
+body[data-theme="banking"] #modal-edit-content button[onclick="closeEditModal()"]:hover,
+body[data-theme="banking"] #modal-add-env-variable button[onclick="closeAddEnvModal()"]:hover {
+    background: #f3f5f8 !important;
+    color: var(--bk-navy-900) !important;
+}
+body[data-theme="banking"] #modal-command-palette i.fa-magnifying-glass { color: var(--bk-blue) !important; }
+body[data-theme="banking"] #command-palette-results button:hover { background: #f0f5fc !important; }
+body[data-theme="banking"] #command-palette-results button:hover .w-8 { background: var(--bk-blue) !important; color: #ffffff !important; }
+body[data-theme="banking"] #command-palette-results button:hover span.font-bold { color: var(--bk-navy-900) !important; }
+
+body[data-theme="banking"] #modal-catatan button[onclick="simpanCatatanKehadiran()"],
+body[data-theme="banking"] #modal-manual-content button[onclick="submitManualStatus()"],
+body[data-theme="banking"] #modal-edit-absensi-content button[onclick="saveAbsensiChanges()"],
+body[data-theme="banking"] #modal-edit-content button[onclick="updateEmployee()"],
+body[data-theme="banking"] #modal-add-env-variable button[onclick="submitNewEnvVariable()"],
+body[data-theme="banking"] #modal-env-restart-prompt button[onclick="restartNodeServer()"],
+body[data-theme="banking"] #view-settings button[onclick="saveSignatureConfig()"] {
+    background: var(--bk-navy-800) !important;
+    background-image: none !important;
+    border-radius: 8px !important;
+    box-shadow: none !important;
+}
+body[data-theme="banking"] #modal-catatan button[onclick="simpanCatatanKehadiran()"]:hover,
+body[data-theme="banking"] #modal-manual-content button[onclick="submitManualStatus()"]:hover,
+body[data-theme="banking"] #modal-edit-absensi-content button[onclick="saveAbsensiChanges()"]:hover,
+body[data-theme="banking"] #modal-edit-content button[onclick="updateEmployee()"]:hover,
+body[data-theme="banking"] #modal-add-env-variable button[onclick="submitNewEnvVariable()"]:hover,
+body[data-theme="banking"] #modal-env-restart-prompt button[onclick="restartNodeServer()"]:hover,
+body[data-theme="banking"] #view-settings button[onclick="saveSignatureConfig()"]:hover {
+    background: var(--bk-blue) !important;
+}
+
+body[data-theme="banking"] #loading-spinner > div:first-child > div:nth-child(1) { border-color: #dbe4f0 !important; }
+body[data-theme="banking"] #loading-spinner > div:first-child > div:nth-child(2) { border-color: var(--bk-navy-900) transparent transparent var(--bk-navy-900) !important; }
+body[data-theme="banking"] #loading-spinner > div:first-child > div:nth-child(3) { border-color: transparent var(--bk-blue) var(--bk-blue) transparent !important; }
+body[data-theme="banking"] #loading-spinner > div:first-child > div:nth-child(4) > div { background-color: var(--bk-blue) !important; }
+body[data-theme="banking"] #loading-spinner > div:last-child { color: var(--bk-navy-900) !important; }
+
+} /* end @media screen */
