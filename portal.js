@@ -1799,7 +1799,7 @@ async function loadDailyMetricsTable(idKaryawan, targetPeriode = null) {
                         const recW = isSameMonth ? historyMap[dNum] : null;
                         let boxCls = 'bg-slate-50 border-slate-200 text-slate-400';
                         let iconHtml = '<i class="fa-solid fa-minus text-[8px]"></i>';
-                        if (recW && !(recW.keterangan && (recW.keterangan.includes('Otomatis') || recW.keterangan.includes('Tanpa Absen Pulang')))) {
+                        if (recW) {
                             if (recW.status === 'IZIN' || recW.status === 'SAKIT' || recW.status === 'CUTI' || recW.status === 'DL' || recW.status === 'DINAS_LUAR' || recW.status === 'LIBUR') {
                                 boxCls = 'bg-sky-50 border-sky-200 text-sky-700';
                                 iconHtml = '<i class="fa-solid fa-suitcase-medical text-[9px]"></i>';
@@ -1883,11 +1883,6 @@ async function loadDailyMetricsTable(idKaryawan, targetPeriode = null) {
                                 <td class="p-2 text-center text-slate-300">-</td>
                             </tr>
                         `;
-                        continue;
-                    }
-
-                    // Skip baris "Otomatis" (tanpa absen pulang) agar tidak ramai di portal
-                    if (d.keterangan && (d.keterangan.includes('Otomatis') || d.keterangan.includes('Tanpa Absen Pulang'))) {
                         continue;
                     }
 
@@ -1986,7 +1981,7 @@ async function loadDailyMetricsTable(idKaryawan, targetPeriode = null) {
                     let detailPulang = '--:--';
                     let detailStatus = 'Belum Ada Data';
 
-                    if (recD && !(recD.keterangan && (recD.keterangan.includes('Otomatis') || recD.keterangan.includes('Tanpa Absen Pulang')))) {
+                    if (recD) {
                         detailMasuk = recD.jam_masuk && recD.jam_masuk !== '-' ? recD.jam_masuk.slice(0, 5) : '--:--';
                         detailPulang = recD.jam_keluar && recD.jam_keluar !== '-' ? recD.jam_keluar.slice(0, 5) : '--:--';
                         if (recD.status === 'IZIN' || recD.status === 'SAKIT' || recD.status === 'CUTI' || recD.status === 'DL' || recD.status === 'DINAS_LUAR' || recD.status === 'LIBUR') {
