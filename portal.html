@@ -900,13 +900,13 @@
             </div>
 
             <!-- Header Rekap -->
-            <div class="flex justify-between items-center px-1 pt-1">
+            <div class="flex justify-between items-center px-1 pt-2 pb-1">
                 <h3 class="text-sm font-black text-slate-800 uppercase tracking-widest flex items-center gap-2">
                     <span class="w-7 h-7 rounded-lg bg-gradient-to-br from-cyan-500 to-blue-600 text-white flex items-center justify-center text-xs shadow-sm"><i class="fa-solid fa-chart-pie"></i></span>
                     Rekap Bulan Ini
                 </h3>
                 <span onclick="toggleDetailModal()" class="text-[10px] font-black text-white px-3.5 py-1.5 rounded-full cursor-pointer hover:opacity-95 transition active:scale-95 shadow-[0_6px_16px_rgba(13,148,136,0.35)] tracking-wider uppercase flex items-center gap-1.5" style="background: linear-gradient(135deg, #0d9488, #0284c7);">
-                    <i class="fa-solid fa-list-check text-[9px]"></i> Lihat Detail
+                    <i class="fa-solid fa-list-check text-[9px]"></i> Detail
                 </span>
             </div>
 
@@ -997,6 +997,7 @@
 
                 <!-- Card Telat (Kombinasi) -->
                 <div onclick="filterDailyTableByStatus('TELAT')" title="Klik untuk memfilter hari Terlambat" class="cursor-pointer bento-item ripple p-3.5 flex flex-col items-start rounded-[1.5rem] shadow-[0_8px_24px_-6px_rgba(217,119,6,0.25)] border border-amber-300/90 hover:-translate-y-0.5 active:scale-95 transition-all duration-300" style="background: linear-gradient(145deg, #ffffff 0%, #fffbeb 100%); border-color: #fde68a; box-shadow: 0 4px 18px -4px rgba(245,158,11,0.12);">
+                    <i class="fa-solid fa-clock-rotate-left absolute -right-2 -bottom-2 text-5xl text-amber-600/10 pointer-events-none"></i>
                     <div class="w-9 h-9 text-white rounded-xl shadow-[0_6px_14px_-2px_rgba(217,119,6,0.45)] flex items-center justify-center mb-2 border border-amber-300/60" style="background: linear-gradient(135deg, #f59e0b, #b45309);"><i class="fa-solid fa-clock-rotate-left text-sm"></i></div>
                     <div class="flex justify-between w-full">
                         <div>
@@ -1012,6 +1013,7 @@
 
                 <!-- Card PSW (Kombinasi) -->
                 <div onclick="filterDailyTableByStatus('PSW')" title="Klik untuk memfilter hari PSW" class="cursor-pointer bento-item ripple p-3.5 flex flex-col items-start rounded-[1.5rem] shadow-[0_8px_24px_-6px_rgba(147,51,234,0.25)] border border-purple-300/90 hover:-translate-y-0.5 active:scale-95 transition-all duration-300" style="background: linear-gradient(145deg, #ffffff 0%, #faf5ff 100%); border-color: #e9d5ff; box-shadow: 0 4px 18px -4px rgba(168,85,247,0.12);">
+                    <i class="fa-solid fa-person-running absolute -right-2 -bottom-2 text-5xl text-purple-600/10 pointer-events-none"></i>
                     <div class="w-9 h-9 text-white rounded-xl flex items-center justify-center mb-2 shadow-[0_6px_14px_-2px_rgba(147,51,234,0.45)] border border-purple-300/60" style="background: linear-gradient(135deg, #a855f7, #6b21a8);"><i class="fa-solid fa-person-running text-sm"></i></div>
                     <div class="flex justify-between w-full">
                         <div>
@@ -1030,8 +1032,8 @@
                     <div class="flex items-center gap-3">
                         <div class="w-10 h-10 text-white rounded-xl shadow-[0_6px_14px_-2px_rgba(220,38,38,0.45)] flex items-center justify-center border border-red-300/60 relative overflow-hidden" style="background: linear-gradient(135deg, #f87171, #dc2626);"><i class="fa-solid fa-door-open text-sm relative z-10 drop-shadow-sm"></i></div>
                         <div class="text-left">
-                            <p class="text-[10px] font-extrabold text-red-900 uppercase tracking-widest leading-tight">Tanpa Absen Pulang (TAP)</p>
-                            <p class="text-[9px] font-semibold text-red-700/80">Lupa melakukan scan pulang</p>
+                            <p class="text-[10px] font-extrabold text-red-900 uppercase tracking-widest leading-tight">Tanpa Absen Pulang</p>
+                            <p class="text-[9px] font-semibold text-red-700/80">Lupa scan pulang</p>
                         </div>
                     </div>
                     <div class="px-3.5 py-1.5 rounded-xl bg-white/70 border border-red-200 shadow-sm">
