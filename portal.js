@@ -1799,7 +1799,7 @@ async function loadDailyMetricsTable(idKaryawan, targetPeriode = null) {
                         const recW = isSameMonth ? historyMap[dNum] : null;
                         let boxCls = 'bg-slate-50 border-slate-200 text-slate-400';
                         let iconHtml = '<i class="fa-solid fa-minus text-[8px]"></i>';
-                        if (recW) {
+                        if (recW && !(recW.keterangan && (recW.keterangan.includes('Otomatis') || recW.keterangan.includes('Tanpa Absen Pulang')))) {
                             if (recW.status === 'IZIN' || recW.status === 'SAKIT' || recW.status === 'CUTI' || recW.status === 'DL' || recW.status === 'DINAS_LUAR' || recW.status === 'LIBUR') {
                                 boxCls = 'bg-sky-50 border-sky-200 text-sky-700';
                                 iconHtml = '<i class="fa-solid fa-suitcase-medical text-[9px]"></i>';
@@ -1815,9 +1815,6 @@ async function loadDailyMetricsTable(idKaryawan, targetPeriode = null) {
                                     iconHtml = '<i class="fa-solid fa-circle-check text-[9px] text-emerald-600"></i>';
                                 }
                             }
-                        } else if (isSameMonth && alpaDates.has(dNum)) {
-                            boxCls = 'bg-rose-50 border-rose-200 text-rose-700';
-                            iconHtml = '<i class="fa-solid fa-circle-xmark text-[9px] text-rose-500"></i>';
                         }
                         const ringToday = isTodayW ? 'ring-2 ring-teal-500 shadow-sm' : '';
                         streakHtml += `
@@ -1889,6 +1886,11 @@ async function loadDailyMetricsTable(idKaryawan, targetPeriode = null) {
                         continue;
                     }
 
+                    // Skip baris "Otomatis" (tanpa absen pulang) agar tidak ramai di portal
+                    if (d.keterangan && (d.keterangan.includes('Otomatis') || d.keterangan.includes('Tanpa Absen Pulang'))) {
+                        continue;
+                    }
+
                     const masuk = d.jam_masuk && d.jam_masuk !== '-' ? d.jam_masuk.slice(0, 5) : '-';
                     let pulang = d.jam_keluar && d.jam_keluar !== '-' ? d.jam_keluar.slice(0, 5) : '-';
                     
@@ -1908,9 +1910,18 @@ async function loadDailyMetricsTable(idKaryawan, targetPeriode = null) {
                     if (d.psw_menit && d.psw_menit > 0) rowTags.push('PSW');
                     if ((masuk !== '-' && (d.jam_keluar === '-' || !d.jam_keluar)) || (d.keterangan && (d.keterangan.includes('Otomatis') || d.keterangan.includes('Tanpa Absen Pulang')))) rowTags.push('TAP');
                     
-                    const ketText = (d.keterangan && d.keterangan !== '-') ? String(d.keterangan).trim() : '';
-                    const ketHTML = ketText
-                        ? `<div class="mt-1 text-[9px] font-semibold text-cyan-800 bg-cyan-50 border border-cyan-200/80 rounded px-1.5 py-0.5 leading-tight max-w-[220px] mx-auto break-words">${ketText}</div>`
+                    const rawKet = (d.keterangan && d.keterangan !== '-') ? String(d.keterangan).trim() : '';
+                    const lowerKet = rawKet.toLowerCase();
+                    let ketDisplay = '';
+                    if (rawKet && !lowerKet.includes('otomatis') && !lowerKet.includes('tanpa absen pulang') && !lowerKet.includes('alpa tanpa keterangan')) {
+                        if (lowerKet.includes('jatah libur') || lowerKet.includes('jadwal libur') || lowerKet.includes('libur mingguan')) {
+                            ketDisplay = 'Libur Mingguan';
+                        } else {
+                            ketDisplay = rawKet;
+                        }
+                    }
+                    const ketHTML = ketDisplay
+                        ? `<div class="mt-1 inline-block text-[9px] font-bold text-cyan-700 bg-cyan-50/90 border border-cyan-200/80 rounded-md px-2 py-0.5 leading-tight">${ketDisplay}</div>`
                         : '';
 
                     html += `
@@ -1939,11 +1950,9 @@ async function loadDailyMetricsTable(idKaryawan, targetPeriode = null) {
                         const holName = INDONESIA_HOLIDAYS[`${String(month).padStart(2, '0')}-${String(i).padStart(2, '0')}`];
                         bg = 'bg-rose-50/40';
                         info = `<span class="bg-rose-50 text-rose-700 px-2 py-0.5 rounded-full text-[9px] font-extrabold tracking-wider border border-rose-200 shadow-sm"><i class="fa-solid fa-flag mr-1 text-rose-500"></i>${holName}</span>`;
-                    } else if (alpaDates.has(i)) {
-                        info = '<span class="bg-rose-100 text-rose-600 px-2.5 py-0.5 rounded-full text-[9px] font-extrabold tracking-widest border border-rose-200 shadow-sm">ALPA</span>';
                     }
 
-                    const emptyTag = alpaDates.has(i) ? 'ALPA' : 'NONE';
+                    const emptyTag = 'NONE';
                     html += `
                         <tr ${rowIdAttr} data-row-tags="${emptyTag}" class="daily-metric-row border-b border-slate-200/80 ${bg} even:bg-slate-50/50">
                             <td class="p-2 border-r border-slate-200/80 text-center">${tglCellHtml}</td>
@@ -1977,7 +1986,7 @@ async function loadDailyMetricsTable(idKaryawan, targetPeriode = null) {
                     let detailPulang = '--:--';
                     let detailStatus = 'Belum Ada Data';
 
-                    if (recD) {
+                    if (recD && !(recD.keterangan && (recD.keterangan.includes('Otomatis') || recD.keterangan.includes('Tanpa Absen Pulang')))) {
                         detailMasuk = recD.jam_masuk && recD.jam_masuk !== '-' ? recD.jam_masuk.slice(0, 5) : '--:--';
                         detailPulang = recD.jam_keluar && recD.jam_keluar !== '-' ? recD.jam_keluar.slice(0, 5) : '--:--';
                         if (recD.status === 'IZIN' || recD.status === 'SAKIT' || recD.status === 'CUTI' || recD.status === 'DL' || recD.status === 'DINAS_LUAR' || recD.status === 'LIBUR') {
@@ -2009,10 +2018,6 @@ async function loadDailyMetricsTable(idKaryawan, targetPeriode = null) {
                         cellBg = 'bg-rose-50/70 border-rose-200 text-rose-600';
                         subTxt = 'Libur';
                         detailStatus = 'Minggu / Libur Reguler';
-                    } else if (!isFut && alpaDates.has(dIdx)) {
-                        cellBg = 'bg-rose-100 border-rose-300 text-rose-800';
-                        subTxt = 'ALPA';
-                        detailStatus = 'Tanpa Keterangan (Alpa)';
                     }
 
                     const todayRing = isTod ? 'ring-2 ring-teal-600 shadow-sm' : '';
