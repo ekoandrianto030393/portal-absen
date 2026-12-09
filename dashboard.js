@@ -589,12 +589,20 @@ function renderRecentActivity(data) {
 }
 
 // --- DATA LOADER: DAILY ---
+let dailyRowCache = {};
+
+function openEditAbsensiFromDaily(idAbsensi) {
+    const r = dailyRowCache[idAbsensi];
+    if (!r) return;
+    openEditAbsensiModal(r.id, r.nama, r.tanggal, r.masuk, r.keluar, r.status, r.ket);
+}
+
 async function loadDailyData(silent = false) {
     const tbody = document.getElementById('table-daily-body');
     
     // Skeleton loader instead of full screen spinner
     if (!silent) {
-        tbody.innerHTML = generateSkeletonRows(6, 5); // 6 columns
+        tbody.innerHTML = generateSkeletonRows(7, 5); // 7 columns
     }
 
     try {
@@ -610,7 +618,10 @@ async function loadDailyData(silent = false) {
         const result = await response.json();
         
         tbody.innerHTML = '';
+        dailyRowCache = {};
         if (result.data && result.data.length > 0) {
+            const nowLocalEdit = new Date();
+            const targetDateForEdit = dateVal || `${nowLocalEdit.getFullYear()}-${String(nowLocalEdit.getMonth() + 1).padStart(2, '0')}-${String(nowLocalEdit.getDate()).padStart(2, '0')}`;
             // [FIX] Sort Client-side: Pastikan data tanpa jam (DL/Izin) muncul di atas
             result.data.sort((a, b) => {
                 const aNull = !a.jam_masuk;
@@ -632,6 +643,9 @@ async function loadDailyData(silent = false) {
                 // --- LOGIKA STATUS KHUSUS (DL/IZIN/SAKIT) ---
                 // Gunakan field 'status' dari view_absensi_harian
                 const status = row.status;
+                const rawMasuk = row.jam_masuk || '';
+                const rawKeluar = row.jam_keluar || '';
+                const rawKet = row.keterangan || '';
                 
                 if (status === 'DL' || status === 'DINAS_LUAR') {
                     statusBadge = `<span class="badge-pro-blue"><i class="fa-solid fa-briefcase mr-1"></i>Dinas Luar</span>`;
@@ -652,6 +666,10 @@ async function loadDailyData(silent = false) {
                     row.jam_keluar = '-';
                 } else if (status === 'LIBUR') {
                     statusBadge = `<span class="badge-pro-cyan"><i class="fa-solid fa-mug-hot mr-1"></i>Libur</span>`;
+                    row.jam_masuk = '-';
+                    row.jam_keluar = '-';
+                } else if (status === 'TIDAK_APEL_3X') {
+                    statusBadge = `<span class="badge-pro-rose"><i class="fa-solid fa-user-xmark mr-1"></i>Dihapus: Tidak Apel 3x</span>`;
                     row.jam_masuk = '-';
                     row.jam_keluar = '-';
                 } else if (status === 'HADIR_MANUAL' || row.jam_masuk) {
@@ -695,8 +713,26 @@ async function loadDailyData(silent = false) {
                 const grad = getAvatarGradient(row.nama_karyawan);
                 const initial = escapeHtml(row.nama_karyawan).substring(0, 1).toUpperCase();
 
+                // Absensi yang dihapus karena tidak ikut apel 3x tetap tersimpan dan tercatat di rekap bulanan
+                const isTidakApel = status === 'TIDAK_APEL_3X';
+                const tidakApelCell = isTidakApel
+                    ? `<span class="badge-pro-rose"><i class="fa-solid fa-user-xmark mr-1"></i>Tidak Apel 3x</span>`
+                    : '<span class="text-slate-300">-</span>';
+
+                if (row.id_absensi) {
+                    dailyRowCache[row.id_absensi] = {
+                        id: row.id_absensi,
+                        nama: row.nama_karyawan,
+                        tanggal: targetDateForEdit,
+                        masuk: rawMasuk,
+                        keluar: rawKeluar,
+                        status: status,
+                        ket: rawKet
+                    };
+                }
+
                 const tr = `
-                    <tr onclick="openModal('${row.id_karyawan}')" class="hover:bg-emerald-50/40 transition cursor-pointer group border-b border-slate-200/80 last:border-0 ${isLate ? 'bg-rose-50/20' : ''}">
+                    <tr onclick="openModal('${row.id_karyawan}')" class="hover:bg-emerald-50/40 transition cursor-pointer group border-b border-slate-200/80 last:border-0 ${isLate ? 'bg-rose-50/20' : ''} ${isTidakApel ? 'bg-orange-50/40' : ''}">
                         <td class="px-6 py-3.5 font-mono text-slate-800 font-bold text-xs">${tglDisplay}${row.jam_masuk}</td>
                         <td class="px-6 py-3.5 font-bold text-slate-800 group-hover:text-emerald-700 transition">
                             <div class="flex items-center gap-3">
@@ -715,12 +751,18 @@ async function loadDailyData(silent = false) {
                             ${keteranganHtml}
                         </td>
                         <td class="px-6 py-3.5">${lateDisplay}</td>
+                        <td class="px-6 py-3.5 text-center">${tidakApelCell}</td>
                         <td class="px-6 py-3.5 font-mono text-slate-800 font-bold text-xs">
                             <div class="flex justify-between items-center gap-2">
                                 <div>${row.jam_keluar || '<span class="text-slate-400">-</span>'}</div>
-                                <button onclick="deleteAbsensi(event, ${row.id_absensi}, this.dataset.name)" data-name="${escapeHtml(row.nama_karyawan)}" class="opacity-0 group-hover:opacity-100 w-7 h-7 rounded flex items-center justify-center text-slate-400 hover:text-red-600 hover:bg-red-50 transition-all" title="Hapus Absensi">
-                                    <i class="fa-solid fa-trash text-xs"></i>
-                                </button>
+                                <div class="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                                    <button onclick="event.stopPropagation(); openEditAbsensiFromDaily(${row.id_absensi})" class="w-7 h-7 rounded flex items-center justify-center text-slate-400 hover:text-blue-600 hover:bg-blue-50 transition-all" title="Edit Data Absensi">
+                                        <i class="fa-solid fa-pen-to-square text-xs"></i>
+                                    </button>
+                                    <button onclick="event.stopPropagation(); deleteAbsensi(event, ${row.id_absensi}, this.dataset.name)" data-name="${escapeHtml(row.nama_karyawan)}" class="w-7 h-7 rounded flex items-center justify-center text-slate-400 hover:text-red-600 hover:bg-red-50 transition-all" title="Hapus Absensi (pilih alasan)">
+                                        <i class="fa-solid fa-trash text-xs"></i>
+                                    </button>
+                                </div>
                             </div>
                         </td>
                     </tr>
@@ -779,10 +821,11 @@ async function loadDailyData(silent = false) {
                                 <div class="text-[10px] text-rose-500 italic mt-1.5 border-t border-rose-100 pt-1 leading-tight"><i class="fa-solid fa-circle-info text-[9px] mr-1 text-rose-400"></i>Tidak Hadir Tanpa Keterangan (Alpa)</div>
                             </td>
                             <td class="px-6 py-3.5"><span class="text-slate-300">-</span></td>
+                            <td class="px-6 py-3.5"><span class="text-slate-300">-</span></td>
                             <td class="px-6 py-3.5 font-mono text-slate-800 font-bold text-xs">
                                 <div class="flex justify-between items-center gap-2">
                                     <div><span class="text-slate-400">-</span></div>
-                                    <button onclick="event.stopPropagation(); hapusAlpaDirect('${emp.id_karyawan}', '${targetDate}')" class="px-2 py-1 rounded bg-rose-100 hover:bg-rose-600 text-rose-600 hover:text-white text-[10px] font-bold transition-all shadow-xs" title="Hapus Alpa (Set Libur)">
+                                    <button onclick="event.stopPropagation(); hapusAlpaDirect('${emp.id_karyawan}', '${targetDate}')" class="px-2 py-1 rounded bg-rose-100 hover:bg-rose-600 text-rose-600 hover:text-white text-[10px] font-bold transition-all shadow-xs" title="Hapus Alpa (pilih alasan)">
                                         Hapus Alpa
                                     </button>
                                 </div>
@@ -793,7 +836,7 @@ async function loadDailyData(silent = false) {
                 });
             }
         } else {
-            tbody.innerHTML = `<tr><td colspan="6" class="p-16 text-center text-slate-400 bg-slate-50/30"><div class="flex flex-col items-center justify-center"><i class="fa-solid fa-inbox text-5xl mb-4 text-emerald-200"></i><p class="text-lg font-bold text-slate-500">Belum Ada Data</p><p class="text-sm mt-1">Data absensi hari ini masih kosong atau tidak ditemukan.</p></div></td></tr>`;
+            tbody.innerHTML = `<tr><td colspan="7" class="p-16 text-center text-slate-400 bg-slate-50/30"><div class="flex flex-col items-center justify-center"><i class="fa-solid fa-inbox text-5xl mb-4 text-emerald-200"></i><p class="text-lg font-bold text-slate-500">Belum Ada Data</p><p class="text-sm mt-1">Data absensi hari ini masih kosong atau tidak ditemukan.</p></div></td></tr>`;
         }
         
         // Update Notifikasi Otomatis
@@ -806,7 +849,7 @@ async function loadDailyData(silent = false) {
         }
 
     } catch (e) {
-        tbody.innerHTML = `<tr><td colspan="6" class="p-4 text-center text-red-500">Error: ${e.message}</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="7" class="p-4 text-center text-red-500">Error: ${e.message}</td></tr>`;
     } finally {
         if (!silent) hideSpinner();
     }
@@ -885,6 +928,8 @@ async function loadViewDbData() {
                     statusBadge = `<span class="badge-pro-amber"><i class="fa-solid fa-calendar-check mr-1"></i>Cuti</span>`;
                 } else if (s === 'LIBUR') {
                     statusBadge = `<span class="badge-pro-cyan"><i class="fa-solid fa-mug-hot mr-1"></i>Libur</span>`;
+                } else if (s === 'TIDAK_APEL_3X') {
+                    statusBadge = `<span class="badge-pro-rose"><i class="fa-solid fa-user-xmark mr-1"></i>Tidak Apel 3x</span>`;
                 }
 
                 htmlContent += `
@@ -1054,7 +1099,7 @@ async function loadMonthlyRecap(silent = false) {
         </caption>
         <thead class="sticky top-0 z-30 uppercase text-[11px] font-black tracking-wider table-head-pro text-white print:bg-white print:text-black shadow-md">
             <tr>
-                <th class="md:sticky md:left-0 md:z-40 bg-[#0f172a] text-white print:bg-white print:text-black print:static px-4 py-3.5 text-center w-14 md:border-r border-slate-700/80 print:border-black"><i class="fa-solid fa-hashtag text-slate-400"></i></th>
+                <th data-csv-label="No" class="md:sticky md:left-0 md:z-40 bg-[#0f172a] text-white print:bg-white print:text-black print:static px-4 py-3.5 text-center w-14 md:border-r border-slate-700/80 print:border-black"><i class="fa-solid fa-hashtag text-slate-400"></i></th>
                 <th onclick="sortTable('table-rekap-body', 1)" class="cursor-pointer hover:bg-slate-800 transition-colors md:sticky md:left-14 md:z-40 bg-[#0f172a] text-white print:bg-white print:text-black print:static px-4 py-3.5 w-24 md:border-r border-slate-700/80 print:border-black text-center"><i class="fa-solid fa-id-badge text-emerald-400 mr-1"></i>ID <i class="fa-solid fa-sort ml-1 text-slate-500 text-[10px]"></i></th>
                 <th onclick="sortTable('table-rekap-body', 2)" class="cursor-pointer hover:bg-slate-800 transition-colors md:sticky md:left-38 md:z-40 bg-[#0f172a] text-white print:bg-white print:text-black print:static px-5 py-3.5 w-64 md:border-r border-slate-700/80 print:border-black md:shadow-sm text-left"><i class="fa-solid fa-user-tie text-indigo-400 mr-1.5"></i>Nama Pegawai <i class="fa-solid fa-sort ml-1 text-slate-500 text-[10px]"></i></th>
                 <th onclick="sortTable('table-rekap-body', 3)" class="cursor-pointer hover:bg-slate-800 transition-colors px-4 py-3.5 text-left"><i class="fa-solid fa-briefcase text-cyan-400 mr-1.5"></i>Jabatan <i class="fa-solid fa-sort ml-1 text-slate-500 text-[10px]"></i></th>
@@ -1064,12 +1109,13 @@ async function loadMonthlyRecap(silent = false) {
                 <th class="px-3 py-3.5 text-center bg-purple-950/40 text-purple-300 border-r border-slate-700/60"><i class="fa-solid fa-envelope-open-text mr-1 text-purple-400"></i>I</th>
                 <th class="px-3 py-3.5 text-center bg-amber-950/40 text-amber-300 border-r border-slate-700/60"><i class="fa-solid fa-calendar-day mr-1 text-amber-400"></i>C</th>
                 <th onclick="sortTable('table-rekap-body', 9)" class="cursor-pointer hover:bg-slate-800 transition-colors px-3 py-3.5 text-center"><i class="fa-solid fa-circle-xmark text-red-400 mr-1"></i>Alpa <i class="fa-solid fa-sort ml-1 text-slate-500 text-[10px]"></i></th>
-                <th onclick="sortTable('table-rekap-body', 10)" class="cursor-pointer hover:bg-slate-800 transition-colors px-3 py-3.5 text-center font-black text-amber-300"><i class="fa-solid fa-chart-pie mr-1"></i>% Hadir <i class="fa-solid fa-sort ml-1 text-slate-500 text-[10px]"></i></th>
+                <th class="px-3 py-3.5 text-center"><i class="fa-solid fa-user-xmark text-orange-400 mr-1"></i>Tidak Apel 3x</th>
+                <th onclick="sortTable('table-rekap-body', 11)" class="cursor-pointer hover:bg-slate-800 transition-colors px-3 py-3.5 text-center font-black text-amber-300"><i class="fa-solid fa-chart-pie mr-1"></i>% Hadir <i class="fa-solid fa-sort ml-1 text-slate-500 text-[10px]"></i></th>
                 <th class="px-3 py-3.5 text-center"><i class="fa-solid fa-clock text-amber-400 mr-1"></i>Telat</th>
                 <th class="px-3 py-3.5 text-center"><i class="fa-solid fa-hourglass-half text-amber-300 mr-1"></i>Telat (Wkt)</th>
                 <th class="px-3 py-3.5 text-center"><i class="fa-solid fa-person-walking-arrow-right text-orange-400 mr-1"></i>PSW</th>
                 <th class="px-3 py-3.5 text-center"><i class="fa-solid fa-business-time text-orange-300 mr-1"></i>PSW (Wkt)</th>
-                <th onclick="sortTable('table-rekap-body', 15)" class="cursor-pointer hover:bg-slate-800 transition-colors px-3 py-3.5 text-center font-black text-rose-300 border-l border-slate-700/60"><i class="fa-solid fa-triangle-exclamation mr-1 text-rose-400"></i>Pelanggaran <i class="fa-solid fa-sort ml-1 text-slate-500 text-[10px]"></i></th>
+                <th onclick="sortTable('table-rekap-body', 16)" class="cursor-pointer hover:bg-slate-800 transition-colors px-3 py-3.5 text-center font-black text-rose-300 border-l border-slate-700/60"><i class="fa-solid fa-triangle-exclamation mr-1 text-rose-400"></i>Pelanggaran <i class="fa-solid fa-sort ml-1 text-slate-500 text-[10px]"></i></th>
                 <th class="px-3 py-3.5 text-center"><i class="fa-solid fa-right-from-bracket text-red-400 mr-1"></i>Tanpa Pulang</th>
                 <th class="px-3 py-3.5 text-center"><i class="fa-solid fa-scissors text-rose-300 mr-1"></i>Potongan</th>
                 <th class="px-4 py-3.5 text-center"><i class="fa-solid fa-clock text-teal-400 mr-1"></i>Total Jam</th>
@@ -1104,69 +1150,19 @@ async function loadMonthlyRecap(silent = false) {
 
         if (result.data && result.data.length > 0) {
             // Inisialisasi variabel total
-            let tHadir = 0, tDL = 0, tSakit = 0, tIzin = 0, tCuti = 0, tAlpa = 0, tTelat = 0, tTelatMin = 0, tPsw = 0, tPswMin = 0, tPelanggaranMin = 0, tNoOut = 0, tPot = 0, tJamKerjaSecs = 0;
-            
-            // [NEW] Variabel Total Gaji & Load Config
-            let totalGaji = 0;
-            const savedConfig = localStorage.getItem('signatureConfig');
-            const config = savedConfig ? JSON.parse(savedConfig) : {};
-            const defGaji = parseInt(config.gajiPokok) || 0;
-            const tunjanganJabatan = parseInt(config.tunjanganJabatan) || 0;
-            const uangMakan = parseInt(config.uangMakan) || 0;
-            const uangTransport = parseInt(config.uangTransport) || 0;
-            const bpjs = parseInt(config.bpjs) || 0;
-            const pajak = parseInt(config.pajak) || 0;
-            const dTelat = parseInt(config.dendaTelat) || 0;
-            const dAlpa = parseInt(config.dendaAlpa) || 0;
-            const dPsw = parseInt(config.dendaPsw) || 0;
-            const dLupa = parseInt(config.dendaLupa) || 0;
+            let tHadir = 0, tDL = 0, tSakit = 0, tIzin = 0, tCuti = 0, tAlpa = 0, tTidakApel = 0, tTelat = 0, tTelatMin = 0, tPsw = 0, tPswMin = 0, tPelanggaranMin = 0, tNoOut = 0, tPot = 0, tJamKerjaSecs = 0;
 
-            // [NEW] Konfigurasi Poin Jaspel Terintegrasi
-            const jaspelPool = (parseInt(config.jaspelPool) || 0) * 0.6; // Langsung ambil 60% untuk Jasa Pelayanan
-            const getMap = (str) => {
-                const map = {};
-                if (str) str.split('\n').forEach(l => {
-                    const p = l.split('=');
-                    if (p.length === 2) map[p[0].trim().toLowerCase()] = parseFloat(p[1].trim());
-                });
-                return map;
-            };
+            const config = typeof window.getPayrollConfigObject === 'function' ? window.getPayrollConfigObject() : {};
+            const batchPayroll = (typeof window.JaspelTaxEngine !== 'undefined')
+                ? window.JaspelTaxEngine.computeBatchPayroll(result.data, config, month)
+                : null;
+            const totalGaji = batchPayroll ? batchPayroll.summary.sumThp : 0;
 
-            const mapJabatan = getMap(config.poinJabatanStr);
-            const mapPendidikan = getMap(config.poinPendidikanStr);
-            const mapJenis = getMap(config.poinJenisKetenagaanStr);
-            const mapStatus = getMap(config.poinStatusKepegawaianStr);
-            const poinAdminPerHari = parseFloat(config.poinAdmin) || 0;
-
-            // Tahap 1: Hitung Total Seluruh Poin (Semua Pegawai) untuk Pembagi
-            let grandTotalPoinSeluruhPegawai = 0;
-            result.data.forEach(row => {
-                const pJabatan = mapJabatan[row.jabatan?.toLowerCase()] || 0;
-                const pPendidikan = mapPendidikan[row.pendidikan?.toLowerCase()] || 0;
-                const pJenis = mapJenis[row.jenis_ketenagaan?.toLowerCase()] || 0;
-                const pStatus = mapStatus[row.status_kepegawaian?.toLowerCase()] || 0;
-                
-                const poinVariabelKetenagaan = pJabatan + pPendidikan + pJenis + pStatus;
-                
-                // [FIX] DL dihitung sebagai bagian dari kehadiran (Persentase % Hadir)
-                const hMasuk = (parseInt(row.total_masuk) || 0) + (parseInt(row.total_dl) || 0);
-                const hAdmin = (parseInt(row.total_admin) || 0); // Hari tugas tambahan
-                let totalHariKerja = parseInt(row.total_hari_kerja) || 20;
-                const totalKehadiranPre = (parseInt(row.total_masuk) || 0) + (parseInt(row.total_izin) || 0) + (parseInt(row.total_sakit) || 0) + (parseInt(row.total_cuti) || 0) + (parseInt(row.alpa) || 0) + (parseInt(row.total_dl) || 0);
-                if (totalHariKerja < totalKehadiranPre) totalHariKerja = totalKehadiranPre;
-                
-                // Rumus Poin: (Poin Variabel * % Hadir) + (Hari Tugas Tambahan * Poin Admin)
-                const persentaseHadir = totalHariKerja > 0 ? hMasuk / totalHariKerja : 0;
-                const totalPoinIndividu = (poinVariabelKetenagaan * persentaseHadir) + (hAdmin * poinAdminPerHari);
-                grandTotalPoinSeluruhPegawai += totalPoinIndividu;
-            });
-
-            const nilaiPerSatuPoin = grandTotalPoinSeluruhPegawai > 0 ? jaspelPool / grandTotalPoinSeluruhPegawai : 0;
-
-            // Tampilkan Info Jaspel di Header Tabel
+            // Tampilkan Info Jaspel Resmi di Header Tabel
             const jaspelInfo = document.getElementById('jaspel-summary-info');
-            if (jaspelInfo) {
-                jaspelInfo.innerHTML = `Total Jasa 60%: <b>${new Intl.NumberFormat('id-ID', {style:'currency', currency:'IDR'}).format(jaspelPool)}</b> | Nilai/Poin: <b>${new Intl.NumberFormat('id-ID').format(nilaiPerSatuPoin)}</b>`;
+            if (jaspelInfo && batchPayroll) {
+                const rpFmt = (n) => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(Math.round(n || 0));
+                jaspelInfo.innerHTML = `Pool Jaspel (${batchPayroll.config.persenJaspel}%): <b>${rpFmt(batchPayroll.config.poolJaspel)}</b> | Nilai/Poin: <b>${rpFmt(batchPayroll.config.nilaiPerSatuPoin)}</b>`;
             }
 
             let htmlContent = '';
@@ -1178,6 +1174,7 @@ async function loadMonthlyRecap(silent = false) {
                 tIzin += parseInt(row.total_izin) || 0;
                 tCuti += parseInt(row.total_cuti) || 0;
                 tAlpa += parseInt(row.alpa) || 0;
+                tTidakApel += parseInt(row.tidak_apel_3x) || 0;
                 tTelat += parseInt(row.telat_kali) || 0;
                 tTelatMin += parseInt(row.telat_menit) || 0;
                 tPsw += parseInt(row.psw_kali) || 0;
@@ -1196,49 +1193,11 @@ async function loadMonthlyRecap(silent = false) {
                 tNoOut += parseInt(row.tanpa_absen_pulang) || 0;
                 tPot += parseFloat(row.potongan_jam) || 0;
 
-                // [NEW] Hitung Estimasi Gaji per Pegawai
-                let gajiPokok = defGaji;
-                // Cek override gaji per jabatan
-                if (config.gajiJabatanStr && row.jabatan) {
-                    const lines = config.gajiJabatanStr.split('\n');
-                    for (const line of lines) {
-                        const parts = line.split('=');
-                        if (parts.length === 2) {
-                            const jobTitle = parts[0].trim().toLowerCase();
-                            const salary = parseInt(parts[1].trim());
-                            if (row.jabatan.toLowerCase() === jobTitle && !isNaN(salary)) {
-                                gajiPokok = salary;
-                                break; 
-                            }
-                        }
-                    }
-                }
-                
-                // [NEW] Hitung Jaspel Individu (Detailed)
-                const pJabatan = mapJabatan[row.jabatan?.toLowerCase()] || 0;
-                const pPendidikan = mapPendidikan[row.pendidikan?.toLowerCase()] || 0;
-                const pJenis = mapJenis[row.jenis_ketenagaan?.toLowerCase()] || 0;
-                const pStatus = mapStatus[row.status_kepegawaian?.toLowerCase()] || 0;
-                const varKetenagaan = pJabatan + pPendidikan + pJenis + pStatus;
-
-                const h = (parseInt(row.total_masuk) || 0) + (parseInt(row.total_dl) || 0);
+                // Hitung Persentase Kehadiran
                 let totalHariKerja = parseInt(row.total_hari_kerja) || 20;
                 const totalKehadiran = (parseInt(row.total_masuk) || 0) + (parseInt(row.total_izin) || 0) + (parseInt(row.total_sakit) || 0) + (parseInt(row.total_cuti) || 0) + (parseInt(row.alpa) || 0) + (parseInt(row.total_dl) || 0);
                 if (totalHariKerja < totalKehadiran) totalHariKerja = totalKehadiran;
-                const persentaseHadir = totalHariKerja > 0 ? h / totalHariKerja : 0;
-                const totalPoinIndividu = (varKetenagaan * persentaseHadir) + ((parseInt(row.total_admin) || 0) * poinAdminPerHari);
-                const estimasiJaspel = totalPoinIndividu * nilaiPerSatuPoin;
 
-                const totalHarian = h * (uangMakan + uangTransport);
-                const totalPendapatan = gajiPokok + tunjanganJabatan + totalHarian + estimasiJaspel;
-                const totalDenda = ((parseInt(row.telat_kali) || 0) * dTelat) + 
-                                   ((parseInt(row.alpa) || 0) * dAlpa) + 
-                                   ((parseInt(row.psw_kali) || 0) * dPsw) + 
-                                   ((parseInt(row.tanpa_absen_pulang) || 0) * dLupa);
-                const totalPotongan = totalDenda + bpjs + pajak;
-                totalGaji += Math.max(0, totalPendapatan - totalPotongan);
-
-                // Hitung Persentase Kehadiran
                 // [FIX] DL kembali digabung ke dalam persentase karena total_masuk murni sudah tidak memuat DL.
                 const totalMasukDanDL = (parseInt(row.total_masuk) || 0) + (parseInt(row.total_dl) || 0);
                 const persentase = totalHariKerja > 0 ? Math.round((totalMasukDanDL / totalHariKerja) * 100) : 0;
@@ -1256,7 +1215,7 @@ async function loadMonthlyRecap(silent = false) {
                         <td class="md:sticky md:left-14 md:z-10 sticky-col bg-white group-hover:!bg-emerald-50/60 px-4 py-3 font-mono font-bold text-slate-800 md:border-r border-slate-200/80 print:static print:bg-white print:border-b print:border-black text-center">${row.id_karyawan}</td>
                         <td class="md:sticky md:left-38 md:z-10 sticky-col bg-white group-hover:!bg-emerald-50/60 px-5 py-3 font-bold text-slate-900 md:border-r border-slate-200/80 md:shadow-xs print:static print:bg-white print:border-b print:border-black">
                             <div class="flex items-center gap-2.5">
-                                <div class="w-7 h-7 rounded-full bg-gradient-to-tr ${grad} flex items-center justify-center text-white text-[10px] font-black shadow-xs flex-shrink-0">
+                                <div data-csv-ignore="true" class="w-7 h-7 rounded-full bg-gradient-to-tr ${grad} flex items-center justify-center text-white text-[10px] font-black shadow-xs flex-shrink-0">
                                     ${initial}
                                 </div>
                                 <span class="truncate group-hover:text-emerald-700 transition">${escapeHtml(row.nama)}</span>
@@ -1280,6 +1239,9 @@ async function loadMonthlyRecap(silent = false) {
                         </td>
                         <td class="px-3 py-3 text-center cursor-pointer hover:bg-red-50/60 transition-colors" onclick="event.stopPropagation(); showPelanggaranDates('${row.id_karyawan}', '${escapeHtml(row.nama)}', 'alpa');" title="Klik untuk melihat tanggal Alpa">
                             ${row.alpa > 0 ? `<span class="badge-pro-rose">${row.alpa}</span>` : '<span class="text-slate-300 font-mono">-</span>'}
+                        </td>
+                        <td class="px-3 py-3 text-center cursor-pointer hover:bg-orange-50/60 transition-colors" onclick="event.stopPropagation(); showPelanggaranDates('${row.id_karyawan}', '${escapeHtml(row.nama)}', 'tidak_apel_3x');" title="Klik untuk melihat tanggal Tidak Apel 3x">
+                            ${row.tidak_apel_3x > 0 ? `<span class="badge-pro-rose max-w-[220px]" title="Tanggal (${row.tidak_apel_3x_tgl || row.tidak_apel_3x}) dihapus karena tidak ikut apel 3x"><i class="fa-solid fa-user-xmark mr-1"></i><span class="truncate">${escapeHtml(String(row.tidak_apel_3x_ket || row.tidak_apel_3x_tgl || row.tidak_apel_3x + 'x'))}</span></span>` : '<span class="text-slate-300 font-mono">-</span>'}
                         </td>
                         <td class="px-3 py-3 text-center">
                             ${percentBadge}
@@ -1327,7 +1289,8 @@ async function loadMonthlyRecap(silent = false) {
                     <td class="px-3 py-3.5 text-center"><span class="badge-pro-purple">${tIzin}</span></td>
                     <td class="px-3 py-3.5 text-center"><span class="badge-pro-amber">${tCuti}</span></td>
                     <td class="px-3 py-3.5 text-center"><span class="badge-pro-rose">${tAlpa}</span></td>
-                    <td class="px-3 py-3.5 text-center text-slate-400">-</td>
+                    <td class="px-3 py-3.5 text-center"><span class="badge-pro-rose">${tTidakApel}</span></td>
+                    <td class="px-3 py-3.5 text-center text-slate-400">-</</td>
                     <td class="px-3 py-3.5 text-center"><span class="badge-pro-amber">${tTelat}x</span></td>
                     <td class="px-3 py-3.5 text-center font-mono text-[11px] text-amber-300">${formatPelanggaranToHHMMSS(tTelatMin)}</td>
                     <td class="px-3 py-3.5 text-center"><span class="badge-pro-amber">${tPsw}x</span></td>
@@ -1340,7 +1303,7 @@ async function loadMonthlyRecap(silent = false) {
                 </tr>
                 <!-- [NEW] Baris Total Pengeluaran Gaji -->
                 <tr class="bg-gradient-to-r from-emerald-950 via-slate-900 to-emerald-950 font-bold border-t border-emerald-500/50 text-white print:bg-white print:border-black break-inside-avoid">
-                    <td colspan="15" class="px-6 py-4 text-right uppercase text-xs tracking-wider text-emerald-300 font-black">
+                    <td colspan="16" class="px-6 py-4 text-right uppercase text-xs tracking-wider text-emerald-300 font-black">
                         <i class="fa-solid fa-money-bill-wave mr-1.5 text-emerald-400"></i>Total Estimasi Pengeluaran Gaji (Bulan Ini):
                     </td>
                     <td colspan="4" class="px-6 py-4 text-right text-lg font-black text-emerald-300 border-l border-emerald-500/30">
@@ -1351,7 +1314,7 @@ async function loadMonthlyRecap(silent = false) {
             `;
             tbody.innerHTML = htmlContent;
         } else {
-            tbody.innerHTML = '<tr><td colspan="15" class="p-4 text-center text-slate-500">Tidak ada data untuk periode ini.</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="16" class="p-4 text-center text-slate-500">Tidak ada data untuk periode ini.</td></tr>';
         }
 
         // [NEW] Re-apply search filter if exists (Agar hasil pencarian tidak hilang saat refresh)
@@ -1369,7 +1332,7 @@ async function loadMonthlyRecap(silent = false) {
 // --- FITUR: TAMPILKAN DETAIL TANGGAL PELANGGARAN ---
 async function showPelanggaranDates(idKaryawan, namaKaryawan, tipe) {
     const month = document.getElementById('filter-month').value;
-    const title = tipe === 'tanpa_pulang' ? 'Detail Tanpa Absen Pulang' : (tipe === 'alpa' ? 'Detail Alpa (Tidak Hadir)' : (tipe === 'psw' ? 'Detail Pulang Sebelum Waktunya (PSW)' : 'Detail Pelanggaran'));
+    const title = tipe === 'tanpa_pulang' ? 'Detail Tanpa Absen Pulang' : (tipe === 'alpa' ? 'Detail Alpa (Tidak Hadir)' : (tipe === 'tidak_apel_3x' ? 'Detail Tidak Apel 3x (Absensi Dihapus)' : (tipe === 'psw' ? 'Detail Pulang Sebelum Waktunya (PSW)' : 'Detail Pelanggaran')));
     
     // Helper: Tutup modal dan refresh rekap agar angka selalu sinkron
     const closeAndRefresh = () => {
@@ -1468,29 +1431,108 @@ async function showPelanggaranDates(idKaryawan, namaKaryawan, tipe) {
     }
 }
 
-// --- FITUR: HAPUS ALPA LANGSUNG DARI MODAL ---
+// --- FITUR: HAPUS ALPA LANGSUNG DARI MODAL (PILIH ALASAN) ---
 async function hapusAlpaDirect(id_karyawan, tanggal) {
-    if(!confirm('Anda yakin ingin menghapus ALPA untuk tanggal ini? (Akan diset menjadi Libur/Dihapus)')) return;
+    openHapusAbsensiModal({ mode: 'alpa', idKaryawan: id_karyawan, tanggal: tanggal });
+}
+
+// --- FITUR: HAPUS ABSENSI DENGAN ALASAN ---
+// Alasan TIDAK_APEL_3X tidak menghapus baris, melainkan menandainya agar tercatat di kolom "Tidak Apel 3x" rekap bulanan
+function openHapusAbsensiModal({ mode, id = null, idKaryawan = null, nama = '', tanggal = '' }) {
+    document.getElementById('hapus-absensi-mode').value = mode;
+    document.getElementById('hapus-absensi-id').value = id || '';
+    document.getElementById('hapus-absensi-idk').value = idKaryawan || '';
+    document.getElementById('hapus-absensi-tanggal').value = tanggal || '';
+    document.getElementById('hapus-absensi-catatan').value = '';
+
+    const info = document.getElementById('hapus-absensi-info');
+    const select = document.getElementById('hapus-absensi-alasan');
+    const optTidakApel = '<option value="TIDAK_APEL_3X">Karena tidak ikut apel 3x</option>';
+
+    if (mode === 'alpa') {
+        info.textContent = `Hapus Alpa${nama ? ' ' + nama : ''} tanggal ${tanggal}. Pilih alasan penghapusan.`;
+        select.innerHTML = optTidakApel
+            + '<option value="LIBUR">Hari libur / bukan hari kerja (set Libur)</option>';
+    } else {
+        info.textContent = `Hapus data absensi "${nama}" tanggal ${tanggal}. Pilih alasan penghapusan.`;
+        select.innerHTML = optTidakApel
+            + '<option value="HAPUS_PERMANEN">Salah input / data keliru (hapus permanen)</option>';
+    }
+
+    const modal = document.getElementById('modal-hapus-absensi');
+    const content = document.getElementById('modal-hapus-absensi-content');
+    modal.classList.remove('hidden');
+    setTimeout(() => {
+        modal.classList.remove('opacity-0');
+        content.classList.remove('scale-95');
+        content.classList.add('scale-100');
+    }, 10);
+}
+
+function closeHapusAbsensiModal() {
+    const modal = document.getElementById('modal-hapus-absensi');
+    const content = document.getElementById('modal-hapus-absensi-content');
+    modal.classList.add('opacity-0');
+    content.classList.remove('scale-100');
+    content.classList.add('scale-95');
+    setTimeout(() => modal.classList.add('hidden'), 300);
+}
+
+async function confirmHapusAbsensi() {
+    const mode = document.getElementById('hapus-absensi-mode').value;
+    const alasan = document.getElementById('hapus-absensi-alasan').value;
+    const catatan = document.getElementById('hapus-absensi-catatan').value.trim();
+    const headers = { 'Authorization': 'Bearer ' + localStorage.getItem('admin_token') };
+
+    if (mode === 'alpa') {
+        if (!confirm('Anda yakin ingin menghapus ALPA ini sesuai alasan yang dipilih?')) return;
+    } else if (alasan === 'HAPUS_PERMANEN') {
+        if (!confirm('PERINGATAN: Data yang dihapus permanen tidak dapat dikembalikan. Lanjutkan?')) return;
+    }
+
     try {
-        const response = await fetch(`${API_BASE}/absensi/manual`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + localStorage.getItem('admin_token') },
-            body: JSON.stringify({ id_karyawan, status: 'LIBUR', keterangan: 'Penghapusan Alpa (Manual)', tanggal, jam_masuk: null, jam_keluar: null })
-        });
+        let response;
+        if (mode === 'alpa') {
+            const status = alasan === 'TIDAK_APEL_3X' ? 'TIDAK_APEL_3X' : 'LIBUR';
+            const keterangan = alasan === 'TIDAK_APEL_3X'
+                ? `[DIHAPUS: Tidak ikut apel 3x]${catatan ? ' ' + catatan : ''}`
+                : 'Penghapusan Alpa (Manual)';
+            response = await fetch(`${API_BASE}/absensi/manual`, {
+                method: 'POST',
+                headers: { ...headers, 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    id_karyawan: document.getElementById('hapus-absensi-idk').value,
+                    status,
+                    keterangan,
+                    tanggal: document.getElementById('hapus-absensi-tanggal').value,
+                    jam_masuk: null,
+                    jam_keluar: null
+                })
+            });
+        } else {
+            response = await fetch(`${API_BASE}/absensi/${document.getElementById('hapus-absensi-id').value}`, {
+                method: 'DELETE',
+                headers: { ...headers, 'Content-Type': 'application/json' },
+                body: JSON.stringify({ alasan_hapus: alasan, catatan })
+            });
+        }
         const result = await response.json();
-        if (response.ok && result.success) {
-            showToast("Alpa berhasil dihapus!", 'success');
-            if(window._closePelanggaranModal) window._closePelanggaranModal();
+
+        if (result.success) {
+            showToast(result.message || 'Data berhasil dihapus', 'success');
+            closeHapusAbsensiModal();
+            if (window._closePelanggaranModal) window._closePelanggaranModal();
             loadDailyData(true);
             loadMonthlyRecap(true);
+            loadOverviewData(true);
             if (document.getElementById('view-view-db') && !document.getElementById('view-view-db').classList.contains('hidden')) {
                 loadViewDbData();
             }
         } else {
-            showToast("Gagal menghapus Alpa: " + result.message, 'error');
+            showToast(`Gagal menghapus: ${result.message}`, 'error');
         }
-    } catch(e) {
-        showToast("Error jaringan", 'error');
+    } catch (e) {
+        showToast(`Error: ${e.message}`, 'error');
     }
 }
 
@@ -1797,6 +1839,8 @@ function filterPerformanceData() {
 
 function filterPerformanceStatus(status) {
     perfStatusFilter = status;
+    const selectEl = document.getElementById('perf-status-select');
+    if (selectEl && selectEl.value !== status) selectEl.value = status;
 
     const btnAll = document.getElementById('perf-filter-all');
     const btnSangat = document.getElementById('perf-filter-sangat-baik');
@@ -1892,8 +1936,8 @@ async function loadEmployees(silent = false) {
 
         if (employees.length > 0) {
             employees.forEach(emp => {
-                // Gunakan foto asli jika ada, jika tidak pakai avatar UI
-                const photoSrc = emp.foto ? `data:image/jpeg;base64,${emp.foto}` : `https://ui-avatars.com/api/?name=${encodeURIComponent(emp.nama)}&background=10b981&color=fff`;
+                // Gunakan foto asli jika ada, jika tidak pakai SVG avatar inisial lokal (offline-ready)
+                const photoSrc = emp.foto ? `data:image/jpeg;base64,${emp.foto}` : makeLocalInitialsAvatar(emp.nama, '#0f2942');
 
                 // [NEW] Hitung Jumlah Sampel Wajah
                 let sampleCount = 0;
@@ -2256,16 +2300,37 @@ async function deleteAllCorruptData() {
 }
 
 // --- FITUR: EDIT EMPLOYEE ---
-function openEditModal(id) {
-    let emp = globalEmployees.find(e => e.id_karyawan === id);
-    if (!emp) emp = globalPerformanceData.find(e => e.id_karyawan === id); // Fallback cari di data rekap
+async function openEditModal(id) {
+    let emp = globalEmployees.find(e => e.id_karyawan === id) || globalPerformanceData.find(e => e.id_karyawan === id);
+    if (!emp || emp.status_kepegawaian === undefined) {
+        try {
+            const res = await fetch(`${API_BASE}/karyawan/${encodeURIComponent(id)}?_t=${Date.now()}`, {
+                headers: { 'Authorization': 'Bearer ' + localStorage.getItem('admin_token') }
+            });
+            const json = await res.json();
+            if (json.success && json.data) emp = Object.assign({}, emp || {}, json.data);
+        } catch (e) { /* fallback to local */ }
+    }
     if (!emp) return;
 
-    document.getElementById('edit-id').value = emp.id_karyawan;
-    document.getElementById('edit-id-display').value = emp.id_karyawan;
-    document.getElementById('edit-nama').value = emp.nama;
-    document.getElementById('edit-jabatan').value = emp.jabatan || '';
-    document.getElementById('edit-no-urut').value = (emp.no_urut && emp.no_urut !== 9999) ? emp.no_urut : '';
+    const setVal = (elId, v) => { const el = document.getElementById(elId); if (el) el.value = v; };
+    setVal('edit-id', emp.id_karyawan);
+    setVal('edit-id-display', emp.id_karyawan);
+    setVal('edit-nip', emp.nip || '');
+    setVal('edit-nama', emp.nama || '');
+    setVal('edit-jabatan', emp.jabatan || '');
+    setVal('edit-no-urut', (emp.no_urut && emp.no_urut !== 9999) ? emp.no_urut : '');
+    setVal('edit-tmt-kerja', emp.tmt_kerja ? String(emp.tmt_kerja).slice(0, 10) : '');
+    setVal('edit-status-kepegawaian', emp.status_kepegawaian || 'PNS');
+    setVal('edit-golongan', emp.golongan || 'III');
+    setVal('edit-ptkp', emp.ptkp || 'TK/0');
+    setVal('edit-jenis-ketenagaan', emp.jenis_ketenagaan || '');
+    setVal('edit-tugas-admin', (!emp.tugas_admin || emp.tugas_admin === 'none') ? '' : emp.tugas_admin);
+    setVal('edit-jml-program', emp.jml_program || 0);
+    setVal('edit-gaji-custom', (emp.gaji_pokok_custom !== null && emp.gaji_pokok_custom !== undefined) ? emp.gaji_pokok_custom : '');
+    setVal('edit-tunjangan-custom', (emp.tunjangan_custom !== null && emp.tunjangan_custom !== undefined) ? emp.tunjangan_custom : '');
+    const chkKhusus = document.getElementById('edit-penugasan-khusus');
+    if (chkKhusus) chkKhusus.checked = Boolean(Number(emp.is_penugasan_khusus));
 
     const modal = document.getElementById('modal-edit-employee');
     const content = document.getElementById('modal-edit-content');
@@ -2297,18 +2362,36 @@ const toBase64 = file => new Promise((resolve, reject) => {
 });
 
 async function updateEmployee() {
-    const id = document.getElementById('edit-id').value;
-    const nama = document.getElementById('edit-nama').value;
-    const jabatan = document.getElementById('edit-jabatan').value;
-    const no_urut = document.getElementById('edit-no-urut').value;
+    const getVal = (elId, def = '') => { const el = document.getElementById(elId); return el ? el.value : def; };
+    const id = getVal('edit-id');
+    const nama = getVal('edit-nama');
+    const jabatan = getVal('edit-jabatan');
+    const no_urut = getVal('edit-no-urut');
     const fileInput = document.getElementById('edit-foto-input');
 
+    const payload = {
+        nama,
+        jabatan,
+        no_urut,
+        nip: getVal('edit-nip'),
+        status_kepegawaian: getVal('edit-status-kepegawaian', 'PNS'),
+        golongan: getVal('edit-golongan', 'III'),
+        ptkp: getVal('edit-ptkp', 'TK/0'),
+        jenis_ketenagaan: getVal('edit-jenis-ketenagaan'),
+        tugas_admin: getVal('edit-tugas-admin', ''),
+        jml_program: parseInt(getVal('edit-jml-program', '0'), 10) || 0,
+        tmt_kerja: getVal('edit-tmt-kerja'),
+        is_penugasan_khusus: Boolean(document.getElementById('edit-penugasan-khusus')?.checked),
+        gaji_pokok_custom: getVal('edit-gaji-custom'),
+        tunjangan_custom: getVal('edit-tunjangan-custom')
+    };
+
     try {
-        // 1. Update Data Teks (Nama & Jabatan)
-        const response = await fetch(`${API_BASE}/karyawan/${id}`, {
+        // 1. Update Data Teks + Profil Jaspel/PPh 21
+        const response = await fetch(`${API_BASE}/karyawan/${encodeURIComponent(id)}`, {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + localStorage.getItem('admin_token') },
-            body: JSON.stringify({ nama, jabatan, no_urut })
+            body: JSON.stringify(payload)
         });
         const result = await response.json();
 
@@ -2330,14 +2413,19 @@ async function updateEmployee() {
             if (!resFotoJson.success) throw new Error("Gagal upload foto: " + resFotoJson.message);
         }
 
-        showToast('Data pegawai & foto berhasil diperbarui!', 'success');
+        showToast('Data pegawai & profil Jaspel/PPh 21 berhasil diperbarui!', 'success');
         closeEditModal();
-        loadEmployees(); // Refresh list
+        loadEmployees();
         loadOverviewData();
         
-        // [NEW] Refresh Monthly Recap if active (Agar urutan nama langsung berubah)
         if (document.getElementById('view-monthly') && !document.getElementById('view-monthly').classList.contains('hidden')) {
             loadMonthlyRecap(true);
+        }
+        if (document.getElementById('view-payroll') && !document.getElementById('view-payroll').classList.contains('hidden') && typeof loadEnterprisePayroll === 'function') {
+            loadEnterprisePayroll();
+        }
+        if (document.getElementById('view-performance') && !document.getElementById('view-performance').classList.contains('hidden')) {
+            loadPerformanceData(true);
         }
         
         // Reset input file
@@ -2400,18 +2488,41 @@ async function openManualModal() {
     const typeSelect = document.getElementById('manual-type');
     const timeContainer = document.getElementById('manual-time-container');
     
-    if (typeSelect && timeContainer) {
-        typeSelect.onchange = function() {
-            // [UPDATE] Tampilkan input waktu untuk HADIR_MANUAL dan DL agar bisa set jam kerja custom
-            if (this.value === 'HADIR_MANUAL' || this.value === 'DL') {
+    // Helper isi otomatis jam kerja default untuk Hadir Manual / Jatah Libur
+    const syncManualPresetFields = () => {
+        if (!typeSelect) return;
+        const val = typeSelect.value;
+        if (timeContainer) {
+            if (val === 'HADIR_MANUAL' || val === 'DL' || val === 'JATAH_LIBUR_HADIR') {
                 timeContainer.classList.remove('hidden');
             } else {
                 timeContainer.classList.add('hidden');
             }
-        };
-        // Trigger saat modal dibuka untuk reset state
-        typeSelect.onchange();
+        }
+        if (val === 'JATAH_LIBUR_HADIR') {
+            const empId = select ? select.value : '';
+            const tglVal = document.getElementById('manual-date')?.value || '';
+            const jmEl = document.getElementById('manual-jam-masuk');
+            const jkEl = document.getElementById('manual-jam-keluar');
+            const descEl = document.getElementById('manual-desc');
+            const defHours = typeof window.resolveDefaultShiftHoursForWeekly === 'function'
+                ? window.resolveDefaultShiftHoursForWeekly(empId, tglVal)
+                : { jamMasuk: (systemConfig?.jam_kerja_mulai || '07:30').slice(0, 5), jamKeluar: (systemConfig?.jam_pulang_start || '14:00').slice(0, 5) };
+            if (jmEl) jmEl.value = defHours.jamMasuk;
+            if (jkEl) jkEl.value = defHours.jamKeluar;
+            if (descEl && (!descEl.value.trim() || descEl.value.includes('Jatah Libur Mingguan'))) {
+                descEl.value = 'Jatah Libur Mingguan (Tetap Dianggap Masuk)';
+            }
+        }
+    };
+
+    if (typeSelect) {
+        typeSelect.onchange = syncManualPresetFields;
+        syncManualPresetFields();
     }
+    const dateInputEl = document.getElementById('manual-date');
+    if (dateInputEl) dateInputEl.onchange = () => { if (typeSelect?.value === 'JATAH_LIBUR_HADIR') syncManualPresetFields(); };
+    if (select) select.onchange = () => { if (typeSelect?.value === 'JATAH_LIBUR_HADIR') syncManualPresetFields(); };
 
     // [FIX] Set tanggal lokal hari ini sebagai default (mencegah bug tanggal mundur ke kemarin akibat UTC valueAsDate)
     const nowLocal = new Date();
@@ -2459,10 +2570,15 @@ function closeManualModal() {
     setTimeout(() => modal.classList.add('hidden'), 300);
 }
 
+let isSubmittingManualStatus = false;
+
 async function submitManualStatus() {
+    if (isSubmittingManualStatus) return;
+
     const id_karyawan = document.getElementById('manual-emp-select').value;
-    const status = document.getElementById('manual-type').value;
-    const keterangan = document.getElementById('manual-desc').value;
+    const rawStatus = document.getElementById('manual-type').value;
+    let status = rawStatus;
+    let keterangan = document.getElementById('manual-desc').value || '';
     const tanggal = document.getElementById('manual-date').value;
     
     // Ambil data waktu manual (jika ada)
@@ -2474,10 +2590,34 @@ async function submitManualStatus() {
         return;
     }
 
-    if (status === 'HADIR_MANUAL' && !jam_masuk) {
-        showToast("Untuk Masuk Normal, Jam Masuk wajib diisi.", 'warning');
+    // Cegah salah input pada hari Minggu tanpa konfirmasi
+    const tglParts = String(tanggal).slice(0, 10).split('-').map(Number);
+    if (tglParts.length === 3 && !tglParts.some(isNaN)) {
+        const dObj = new Date(tglParts[0], tglParts[1] - 1, tglParts[2]);
+        if (dObj.getDay() === 0) {
+            const lanjutMinggu = confirm(`PERINGATAN: Tanggal ${tanggal} adalah hari MINGGU (hari libur).\n\nInput pada hari Minggu dapat membuat total rekap bulanan melebihi jumlah hari kerja. Yakin tetap simpan?`);
+            if (!lanjutMinggu) return;
+        }
+    }
+
+    if ((rawStatus === 'HADIR_MANUAL' || rawStatus === 'JATAH_LIBUR_HADIR') && !jam_masuk) {
+        showToast("Untuk status dianggap masuk, Jam Masuk wajib diisi.", 'warning');
         return;
     }
+
+    if (rawStatus === 'JATAH_LIBUR_HADIR') {
+        status = 'HADIR_MANUAL';
+        const cleanKet = keterangan.trim();
+        if (!cleanKet) {
+            keterangan = 'Jatah Libur Mingguan [JATAH LIBUR MINGGUAN]';
+        } else if (!/\[JATAH LIBUR MINGGUAN\]/i.test(cleanKet)) {
+            keterangan = `${cleanKet} [JATAH LIBUR MINGGUAN]`;
+        }
+    }
+
+    const submitBtn = document.querySelector('#modal-manual-status button[onclick*="submitManualStatus"]');
+    isSubmittingManualStatus = true;
+    if (submitBtn) submitBtn.disabled = true;
 
     // Simulasi Kirim ke API (Anda perlu membuat endpoint ini di backend)
     // POST /api/absensi/manual { id_karyawan, status, keterangan, tanggal, jam_masuk, jam_keluar }
@@ -2508,6 +2648,7 @@ async function submitManualStatus() {
                 loadJadwalLiburRequests(true);
             } else if (typeof refreshJadwalLiburBadge === 'function') {
                 refreshJadwalLiburBadge();
+                if (typeof loadWeeklyLiburMonitor === 'function') loadWeeklyLiburMonitor(true);
             }
             if (typeof loadKoreksiScanRequests === 'function') {
                 loadKoreksiScanRequests(true);
@@ -2520,6 +2661,9 @@ async function submitManualStatus() {
         }
     } catch (e) {
         showToast("Error koneksi: " + e.message, 'error');
+    } finally {
+        isSubmittingManualStatus = false;
+        if (submitBtn) submitBtn.disabled = false;
     }
 }
 
@@ -2545,28 +2689,13 @@ async function deleteAbsensiDb(id, nama) {
     }
 }
 
-// --- FITUR: DELETE ABSENSI HARIAN ---
+// --- FITUR: DELETE ABSENSI HARIAN (PILIH ALASAN) ---
 async function deleteAbsensi(event, id, nama) {
     event.stopPropagation(); // Mencegah modal detail terbuka saat klik tombol hapus
-    if (!confirm(`PERINGATAN: Apakah Anda yakin ingin menghapus data absensi harian untuk "${nama}"?\n\nData yang dihapus tidak dapat dikembalikan.`)) return;
-
-    try {
-        const response = await fetch(`${API_BASE}/absensi/${id}`, { 
-            method: 'DELETE',
-            headers: { 'Authorization': 'Bearer ' + localStorage.getItem('admin_token') }
-        });
-        const result = await response.json();
-
-        if (result.success) {
-            showToast('Data absensi berhasil dihapus', 'success');
-            loadDailyData(); // Refresh tabel harian
-            loadOverviewData(); // Refresh statistik
-        } else {
-            showToast(`Gagal menghapus: ${result.message}`, 'error');
-        }
-    } catch (e) {
-        showToast(`Error: ${e.message}`, 'error');
-    }
+    const now = new Date();
+    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    const tanggal = document.getElementById('filter-daily-date').value || today;
+    openHapusAbsensiModal({ mode: 'record', id, nama, tanggal });
 }
 
 function getChartThemePalette() {
@@ -2630,9 +2759,24 @@ window.refreshDashboardChartsTheme = function() {
     }
 };
 
+/**
+ * SVG avatar inisial lokal agar tidak bergantung ke layanan eksternal saat offline
+ */
+function makeLocalInitialsAvatar(name, bgHex = '#0f2942') {
+    const clean = String(name || 'PG').trim();
+    const parts = clean.split(/\s+/).filter(Boolean);
+    const initials = (parts.length >= 2
+        ? (parts[0][0] + parts[1][0])
+        : clean.slice(0, 2)).toUpperCase().replace(/[^A-Z0-9]/g, '') || 'PG';
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128"><rect width="128" height="128" rx="64" fill="${bgHex}"/><text x="64" y="68" text-anchor="middle" dominant-baseline="middle" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="46" font-weight="700" fill="#ffffff">${initials}</text></svg>`;
+    return `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`;
+}
+
 // --- CHART RENDERER: PIE CHART ---
 function renderPieChart(present, late, absent) {
-    const ctxPie = document.getElementById('pieChart').getContext('2d');
+    const canvasPie = document.getElementById('pieChart');
+    if (!canvasPie || typeof Chart === 'undefined') return;
+    const ctxPie = canvasPie.getContext('2d');
     const p = getChartThemePalette();
 
     // Destroy old instances if exist
@@ -2664,16 +2808,21 @@ function renderPieChart(present, late, absent) {
                 tooltip: {
                     backgroundColor: p.tooltipBg,
                     titleColor: p.tooltipTitle,
+                    titleFont: { family: 'Inter', size: 12, weight: '700' },
                     bodyColor: p.tooltipBody,
-                    bodyFont: { family: 'Inter', size: 13, weight: 'bold' },
+                    bodyFont: { family: "'JetBrains Mono', monospace", size: 12, weight: '600' },
                     borderColor: p.tooltipBorder,
                     borderWidth: 1,
+                    cornerRadius: 8,
                     padding: 12,
                     boxPadding: 6,
                     usePointStyle: true,
                     callbacks: {
                         label: function(context) {
-                            return ' ' + context.label + ': ' + context.raw + ' Pegawai';
+                            const total = (context.dataset?.data || []).reduce((a, b) => a + Number(b || 0), 0);
+                            const val = Number(context.raw || 0);
+                            const pct = total > 0 ? ((val / total) * 100).toFixed(1) : '0.0';
+                            return ` ${context.label}: ${val} Pegawai (${pct}%)`;
                         }
                     }
                 }
@@ -2724,7 +2873,9 @@ function updateLineChartData(data) {
 }
 
 function initLineChart() {
-    const ctxLine = document.getElementById('attendanceChart').getContext('2d');
+    const canvasLine = document.getElementById('attendanceChart');
+    if (!canvasLine || typeof Chart === 'undefined') return;
+    const ctxLine = canvasLine.getContext('2d');
     const p = getChartThemePalette();
     
     if (attendanceChartInstance) attendanceChartInstance.destroy();
@@ -2770,13 +2921,20 @@ function initLineChart() {
                     backgroundColor: p.tooltipBg,
                     titleColor: p.tooltipTitle,
                     bodyColor: p.tooltipBody,
-                    titleFont: { family: 'Inter', size: 14, weight: 'bold' },
-                    bodyFont: { family: 'Inter', size: 13, weight: '500' },
+                    titleFont: { family: 'Inter', size: 12, weight: '700' },
+                    bodyFont: { family: "'JetBrains Mono', monospace", size: 12, weight: '600' },
                     borderColor: p.tooltipBorder,
                     borderWidth: 1,
+                    cornerRadius: 8,
                     padding: 12,
                     usePointStyle: true,
-                    boxPadding: 6
+                    boxPadding: 6,
+                    callbacks: {
+                        label: function(context) {
+                            const val = Number(context.raw ?? 0);
+                            return ` ${context.dataset?.label || 'Kehadiran'}: ${val} Pegawai`;
+                        }
+                    }
                 }
             }
         }
@@ -2861,10 +3019,47 @@ function getCurrentLocation() {
     }
 }
 
-// --- FITUR: SIDEBAR TOGGLE (Full Width) ---
+// --- FITUR: SIDEBAR TOGGLE (Desktop Mini Icon-Rail 72px & Mobile Drawer) ---
+function syncSidebarRailTooltips() {
+    document.querySelectorAll('#sidebar .nav-item, #sidebar button[onclick*="switchTab"]').forEach(el => {
+        if (!el.getAttribute('title')) {
+            const labelSpan = el.querySelector('span:not([id*="badge"])');
+            const label = (labelSpan ? labelSpan.textContent : el.textContent || '').trim().replace(/\s+/g, ' ');
+            if (label) el.setAttribute('title', label);
+        }
+    });
+}
+
+function hydrateSidebarAdminSession() {
+    const userEl = document.getElementById('sidebar-session-user');
+    const statusEl = document.getElementById('sidebar-sync-status');
+    if (userEl) {
+        let adminName = 'Admin Keuangan';
+        try {
+            const sessionRaw = localStorage.getItem('pkm_wana_session');
+            if (sessionRaw) {
+                const parsed = JSON.parse(sessionRaw);
+                adminName = parsed?.nama || parsed?.username || parsed?.user || adminName;
+            } else {
+                const token = localStorage.getItem('admin_token') || '';
+                const parts = token.split('.');
+                if (parts.length === 3) {
+                    const payload = JSON.parse(atob(parts[1].replace(/-/g, '+').replace(/_/g, '/')));
+                    adminName = payload?.nama || payload?.username || payload?.sub || adminName;
+                }
+            }
+        } catch (e) {}
+        userEl.textContent = adminName;
+    }
+    if (statusEl) {
+        statusEl.textContent = navigator.onLine ? 'SQLite Local • Online' : 'Offline Mode';
+    }
+}
+
 function toggleSidebar() {
     const sidebar = document.getElementById('sidebar');
     const overlay = document.getElementById('sidebar-overlay');
+    const btnToggle = document.getElementById('btn-toggle-sidebar');
 
     if (!sidebar) return;
 
@@ -2895,57 +3090,149 @@ function toggleSidebar() {
             }
         }
     } else {
-        // Logika Desktop: Bergeser ke kiri (slide out) atau muncul kembali (slide in)
-        sidebar.classList.toggle('collapsed');
+        // Logika Desktop: Mode Compact Icon-Rail (72px <-> 268px) tanpa hilangkan navigasi
+        sidebar.classList.remove('collapsed');
+        const nextRail = !sidebar.classList.contains('is-rail');
+        sidebar.classList.toggle('is-rail', nextRail);
+        if (btnToggle) {
+            btnToggle.setAttribute('aria-expanded', nextRail ? 'false' : 'true');
+            btnToggle.setAttribute('title', nextRail ? 'Perluas Sidebar Lengkap' : 'Perkecil Sidebar ke Mode Ikon');
+        }
         try {
-            localStorage.setItem('sidebar_collapsed', sidebar.classList.contains('collapsed') ? '1' : '0');
+            localStorage.setItem('pkm_sidebar_rail', nextRail ? '1' : '0');
+            localStorage.setItem('sidebar_collapsed', '0');
         } catch (e) {}
     }
 
     // Trigger resize event agar grafik Chart.js & tabel langsung beradaptasi secara mulus
-    setTimeout(() => window.dispatchEvent(new Event('resize')), 350);
+    setTimeout(() => window.dispatchEvent(new Event('resize')), 300);
 }
 
 function setupSidebarToggle() {
-    // Restore preferensi sidebar jika sebelumnya disembunyikan di desktop
     const sidebar = document.getElementById('sidebar');
+    const btnToggle = document.getElementById('btn-toggle-sidebar');
+    syncSidebarRailTooltips();
+    hydrateSidebarAdminSession();
+    window.addEventListener('online', hydrateSidebarAdminSession);
+    window.addEventListener('offline', hydrateSidebarAdminSession);
+
     if (sidebar && window.innerWidth >= 768) {
         try {
-            if (localStorage.getItem('sidebar_collapsed') === '1') {
-                sidebar.classList.add('collapsed');
+            sidebar.classList.remove('collapsed');
+            const isRail = localStorage.getItem('pkm_sidebar_rail') === '1';
+            if (isRail) {
+                sidebar.classList.add('is-rail');
+                if (btnToggle) {
+                    btnToggle.setAttribute('aria-expanded', 'false');
+                    btnToggle.setAttribute('title', 'Perluas Sidebar Lengkap');
+                }
             }
         } catch (e) {}
     }
 }
 
 // --- FITUR: EXPORT CSV NYATA ---
+function extractCsvCellText(cell, colIndex) {
+    if (!cell) return '';
+    if (cell.dataset && cell.dataset.csvLabel !== undefined) {
+        return cell.dataset.csvLabel;
+    }
+    if (cell.dataset && cell.dataset.csvValue !== undefined) {
+        return cell.dataset.csvValue;
+    }
+
+    const clone = cell.cloneNode(true);
+    // Hapus elemen dekoratif/aksi agar tidak ikut terbawa ke CSV (misal inisial avatar, tombol hapus, ikon)
+    clone.querySelectorAll('[data-csv-ignore], .print\\:hidden, button, script, style, i.fa-solid, i.fa-regular, i.fa-brands').forEach(el => el.remove());
+
+    // Jika sel berisi beberapa baris blok (misal matrix masuk/keluar/telat), gabungkan per baris dengan " | "
+    const directDivs = Array.from(clone.children).filter(el => el.tagName === 'DIV' && !el.classList.contains('flex'));
+    let rawText = '';
+    if (directDivs.length > 1) {
+        rawText = directDivs
+            .map(d => d.textContent.replace(/\s+/g, ' ').trim())
+            .filter(Boolean)
+            .join(' | ');
+    } else {
+        rawText = clone.textContent.replace(/\s+/g, ' ').trim();
+    }
+
+    if (colIndex === 0 && !rawText && cell.tagName === 'TH') {
+        return 'No';
+    }
+    return rawText;
+}
+
+function escapeCsvCell(value) {
+    const str = String(value ?? '').replace(/[\r\n]+/g, ' ').trim();
+    return `"${str.replace(/"/g, '""')}"`;
+}
+
 function exportExcel() {
     const table = document.getElementById('table-rekap');
     if (!table) return;
 
-    let csv = [];
-    const rows = table.querySelectorAll("tr");
-    
+    const delimiter = ';'; // Gunakan semicolon agar langsung terpisah rapi di Excel & WPS Office locale Indonesia
+    const csvRows = [];
+    const rows = table.querySelectorAll('tr');
+
     for (let i = 0; i < rows.length; i++) {
-        let row = [], cols = rows[i].querySelectorAll("td, th");
-        for (let j = 0; j < cols.length; j++) 
-            row.push('"' + cols[j].innerText + '"'); // Quote text
+        const tr = rows[i];
+        // Lewati baris yang disembunyikan oleh filter pencarian
+        if (tr.style.display === 'none') continue;
+
+        const cols = tr.querySelectorAll('td, th');
+        if (cols.length === 0) continue;
+
+        const rowCells = [];
         for (let j = 0; j < cols.length; j++) {
-            // FIX: Escape double quotes dengan benar untuk CSV (replace " dengan "")
-            let cleanText = cols[j].innerText.replace(/"/g, '""');
-            row.push('"' + cleanText + '"'); 
+            const col = cols[j];
+            // Lewati kolom aksi (yang diberi class print:hidden atau data-csv-ignore)
+            if (col.classList.contains('print:hidden') || col.dataset.csvIgnore === 'true') {
+                continue;
+            }
+
+            const text = extractCsvCellText(col, j);
+            rowCells.push(escapeCsvCell(text));
+
+            // Pertahankan perataan kolom jika sel memakai colspan (misal baris Total Ringkasan)
+            const colspan = parseInt(col.getAttribute('colspan') || '1', 10);
+            for (let c = 1; c < colspan; c++) {
+                rowCells.push('""');
+            }
         }
-        csv.push(row.join(","));
+
+        if (rowCells.length > 0) {
+            csvRows.push(rowCells.join(delimiter));
+        }
     }
 
-    const csvFile = new Blob([csv.join("\n")], { type: "text/csv" });
-    const downloadLink = document.createElement("a");
-    const _now = new Date(); downloadLink.download = `Rekap_Absensi_${_now.getFullYear()}-${String(_now.getMonth()+1).padStart(2,'0')}-${String(_now.getDate()).padStart(2,'0')}.csv`;
-    downloadLink.href = window.URL.createObjectURL(csvFile);
-    downloadLink.style.display = "none";
+    if (csvRows.length === 0) {
+        if (typeof showToast === 'function') showToast('Tidak ada data untuk diexport ke CSV.', 'warning');
+        return;
+    }
+
+    // Tambahkan UTF-8 BOM (\uFEFF) dan CRLF (\r\n) agar karakter & kolom terbaca sempurna di Excel / WPS Spreadsheets
+    const csvContent = '\uFEFF' + csvRows.join('\r\n');
+    const csvFile = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const downloadLink = document.createElement('a');
+    const monthVal = document.getElementById('filter-month')?.value;
+    const formatVal = document.getElementById('rekap-format')?.value;
+    const _now = new Date();
+    const dateStamp = `${_now.getFullYear()}-${String(_now.getMonth() + 1).padStart(2, '0')}-${String(_now.getDate()).padStart(2, '0')}`;
+    const suffix = formatVal === 'menyamping' ? '_Matrix' : '';
+    const periodPart = monthVal ? `_${monthVal}` : `_${dateStamp}`;
+
+    downloadLink.download = `Rekap_Absensi${suffix}${periodPart}.csv`;
+    const url = window.URL.createObjectURL(csvFile);
+    downloadLink.href = url;
+    downloadLink.style.display = 'none';
     document.body.appendChild(downloadLink);
     downloadLink.click();
     document.body.removeChild(downloadLink);
+    setTimeout(() => window.URL.revokeObjectURL(url), 1000);
+
+    if (typeof showToast === 'function') showToast('Rekap bulanan berhasil diexport ke CSV!', 'success');
 }
 
 // --- FITUR: PRINT REPORT ---
@@ -3135,10 +3422,10 @@ async function openModal(idKaryawan) {
     const modal = document.getElementById('modal-employee');
     const content = document.getElementById('modal-content');
     
-    // Ambil foto terbaru (karena di rekap tidak ada foto, kita fetch ulang atau pakai placeholder)
-    // Untuk efisiensi, kita pakai placeholder dulu atau fetch detail jika ada endpoint
-    // Disini kita pakai placeholder default jika tidak ada data foto di rekap
-    document.getElementById('modal-foto').src = `https://ui-avatars.com/api/?name=${emp.nama}&background=10b981&color=fff&size=128`;
+    // Gunakan avatar inisial lokal agar tetap tampil tajam tanpa koneksi internet
+    document.getElementById('modal-foto').src = emp.foto
+        ? `data:image/jpeg;base64,${emp.foto}`
+        : makeLocalInitialsAvatar(emp.nama, '#0f2942');
     
     // Isi Data
     document.getElementById('modal-nama').textContent = emp.nama;
@@ -3164,6 +3451,65 @@ async function openModal(idKaryawan) {
     `;
     document.getElementById('modal-stats-grid').innerHTML = statsHTML;
 
+    // Ringkasan Jaspel (Permenkes 6/2022) & PPh 21 Live di Drawer Pegawai
+    const jaspelBox = document.getElementById('modal-jaspel-preview');
+    if (jaspelBox) {
+        try {
+            const engine = window.JaspelTaxEngine;
+            const cfg = typeof getPayrollConfigObject === 'function' ? getPayrollConfigObject() : {};
+            const now = new Date();
+            const activePeriod = document.getElementById('payroll-month')?.value
+                || document.getElementById('rekap-month')?.value
+                || `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+            if (engine && typeof engine.computeEmployeeJaspelPoints === 'function') {
+                const dataset = Array.isArray(globalPerformanceData) && globalPerformanceData.length > 0 ? globalPerformanceData : [emp];
+                const batch = typeof engine.computeBatchPayroll === 'function'
+                    ? engine.computeBatchPayroll(dataset, cfg, activePeriod)
+                    : null;
+                const matched = batch && Array.isArray(batch.employees)
+                    ? batch.employees.find(x => String(x.id_karyawan) === String(emp.id_karyawan))
+                    : null;
+                const jp = matched ? matched.jaspelInfo : engine.computeEmployeeJaspelPoints(emp, cfg, activePeriod);
+                const inc = matched ? matched.income : null;
+                const tax = matched ? matched.tax : null;
+                const fmtRp = engine.formatRupiah || (v => `Rp ${Number(v || 0).toLocaleString('id-ID')}`);
+                jaspelBox.innerHTML = `
+                    <div class="rounded-xl border border-slate-200 bg-slate-50/90 p-3.5 shadow-xs">
+                        <div class="flex items-center justify-between gap-2 pb-2 mb-2 border-b border-slate-200/80">
+                            <span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-700">
+                                <i class="fa-solid fa-scale-balanced text-blue-700 mr-1"></i>Estimasi Jaspel &amp; PPh 21
+                            </span>
+                            <span class="px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 font-mono text-[10px] font-bold">
+                                ${jp.totalPoin.toFixed(2)} Poin
+                            </span>
+                        </div>
+                        <div class="grid grid-cols-2 gap-2 text-[11px]">
+                            <div class="bg-white rounded-lg p-2 border border-slate-200/70">
+                                <div class="text-[9px] uppercase text-slate-400 font-bold">Rincian Poin PMK 6/22</div>
+                                <div class="font-mono font-bold text-slate-800 mt-0.5">Ket +${jp.poinKetenagaan} • MK +${jp.poinMasaKerja}</div>
+                                <div class="text-[10px] text-slate-500">Hadir ${jp.poinKehadiran} (${jp.persenKehadiran}%)</div>
+                            </div>
+                            <div class="bg-white rounded-lg p-2 border border-slate-200/70">
+                                <div class="text-[9px] uppercase text-slate-400 font-bold">Est. Jaspel Bruto</div>
+                                <div class="font-mono font-extrabold text-blue-800 mt-0.5">${inc ? fmtRp(inc.jaspelBruto) : '-'}</div>
+                                <div class="text-[10px] text-slate-500">${tax ? `PPh 21: ${fmtRp(tax.totalPph)}` : 'Buka tab Gaji untuk hitung'}</div>
+                            </div>
+                        </div>
+                        ${matched ? `
+                        <div class="mt-2 pt-2 border-t border-slate-200/80 flex items-center justify-between text-xs">
+                            <span class="text-slate-600 font-semibold">Est. Take Home Pay</span>
+                            <span class="font-mono font-black text-emerald-700">${fmtRp(matched.takeHomePay)}</span>
+                        </div>` : ''}
+                    </div>
+                `;
+            } else {
+                jaspelBox.innerHTML = '';
+            }
+        } catch (err) {
+            jaspelBox.innerHTML = '';
+        }
+    }
+
     // [NEW] Tambahkan Tombol Cetak Slip Gaji di Modal
     const btnContainerId = 'modal-print-btn-container';
     let btnContainer = document.getElementById(btnContainerId);
@@ -3177,33 +3523,113 @@ async function openModal(idKaryawan) {
     }
 
     btnContainer.innerHTML = `
-        <button onclick="closeModal(); openEditModal('${emp.id_karyawan}')" class="flex items-center gap-2 px-4 py-2 bg-white border border-slate-200 text-slate-600 hover:text-blue-600 hover:border-blue-300 rounded-lg font-bold text-sm transition-all shadow-sm hover:shadow-md mr-3">
-            <i class="fa-solid fa-pen-to-square"></i> Edit Nama
+        <button onclick="closeModal(); openEditModal('${emp.id_karyawan}')" class="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 bg-white border border-slate-200 text-slate-700 hover:text-blue-700 hover:border-blue-300 rounded-lg font-bold text-xs transition-all shadow-xs mr-2.5">
+            <i class="fa-solid fa-pen-to-square"></i> Edit Profil &amp; Jaspel
         </button>
-        <button onclick="printSalarySlip('${emp.id_karyawan}')" class="flex items-center gap-2 px-5 py-2 bg-slate-800 hover:bg-slate-700 text-white rounded-lg font-bold text-sm transition-all shadow-lg hover:shadow-xl transform hover:-translate-y-0.5">
-            <i class="fa-solid fa-print"></i> Cetak Slip Gaji
+        <button onclick="printSalarySlip('${emp.id_karyawan}')" class="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-lg font-bold text-xs transition-all shadow-md">
+            <i class="fa-solid fa-print"></i> Cetak Slip Resmi
         </button>
     `;
+    btnContainer.className = 'mt-5 flex items-center justify-between border-t border-slate-200 pt-4';
 
-    // Animasi Masuk
+    // Klik backdrop untuk menutup drawer
+    modal.onclick = (ev) => { if (ev.target === modal) closeModal(); };
+
+    // Animasi Masuk (Slide-Over Drawer atau Center Modal)
     modal.classList.remove('hidden');
-    // Sedikit delay agar transisi opacity jalan
     setTimeout(() => {
         modal.classList.remove('opacity-0');
+        modal.classList.remove('drawer-closed');
+        modal.classList.add('drawer-open');
         content.classList.remove('scale-95');
         content.classList.add('scale-100');
-    }, 10);
+    }, 15);
 }
 
 function closeModal() {
     const modal = document.getElementById('modal-employee');
     const content = document.getElementById('modal-content');
+    if (!modal) return;
     
     modal.classList.add('opacity-0');
-    content.classList.remove('scale-100');
-    content.classList.add('scale-95');
+    modal.classList.remove('drawer-open');
+    modal.classList.add('drawer-closed');
+    if (content) {
+        content.classList.remove('scale-100');
+        content.classList.add('scale-95');
+    }
     setTimeout(() => modal.classList.add('hidden'), 300);
 }
+
+/**
+ * Corporate Banking Confirmation Dialog (Pengganti confirm() native browser)
+ * Mengembalikan Promise<boolean>
+ */
+window.showBankingConfirm = function (options = {}) {
+    const opts = typeof options === 'string' ? { message: options } : (options || {});
+    const modal = document.getElementById('modal-banking-confirm');
+    const card = document.getElementById('modal-banking-confirm-card');
+    if (!modal || !card) {
+        return Promise.resolve(window.confirm(opts.message || 'Lanjutkan tindakan ini?'));
+    }
+
+    const titleEl = document.getElementById('confirm-title');
+    const msgEl = document.getElementById('confirm-message');
+    const okBtn = document.getElementById('confirm-btn-ok');
+    const cancelBtn = document.getElementById('confirm-btn-cancel');
+    const closeBtn = document.getElementById('confirm-btn-x');
+    const iconWrap = document.getElementById('confirm-icon-wrap');
+    const iconEl = document.getElementById('confirm-icon');
+
+    if (titleEl) titleEl.textContent = opts.title || 'Konfirmasi Tindakan';
+    if (msgEl) msgEl.textContent = opts.message || 'Apakah Anda yakin ingin melanjutkan?';
+    if (okBtn) {
+        okBtn.textContent = opts.confirmText || 'Ya, Lanjutkan';
+        okBtn.className = opts.danger
+            ? 'px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-sm transition-colors'
+            : 'px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow-sm transition-colors';
+    }
+    if (cancelBtn) cancelBtn.textContent = opts.cancelText || 'Batal';
+    if (iconWrap && iconEl) {
+        iconWrap.className = opts.danger
+            ? 'w-8 h-8 rounded-lg bg-rose-500/20 text-rose-300 border border-rose-400/30 flex items-center justify-center text-sm'
+            : 'w-8 h-8 rounded-lg bg-amber-500/20 text-amber-300 border border-amber-400/30 flex items-center justify-center text-sm';
+        iconEl.className = opts.danger ? 'fa-solid fa-trash-can' : 'fa-solid fa-triangle-exclamation';
+    }
+
+    return new Promise((resolve) => {
+        let settled = false;
+        const finish = (val) => {
+            if (settled) return;
+            settled = true;
+            modal.classList.add('opacity-0');
+            card.classList.remove('scale-100');
+            card.classList.add('scale-95');
+            document.removeEventListener('keydown', onKey);
+            setTimeout(() => {
+                modal.classList.add('hidden');
+                resolve(val);
+            }, 180);
+        };
+        const onKey = (e) => {
+            if (e.key === 'Escape') finish(false);
+        };
+
+        okBtn.onclick = () => finish(true);
+        cancelBtn.onclick = () => finish(false);
+        if (closeBtn) closeBtn.onclick = () => finish(false);
+        modal.onclick = (e) => { if (e.target === modal) finish(false); };
+        document.addEventListener('keydown', onKey);
+
+        modal.classList.remove('hidden');
+        setTimeout(() => {
+            modal.classList.remove('opacity-0');
+            card.classList.remove('scale-95');
+            card.classList.add('scale-100');
+            okBtn.focus();
+        }, 15);
+    });
+};
 
 // --- HELPER: SKELETON LOADING GENERATOR ---
 function getSkeletonRows(cols, rows = 5) {
@@ -3305,47 +3731,109 @@ function changeTheme(colorName) {
     location.reload(); 
 }
 
-// --- FITUR: KONFIGURASI TANDA TANGAN (LOCAL STORAGE) ---
+// --- FITUR: KONFIGURASI TANDA TANGAN, JASPEL & PPH 21 (LOCAL STORAGE + DB SYNC) ---
+window.getPayrollConfigObject = function () {
+    let saved = {};
+    try {
+        saved = JSON.parse(localStorage.getItem('signatureConfig') || '{}');
+    } catch (e) {
+        saved = {};
+    }
+    const readInput = (id, fallbackVal) => {
+        const el = document.getElementById(id);
+        if (!el) return fallbackVal;
+        if (el.type === 'checkbox') return el.checked;
+        return el.value !== '' ? el.value : fallbackVal;
+    };
+    return Object.assign({
+        jaspelPersen: 60,
+        instansiMode: 'non_blud',
+        jaspelFormulaMode: 'pmk_additive',
+        sakitDlMode: 'pasal7_combined_max3',
+        slipStyle: 'resmi_kop',
+        slipFont: 'serif_ledger',
+        telatIncludeLupa: false,
+        useCustomTaxOverride: false,
+        instansiAlamat: 'Jl. Pengiran Iro Kusumo Wana Kecamatan Melinting'
+    }, saved, {
+        kepalaNama: readInput('conf-kepala-nama', saved.kepalaNama || ''),
+        kepalaNip: readInput('conf-kepala-nip', saved.kepalaNip || ''),
+        bendaharaNama: readInput('conf-bendahara-nama', saved.bendaharaNama || ''),
+        bendaharaNip: readInput('conf-bendahara-nip', saved.bendaharaNip || ''),
+        petugasNama: readInput('conf-petugas-nama', saved.petugasNama || ''),
+        petugasNip: readInput('conf-petugas-nip', saved.petugasNip || ''),
+        kotaTtd: readInput('conf-kota-ttd', saved.kotaTtd || ''),
+        instansiAlamat: readInput('conf-instansi-alamat', saved.instansiAlamat || 'Jl. Pengiran Iro Kusumo Wana Kecamatan Melinting'),
+        gajiPokok: readInput('conf-gaji-pokok', saved.gajiPokok || 0),
+        tunjanganJabatan: readInput('conf-tunjangan-jabatan', saved.tunjanganJabatan || 0),
+        uangMakan: readInput('conf-uang-makan', saved.uangMakan || 0),
+        uangTransport: readInput('conf-uang-transport', saved.uangTransport || 0),
+        bpjs: readInput('conf-bpjs', saved.bpjs || 0),
+        pajak: readInput('conf-pajak', saved.pajak || 0),
+        useCustomTaxOverride: document.getElementById('conf-use-custom-pajak') ? document.getElementById('conf-use-custom-pajak').checked : Boolean(saved.useCustomTaxOverride),
+        dendaTelat: readInput('conf-denda-telat', saved.dendaTelat || 0),
+        dendaAlpa: readInput('conf-denda-alpa', saved.dendaAlpa || 0),
+        dendaPsw: readInput('conf-denda-psw', saved.dendaPsw || 0),
+        dendaLupa: readInput('conf-denda-lupa', saved.dendaLupa || 0),
+        jaspelPool: readInput('conf-jaspel-pool', saved.jaspelPool || 0),
+        jaspelPersen: readInput('conf-jaspel-persen', saved.jaspelPersen || 60),
+        instansiMode: readInput('conf-instansi-mode', saved.instansiMode || 'non_blud'),
+        jaspelFormulaMode: readInput('conf-jaspel-formula-mode', saved.jaspelFormulaMode || 'pmk_additive'),
+        sakitDlMode: readInput('conf-sakit-dl-mode', saved.sakitDlMode || 'pasal7_combined_max3'),
+        slipStyle: readInput('conf-slip-style', saved.slipStyle || 'resmi_kop'),
+        slipFont: readInput('conf-slip-font', saved.slipFont || 'serif_ledger'),
+        telatIncludeLupa: document.getElementById('conf-telat-cut-lupa') ? document.getElementById('conf-telat-cut-lupa').checked : Boolean(saved.telatIncludeLupa),
+        gajiJabatanStr: readInput('conf-gaji-jabatan', saved.gajiJabatanStr || ''),
+        officeLat: readInput('conf-lat', saved.officeLat || 0),
+        officeLon: readInput('conf-lon', saved.officeLon || 0),
+        officeRadius: readInput('conf-radius', saved.officeRadius || 100),
+        jamPulangJumat: readInput('conf-jam-pulang-jumat', saved.jamPulangJumat || ''),
+        jamPulangSabtu: readInput('conf-jam-pulang-sabtu', saved.jamPulangSabtu || '')
+    });
+};
+
 async function saveSignatureConfig() {
     const config = {
-        kepalaNama: document.getElementById('conf-kepala-nama').value,
-        kepalaNip: document.getElementById('conf-kepala-nip').value,
-        petugasNama: document.getElementById('conf-petugas-nama').value,
-        petugasNip: document.getElementById('conf-petugas-nip').value,
-        // NEW: Konfigurasi Gaji
+        kepalaNama: document.getElementById('conf-kepala-nama')?.value || '',
+        kepalaNip: document.getElementById('conf-kepala-nip')?.value || '',
+        bendaharaNama: document.getElementById('conf-bendahara-nama')?.value || '',
+        bendaharaNip: document.getElementById('conf-bendahara-nip')?.value || '',
+        petugasNama: document.getElementById('conf-petugas-nama')?.value || '',
+        petugasNip: document.getElementById('conf-petugas-nip')?.value || '',
+        kotaTtd: document.getElementById('conf-kota-ttd')?.value || '',
+        instansiAlamat: document.getElementById('conf-instansi-alamat')?.value || 'Jl. Pengiran Iro Kusumo Wana Kecamatan Melinting',
         gajiPokok: document.getElementById('conf-gaji-pokok')?.value || 0,
         tunjanganJabatan: document.getElementById('conf-tunjangan-jabatan')?.value || 0,
         uangMakan: document.getElementById('conf-uang-makan')?.value || 0,
         uangTransport: document.getElementById('conf-uang-transport')?.value || 0,
         bpjs: document.getElementById('conf-bpjs')?.value || 0,
         pajak: document.getElementById('conf-pajak')?.value || 0,
+        useCustomTaxOverride: Boolean(document.getElementById('conf-use-custom-pajak')?.checked),
         dendaTelat: document.getElementById('conf-denda-telat')?.value || 0,
         dendaAlpa: document.getElementById('conf-denda-alpa')?.value || 0,
-        dendaPsw: document.getElementById('conf-denda-psw')?.value || 0, // [NEW]
-        dendaLupa: document.getElementById('conf-denda-lupa')?.value || 0, // [NEW]
-        // NEW: Jaspel & Poin
+        dendaPsw: document.getElementById('conf-denda-psw')?.value || 0,
+        dendaLupa: document.getElementById('conf-denda-lupa')?.value || 0,
         jaspelPool: document.getElementById('conf-jaspel-pool')?.value || 0,
-        poinJabatanStr: document.getElementById('conf-poin-jabatan')?.value || '',
-        poinPendidikanStr: document.getElementById('conf-poin-pendidikan')?.value || '',
-        poinJenisKetenagaanStr: document.getElementById('conf-poin-jenis')?.value || '',
-        poinStatusKepegawaianStr: document.getElementById('conf-poin-status')?.value || '',
-        poinAdmin: document.getElementById('conf-poin-admin')?.value || 0,
-
-        gajiJabatanStr: document.getElementById('conf-gaji-jabatan')?.value || '', 
-        // [NEW] Konfigurasi Lokasi
+        jaspelPersen: document.getElementById('conf-jaspel-persen')?.value || 60,
+        instansiMode: document.getElementById('conf-instansi-mode')?.value || 'non_blud',
+        jaspelFormulaMode: document.getElementById('conf-jaspel-formula-mode')?.value || 'pmk_additive',
+        sakitDlMode: document.getElementById('conf-sakit-dl-mode')?.value || 'pasal7_combined_max3',
+        slipStyle: document.getElementById('conf-slip-style')?.value || 'resmi_kop',
+        slipFont: document.getElementById('conf-slip-font')?.value || 'serif_ledger',
+        telatIncludeLupa: Boolean(document.getElementById('conf-telat-cut-lupa')?.checked),
+        gajiJabatanStr: document.getElementById('conf-gaji-jabatan')?.value || '',
         officeLat: document.getElementById('conf-lat')?.value || 0,
         officeLon: document.getElementById('conf-lon')?.value || 0,
         officeRadius: document.getElementById('conf-radius')?.value || 100,
-        // [NEW] Simpan string mapping jabatan
-        jamPulangJumat: document.getElementById('conf-jam-pulang-jumat')?.value || '', // [NEW]
-        jamPulangSabtu: document.getElementById('conf-jam-pulang-sabtu')?.value || ''  // [NEW]
+        jamPulangJumat: document.getElementById('conf-jam-pulang-jumat')?.value || '',
+        jamPulangSabtu: document.getElementById('conf-jam-pulang-sabtu')?.value || ''
     };
     
     localStorage.setItem('signatureConfig', JSON.stringify(config));
     
-    // [NEW] Kirim Update Jam Pulang ke Server
+    // Kirim Update Jam Pulang ke Server
     try {
-        const response = await fetch(`${API_BASE}/config`, {
+        await fetch(`${API_BASE}/config`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + localStorage.getItem('admin_token') },
             body: JSON.stringify({ 
@@ -3356,70 +3844,93 @@ async function saveSignatureConfig() {
                 office_radius: config.officeRadius
             })
         });
-        const result = await response.json();
-        if(result.success) console.log("Server config updated.");
     } catch(e) { console.error("Gagal update config server:", e); }
 
-    showToast('Konfigurasi & Jam Pulang berhasil disimpan!', 'success');
-    applySignatureToPrint(); // Update tampilan langsung
+    // Sinkronkan juga Konfigurasi Payroll/Jaspel/PPh ke DB
+    try {
+        await fetch(`${API_BASE}/payroll/config`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + localStorage.getItem('admin_token') },
+            body: JSON.stringify(config)
+        });
+    } catch(e) { console.error("Gagal sync payroll config ke DB:", e); }
+
+    const quickStyleSel = document.getElementById('payroll-quick-slip-style');
+    if (quickStyleSel) quickStyleSel.value = config.slipStyle;
+
+    showToast('Konfigurasi Jaspel, PPh 21 & Slip Gaji berhasil disimpan!', 'success');
+    applySignatureToPrint();
+    if (document.getElementById('view-payroll') && !document.getElementById('view-payroll').classList.contains('hidden') && typeof loadEnterprisePayroll === 'function') {
+        loadEnterprisePayroll();
+    }
 }
 
-function loadSignatureConfig() {
-    const saved = localStorage.getItem('signatureConfig');
+function populateSignatureConfigInputs(config) {
+    const set = (id, val) => { const el = document.getElementById(id); if (el) el.value = val; };
+    set('conf-kepala-nama', config.kepalaNama || '');
+    set('conf-kepala-nip', config.kepalaNip || '');
+    set('conf-bendahara-nama', config.bendaharaNama || '');
+    set('conf-bendahara-nip', config.bendaharaNip || '');
+    set('conf-petugas-nama', config.petugasNama || '');
+    set('conf-petugas-nip', config.petugasNip || '');
+    set('conf-kota-ttd', config.kotaTtd || '');
+    set('conf-instansi-alamat', config.instansiAlamat || 'Jl. Pengiran Iro Kusumo Wana Kecamatan Melinting');
+    set('conf-gaji-pokok', config.gajiPokok || '');
+    set('conf-tunjangan-jabatan', config.tunjanganJabatan || '');
+    set('conf-uang-makan', config.uangMakan || '');
+    set('conf-uang-transport', config.uangTransport || '');
+    set('conf-bpjs', config.bpjs || '');
+    set('conf-pajak', config.pajak || '');
+    set('conf-denda-telat', config.dendaTelat || '');
+    set('conf-denda-alpa', config.dendaAlpa || '');
+    set('conf-denda-psw', config.dendaPsw || '');
+    set('conf-denda-lupa', config.dendaLupa || '');
+    set('conf-jaspel-pool', config.jaspelPool || '');
+    set('conf-jaspel-persen', config.jaspelPersen || 60);
+    set('conf-instansi-mode', config.instansiMode || 'non_blud');
+    set('conf-jaspel-formula-mode', config.jaspelFormulaMode || 'pmk_additive');
+    set('conf-sakit-dl-mode', config.sakitDlMode || 'pasal7_combined_max3');
+    set('conf-slip-style', config.slipStyle || 'resmi_kop');
+    set('conf-slip-font', config.slipFont || 'serif_ledger');
+    set('conf-gaji-jabatan', config.gajiJabatanStr || '');
+    set('conf-lat', config.officeLat || '');
+    set('conf-lon', config.officeLon || '');
+    set('conf-radius', config.officeRadius || '');
+    set('conf-jam-pulang-jumat', config.jamPulangJumat || '');
+    set('conf-jam-pulang-sabtu', config.jamPulangSabtu || '');
+    const chkLupa = document.getElementById('conf-telat-cut-lupa');
+    if (chkLupa) chkLupa.checked = Boolean(config.telatIncludeLupa);
+    const chkPajak = document.getElementById('conf-use-custom-pajak');
+    if (chkPajak) chkPajak.checked = Boolean(config.useCustomTaxOverride);
+    const quickStyleSel = document.getElementById('payroll-quick-slip-style');
+    if (quickStyleSel) quickStyleSel.value = config.slipStyle || 'resmi_kop';
+}
+
+async function loadSignatureConfig() {
+    let saved = null;
+    try {
+        const raw = localStorage.getItem('signatureConfig');
+        if (raw) saved = JSON.parse(raw);
+    } catch (e) { saved = null; }
+
     if (saved) {
-        const config = JSON.parse(saved);
-        // Isi Form Settings Tanda Tangan
-        if(document.getElementById('conf-kepala-nama')) document.getElementById('conf-kepala-nama').value = config.kepalaNama || '';
-        if(document.getElementById('conf-kepala-nip')) document.getElementById('conf-kepala-nip').value = config.kepalaNip || '';
-        if(document.getElementById('conf-petugas-nama')) document.getElementById('conf-petugas-nama').value = config.petugasNama || '';
-        if(document.getElementById('conf-petugas-nip')) document.getElementById('conf-petugas-nip').value = config.petugasNip || '';
-        
-        // Isi Form Settings Gaji (NEW)
-        if(document.getElementById('conf-gaji-pokok')) document.getElementById('conf-gaji-pokok').value = config.gajiPokok || '';
-        if(document.getElementById('conf-tunjangan-jabatan')) document.getElementById('conf-tunjangan-jabatan').value = config.tunjanganJabatan || '';
-        if(document.getElementById('conf-uang-makan')) document.getElementById('conf-uang-makan').value = config.uangMakan || '';
-        if(document.getElementById('conf-uang-transport')) document.getElementById('conf-uang-transport').value = config.uangTransport || '';
-        if(document.getElementById('conf-bpjs')) document.getElementById('conf-bpjs').value = config.bpjs || '';
-        if(document.getElementById('conf-pajak')) document.getElementById('conf-pajak').value = config.pajak || '';
-        if(document.getElementById('conf-denda-telat')) document.getElementById('conf-denda-telat').value = config.dendaTelat || '';
-        if(document.getElementById('conf-denda-alpa')) document.getElementById('conf-denda-alpa').value = config.dendaAlpa || '';
-        if(document.getElementById('conf-denda-psw')) document.getElementById('conf-denda-psw').value = config.dendaPsw || ''; // [NEW]
-        // Load Jaspel Config
-        if(document.getElementById('conf-jaspel-pool')) document.getElementById('conf-jaspel-pool').value = config.jaspelPool || '';
-        if(document.getElementById('conf-poin-jabatan')) document.getElementById('conf-poin-jabatan').value = config.poinJabatanStr || '';
-        if(document.getElementById('conf-poin-pendidikan')) document.getElementById('conf-poin-pendidikan').value = config.poinPendidikanStr || '';
-        if(document.getElementById('conf-poin-jenis')) document.getElementById('conf-poin-jenis').value = config.poinJenisKetenagaanStr || '';
-        if(document.getElementById('conf-poin-status')) document.getElementById('conf-poin-status').value = config.poinStatusKepegawaianStr || '';
-        if(document.getElementById('conf-poin-admin')) document.getElementById('conf-poin-admin').value = config.poinAdmin || '';
-
-        if(document.getElementById('conf-denda-lupa')) document.getElementById('conf-denda-lupa').value = config.dendaLupa || ''; // [NEW]
-        if(document.getElementById('conf-gaji-jabatan')) document.getElementById('conf-gaji-jabatan').value = config.gajiJabatanStr || ''; // [NEW] Load mapping
-        if (document.getElementById('conf-lat')) document.getElementById('conf-lat').value = config.officeLat || '';
-        if (document.getElementById('conf-lon')) document.getElementById('conf-lon').value = config.officeLon || '';
-        if (document.getElementById('conf-radius')) document.getElementById('conf-radius').value = config.officeRadius || '';
-        if (document.getElementById('conf-lat')) document.getElementById('conf-lat').value = config.officeLat || '';
-        if (document.getElementById('conf-lon')) document.getElementById('conf-lon').value = config.officeLon || '';
-        if (document.getElementById('conf-radius')) document.getElementById('conf-radius').value = config.officeRadius || ''; 
-        if(document.getElementById('conf-jam-pulang-jumat')) document.getElementById('conf-jam-pulang-jumat').value = config.jamPulangJumat || ''; // [NEW]
-        if(document.getElementById('conf-jam-pulang-sabtu')) document.getElementById('conf-jam-pulang-sabtu').value = config.jamPulangSabtu || ''; // [NEW]
-
-        // Terapkan ke View Print
+        populateSignatureConfigInputs(saved);
         applySignatureToPrint();
     } else {
-        // [FIX] Jika tidak ada data tersimpan (habis reset), paksa kosongkan input
-        // Ini mencegah browser mengembalikan nilai lama dari cache saat refresh
-        const fields = [
-            'conf-kepala-nama', 'conf-kepala-nip', 'conf-petugas-nama', 'conf-petugas-nip',
-            'conf-gaji-pokok', 'conf-tunjangan-jabatan', 'conf-uang-makan', 'conf-uang-transport',
-            'conf-bpjs', 'conf-pajak', 'conf-denda-telat', 'conf-denda-alpa', 
-            'conf-denda-psw', 'conf-denda-lupa', 'conf-gaji-jabatan',
-            'conf-jam-pulang-jumat', 'conf-jam-pulang-sabtu'
-        ];
-        fields.forEach(id => {
-            const el = document.getElementById(id);
-            if(el) el.value = '';
-        });
+        populateSignatureConfigInputs({ jaspelPersen: 60, instansiMode: 'non_blud', jaspelFormulaMode: 'pmk_additive', sakitDlMode: 'pasal7_combined_max3', slipStyle: 'resmi_kop', slipFont: 'serif_ledger' });
     }
+
+    // Sinkronisasi background dari DB jika ada
+    try {
+        const res = await fetch(`${API_BASE}/payroll/config?_t=${Date.now()}`);
+        const json = await res.json();
+        if (json.success && json.config && Object.keys(json.config).length > 0) {
+            const merged = Object.assign({}, saved || {}, json.config);
+            localStorage.setItem('signatureConfig', JSON.stringify(merged));
+            populateSignatureConfigInputs(merged);
+            applySignatureToPrint();
+        }
+    } catch (e) { /* keep local */ }
 }
 
 function applySignatureToPrint() {
@@ -3435,7 +3946,14 @@ function applySignatureToPrint() {
 
 // --- FITUR: RESET CONFIGURATION ---
 async function resetSignatureConfig() {
-    if (!confirm('Apakah Anda yakin ingin mereset semua pengaturan ke default?\n\nPERINGATAN: Semua data konfigurasi lokal dan cache browser akan dihapus total.')) return;
+    const confirmed = await showBankingConfirm({
+        title: 'Reset Pengaturan ke Default',
+        message: 'Apakah Anda yakin ingin mereset semua pengaturan ke default? Semua data konfigurasi lokal Jaspel, PPh 21, dan cache browser akan dihapus total.',
+        confirmText: 'Ya, Reset Total',
+        cancelText: 'Batal',
+        danger: true
+    });
+    if (!confirmed) return;
 
     // 1. Bersihkan Local Storage & Session Storage (Total Wipe)
     localStorage.clear();
@@ -3468,27 +3986,42 @@ function showToast(message, type = 'info') {
     if (!container) return;
 
     const toast = document.createElement('div');
-    
-    // Warna berdasarkan tipe
-    let bgClass = 'bg-white';
-    let borderClass = 'border-l-4 border-blue-500';
-    let icon = '<i class="fa-solid fa-circle-info text-blue-500"></i>';
+
+    // Warna, label status, dan durasi berdasarkan tipe agar status Berhasil/Gagal sangat jelas
+    let bgClass = 'bg-blue-50/95 border-blue-500 text-blue-900';
+    let badgeClass = 'bg-blue-600 text-white';
+    let statusLabel = 'INFO';
+    let icon = '<i class="fa-solid fa-circle-info text-blue-600"></i>';
+    let duration = 3500;
 
     if (type === 'success') {
-        borderClass = 'border-l-4 border-emerald-500';
-        icon = '<i class="fa-solid fa-circle-check text-emerald-500"></i>';
+        bgClass = 'bg-emerald-50/95 border-emerald-600 text-emerald-950';
+        badgeClass = 'bg-emerald-600 text-white';
+        statusLabel = 'BERHASIL';
+        icon = '<i class="fa-solid fa-circle-check text-emerald-600"></i>';
+        duration = 3500;
     } else if (type === 'error') {
-        borderClass = 'border-l-4 border-rose-500';
-        icon = '<i class="fa-solid fa-circle-xmark text-rose-500"></i>';
+        bgClass = 'bg-rose-50/95 border-rose-600 text-rose-950';
+        badgeClass = 'bg-rose-600 text-white';
+        statusLabel = 'GAGAL';
+        icon = '<i class="fa-solid fa-circle-xmark text-rose-600"></i>';
+        duration = 5500;
     } else if (type === 'warning') {
-        borderClass = 'border-l-4 border-amber-500';
-        icon = '<i class="fa-solid fa-triangle-exclamation text-amber-500"></i>';
+        bgClass = 'bg-amber-50/95 border-amber-500 text-amber-950';
+        badgeClass = 'bg-amber-600 text-white';
+        statusLabel = 'PERHATIAN';
+        icon = '<i class="fa-solid fa-triangle-exclamation text-amber-600"></i>';
+        duration = 4500;
     }
 
-    toast.className = `flex items-center gap-3 p-4 rounded-xl shadow-xl shadow-black/10 border border-slate-200/80 bg-white/95 backdrop-blur-lg ${borderClass} transform transition-all duration-300 translate-x-full opacity-0 min-w-[300px]`;
+    toast.className = `flex items-start gap-3 p-4 rounded-xl shadow-2xl border-l-4 border ${bgClass} backdrop-blur-lg transform transition-all duration-300 translate-x-full opacity-0 min-w-[320px] max-w-md`;
     toast.innerHTML = `
-        <div class="text-lg">${icon}</div>
-        <div class="text-sm font-medium text-slate-700">${message}</div>
+        <div class="text-xl mt-0.5 shrink-0">${icon}</div>
+        <div class="flex-1 min-w-0">
+            <span class="inline-block px-2 py-0.5 rounded text-[10px] font-black tracking-wider uppercase mb-1 ${badgeClass}">${statusLabel}</span>
+            <div class="text-sm font-semibold leading-snug break-words">${message}</div>
+        </div>
+        <button type="button" onclick="this.parentElement.remove()" class="text-slate-400 hover:text-slate-700 text-sm font-bold px-1 shrink-0" title="Tutup">&times;</button>
     `;
 
     container.appendChild(toast);
@@ -3498,11 +4031,12 @@ function showToast(message, type = 'info') {
         toast.classList.remove('translate-x-full', 'opacity-0');
     });
 
-    // Remove after 3s
+    // Auto remove
     setTimeout(() => {
+        if (!toast.parentElement) return;
         toast.classList.add('translate-x-full', 'opacity-0');
         setTimeout(() => toast.remove(), 300);
-    }, 3000);
+    }, duration);
 }
 
 // --- HELPER: TABLE SORTING ---
@@ -3574,224 +4108,101 @@ function filterTable(tableBodyId, inputId) {
     }
 }
 
-// --- FITUR: CETAK SLIP GAJI (NEW) ---
-function printSalarySlip(id) {
-    const emp = globalPerformanceData.find(e => e.id_karyawan === id);
-    if (!emp) return;
+// --- FITUR: CETAK SLIP GAJI RESMI (PERMENKES 6/2022 + PPH 21 + PREVIEW INTERAKTIF) ---
+window.__lastSlipRenderCtx = null;
 
-    const monthInput = document.getElementById('filter-month');
-    const _pNow = new Date(); const periode = monthInput ? monthInput.value : `${_pNow.getFullYear()}-${String(_pNow.getMonth()+1).padStart(2,'0')}`;
-    
-    // [NEW] Ambil Konfigurasi Gaji dari LocalStorage
-    const savedConfig = localStorage.getItem('signatureConfig');
-    const config = savedConfig ? JSON.parse(savedConfig) : {};
-    
-    let gajiPokok = parseInt(config.gajiPokok) || 0;
+window.__rerenderSlipWindow = function (targetWin, patch) {
+    if (!window.__lastSlipRenderCtx || !targetWin || targetWin.closed || typeof window.JaspelTaxEngine === 'undefined') return;
+    const ctx = window.__lastSlipRenderCtx;
+    ctx.options = Object.assign({}, ctx.options, patch || {});
+    const newHtml = window.JaspelTaxEngine.renderOfficialSlipHtml(ctx.empCalc, ctx.batchMeta, ctx.options);
+    targetWin.document.open();
+    targetWin.document.write(newHtml);
+    targetWin.document.close();
+};
 
-    // [NEW] Override Gaji Pokok jika ada konfigurasi per jabatan
-    if (config.gajiJabatanStr && emp.jabatan) {
-        const lines = config.gajiJabatanStr.split('\n');
-        for (const line of lines) {
-            const parts = line.split('=');
-            if (parts.length === 2) {
-                const jobTitle = parts[0].trim().toLowerCase();
-                const salary = parseInt(parts[1].trim());
-                // Cek jika jabatan pegawai mengandung kata kunci (misal "Dokter Umum" cocok dengan "Dokter")
-                if (emp.jabatan.toLowerCase() === jobTitle && !isNaN(salary)) {
-                    gajiPokok = salary;
-                    break; 
-                }
+async function printSalarySlip(id, overrideOpts) {
+    if (typeof window.JaspelTaxEngine === 'undefined') {
+        showToast('Engine Jaspel & Pajak belum termuat. Silakan muat ulang halaman.', 'error');
+        return;
+    }
+
+    const opts = overrideOpts || {};
+    const payrollView = document.getElementById('view-payroll');
+    const payrollVisible = payrollView && !payrollView.classList.contains('hidden');
+    const payrollMonthEl = document.getElementById('payroll-month');
+    const monthlyMonthEl = document.getElementById('filter-month');
+    const now = new Date();
+    const fallbackPeriod = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    const periode = opts.periode
+        || (payrollVisible && payrollMonthEl?.value ? payrollMonthEl.value : '')
+        || (monthlyMonthEl?.value || '')
+        || (payrollMonthEl?.value || '')
+        || fallbackPeriod;
+
+    // Pastikan seluruh data pegawai untuk periode tersebut termuat agar pembagi Poin Jaspel konsisten
+    let sourceRows = Array.isArray(globalPerformanceData) && globalPerformanceData.length > 0 && globalPerformanceData[0]?.periode === periode
+        ? globalPerformanceData
+        : null;
+
+    if (!sourceRows) {
+        try {
+            const res = await fetch(`${API_BASE}/rekap?periode=${encodeURIComponent(periode)}&_t=${Date.now()}`);
+            const json = await res.json();
+            if (json.success && Array.isArray(json.data)) {
+                sourceRows = json.data;
+                globalPerformanceData = json.data;
             }
+        } catch (e) {
+            console.error('Gagal mengambil data rekap untuk slip:', e);
         }
     }
 
-    // [NEW] Hitung Jaspel Individu
-    const jaspelPool = (parseInt(config.jaspelPool) || 0) * 0.6;
-    const getMap = (str) => {
-        const map = {};
-        if (str) str.split('\n').forEach(l => {
-            const p = l.split('=');
-            if (p.length === 2) map[p[0].trim().toLowerCase()] = parseFloat(p[1].trim());
-        });
-        return map;
+    if (!sourceRows || sourceRows.length === 0) {
+        showToast('Data rekap pegawai belum tersedia untuk mencetak slip.', 'error');
+        return;
+    }
+
+    const config = typeof window.getPayrollConfigObject === 'function' ? window.getPayrollConfigObject() : {};
+    const batch = window.JaspelTaxEngine.computeBatchPayroll(sourceRows, config, periode);
+    const empCalc = batch.employees.find(e => String(e.id_karyawan) === String(id));
+    if (!empCalc) {
+        showToast('Pegawai tidak ditemukan dalam data periode ini.', 'error');
+        return;
+    }
+
+    const quickStyleEl = document.getElementById('payroll-quick-slip-style');
+    const styleMode = opts.styleMode || (payrollVisible && quickStyleEl ? quickStyleEl.value : '') || config.slipStyle || 'resmi_kop';
+    const fontPreset = opts.fontPreset || (styleMode === 'struk_korporat' ? (config.slipFont === 'serif_ledger' ? 'mono' : (config.slipFont || 'mono')) : (config.slipFont || 'serif_ledger'));
+
+    const renderOptions = {
+        styleMode,
+        fontPreset,
+        showAuditBox: opts.showAuditBox !== undefined ? opts.showAuditBox : true,
+        autoPrint: Boolean(opts.autoPrint),
+        baseUrl: `${window.location.origin}/`,
+        instansiNama: document.querySelector('.dynamic-instansi-nama')?.textContent || 'PUSKESMAS WANA',
+        instansiLokasi: document.querySelector('.dynamic-instansi-lokasi')?.textContent || 'KABUPATEN LAMPUNG TIMUR',
+        instansiAlamat: config.instansiAlamat || 'Jl. Pengiran Iro Kusumo Wana Kecamatan Melinting',
+        kepalaNama: config.kepalaNama,
+        kepalaNip: config.kepalaNip,
+        bendaharaNama: config.bendaharaNama || config.petugasNama,
+        bendaharaNip: config.bendaharaNip || config.petugasNip,
+        kotaTtd: config.kotaTtd
     };
 
-    const mapJab = getMap(config.poinJabatanStr);
-    const mapPen = getMap(config.poinPendidikanStr);
-    const mapJen = getMap(config.poinJenisKetenagaanStr);
-    const mapSta = getMap(config.poinStatusKepegawaianStr);
-    const pAdmin = parseFloat(config.poinAdmin) || 0;
+    window.__lastSlipRenderCtx = { empCalc, batchMeta: batch.config, options: renderOptions };
+    const html = window.JaspelTaxEngine.renderOfficialSlipHtml(empCalc, batch.config, renderOptions);
 
-    let poolPoinSeluruh = 0;
-    globalPerformanceData.forEach(row => {
-        const v = (mapJab[row.jabatan?.toLowerCase()] || 0) + (mapPen[row.pendidikan?.toLowerCase()] || 0) + (mapJen[row.jenis_ketenagaan?.toLowerCase()] || 0) + (mapSta[row.status_kepegawaian?.toLowerCase()] || 0);
-        const tk = parseInt(row.total_hari_kerja) || 20;
-        const prs = tk > 0 ? (parseInt(row.total_masuk) || 0) / tk : 0;
-        poolPoinSeluruh += (v * prs) + ((parseInt(row.total_admin) || 0) * pAdmin);
-    });
+    const printWindow = window.open('', '_blank', 'width=940,height=860');
+    if (!printWindow) {
+        // Fallback jika popup diblokir browser -> buka endpoint print server langsung
+        const fallbackUrl = `${API_BASE}/slip_gaji/print?id_karyawan=${encodeURIComponent(id)}&periode=${encodeURIComponent(periode)}&style=${encodeURIComponent(styleMode)}&font=${encodeURIComponent(fontPreset)}`;
+        window.open(fallbackUrl, '_blank');
+        return;
+    }
 
-    const pJab = mapJab[emp.jabatan?.toLowerCase()] || 0;
-    const pPen = mapPen[emp.pendidikan?.toLowerCase()] || 0;
-    const pJen = mapJen[emp.jenis_ketenagaan?.toLowerCase()] || 0;
-    const pSta = mapSta[emp.status_kepegawaian?.toLowerCase()] || 0;
-    const varKet = pJab + pPen + pJen + pSta;
-
-    const persenPegawai = (parseInt(emp.total_hari_kerja) || 20) > 0 ? (parseInt(emp.total_masuk) || 0) / (parseInt(emp.total_hari_kerja) || 20) : 0;
-    const poinIndividu = (varKet * persenPegawai) + ((parseInt(emp.total_admin) || 0) * pAdmin);
-    const nilaiSatuPoin = poolPoinSeluruh > 0 ? jaspelPool / poolPoinSeluruh : 0;
-    const estimasiJaspel = poinIndividu * nilaiSatuPoin;
-
-    const tunjanganJabatan = parseInt(config.tunjanganJabatan) || 0;
-    const uangMakan = parseInt(config.uangMakan) || 0;
-    const uangTransport = parseInt(config.uangTransport) || 0;
-    const bpjs = parseInt(config.bpjs) || 0;
-    const pajak = parseInt(config.pajak) || 0;
-    const dendaTelat = parseInt(config.dendaTelat) || 0;
-    const dendaAlpa = parseInt(config.dendaAlpa) || 0;
-    const dendaPsw = parseInt(config.dendaPsw) || 0; // [NEW]
-    const dendaLupa = parseInt(config.dendaLupa) || 50000; // [FIX] Default 50.000 agar sinkron dengan Server
-
-    // [NEW] Hitung Komponen Gaji
-    const totalHadir = (parseInt(emp.total_masuk) || 0) + (parseInt(emp.total_dl) || 0);
-    const totalUangMakan = totalHadir * uangMakan;
-    const totalUangTransport = totalHadir * uangTransport;
-    
-    const totalDenda = ((parseInt(emp.telat_kali) || 0) * dendaTelat) + 
-                       ((parseInt(emp.alpa) || 0) * dendaAlpa) + 
-                       ((parseInt(emp.psw_kali) || 0) * dendaPsw) + 
-                       ((parseInt(emp.tanpa_absen_pulang) || 0) * dendaLupa);
-    
-    const totalPotongan = totalDenda + bpjs + pajak;
-    const totalPendapatan = gajiPokok + tunjanganJabatan + totalUangMakan + totalUangTransport + estimasiJaspel;
-    const totalDiterima = Math.max(0, totalPendapatan - totalPotongan);
-
-    // Helper Format Rupiah
-    const formatRupiah = (angka) => {
-        return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(angka);
-    };
-
-    const printWindow = window.open('', '_blank', 'width=800,height=800');
-    
-    const html = `
-        <!DOCTYPE html>
-        <html>
-        <head>
-            <title>Slip Gaji - ${emp.nama}</title>
-            <style>
-                body { font-family: 'Times New Roman', serif; padding: 40px; color: #000; max-width: 800px; margin: 0 auto; }
-                
-                /* KOP SURAT */
-                .kop-surat { display: flex; align-items: center; justify-content: space-between; border-bottom: 4px double #000; padding-bottom: 15px; margin-bottom: 25px; }
-                .logo { width: 80px; height: 80px; object-fit: contain; }
-                .kop-text { text-align: center; flex: 1; padding: 0 10px; }
-                .kop-text h3 { margin: 0; font-size: 14px; text-transform: uppercase; font-weight: bold; line-height: 1.2; }
-                .kop-text h1 { margin: 5px 0; font-size: 20px; text-transform: uppercase; font-weight: 900; letter-spacing: 1px; line-height: 1.2; }
-                .kop-text p { margin: 0; font-size: 12px; font-style: italic; }
-
-                .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 30px; }
-                .info-item { display: flex; flex-direction: column; }
-                .label { font-size: 11px; color: #6b7280; text-transform: uppercase; font-weight: bold; }
-                .value { font-size: 14px; font-weight: bold; }
-                
-                .section { margin-bottom: 25px; }
-                .section-title { font-size: 14px; font-weight: bold; border-bottom: 1px solid #e5e7eb; padding-bottom: 5px; margin-bottom: 10px; text-transform: uppercase; color: #374151; }
-                
-                .table-row { display: flex; justify-content: space-between; padding: 5px 0; font-size: 13px; border-bottom: 1px dashed #f3f4f6; }
-                .table-row:last-child { border-bottom: none; }
-                
-                .total-box { border: 2px solid #1f2937; padding: 15px; margin-top: 30px; display: flex; justify-content: space-between; align-items: center; background: #f9fafb; }
-                .total-label { font-weight: bold; font-size: 16px; text-transform: uppercase; }
-                .total-value { font-weight: bold; font-size: 18px; }
-                
-                .signatures { display: flex; justify-content: space-between; margin-top: 60px; text-align: center; font-size: 12px; }
-                .sign-box { width: 200px; }
-                .sign-line { margin-top: 80px; border-top: 1px solid #1f2937; }
-                
-                .footer { margin-top: 50px; text-align: center; font-size: 10px; color: #9ca3af; border-top: 1px solid #e5e7eb; padding-top: 10px; }
-                
-                @media print {
-                    body { padding: 0; }
-                }
-            </style>
-        </head>
-        <body>
-            <div class="kop-surat">
-                <img src="Lambang_kabupaten_lampung_timur.png" class="logo" alt="Logo Kab" onerror="this.style.display='none'">
-                <div class="kop-text">
-                    <h3>PEMERINTAH <span class="dynamic-instansi-lokasi">${document.querySelector('.dynamic-instansi-lokasi')?.textContent || 'PEMERINTAH DAERAH'}</span></h3>
-                    <h3>DINAS KESEHATAN</h3>
-                    <h1>UPTD <span class="dynamic-instansi-nama">${document.querySelector('.dynamic-instansi-nama')?.textContent || 'INSTANSI'}</span></h1>
-                    <p>${document.querySelector('.dynamic-instansi-lokasi')?.textContent || 'Lokasi'}</p>
-                </div>
-                <div class="logo" style="display:flex; align-items:center; justify-content:center; font-size:40px; color:#10b981;"><i class="fa-solid fa-hospital"></i></div>
-            </div>
-            
-            <div style="text-align: center; margin-bottom: 30px;">
-                <h2 style="margin:0; text-decoration: underline; text-transform: uppercase;">SLIP GAJI PEGAWAI</h2>
-                <p style="margin:5px 0 0; font-size: 14px;">PERIODE: ${periode}</p>
-            </div>
-
-            <div class="info-grid">
-                <div class="info-item"><span class="label">Nama Pegawai</span><span class="value">${emp.nama}</span></div>
-                <div class="info-item"><span class="label">ID Pegawai</span><span class="value">${emp.id_karyawan}</span></div>
-                <div class="info-item"><span class="label">Jabatan</span><span class="value">${emp.jabatan || '-'}</span></div>
-                <div class="info-item"><span class="label">Tanggal Cetak</span><span class="value">${new Date().toLocaleDateString('id-ID', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}</span></div>
-            </div>
-
-            <div class="section">
-                <div class="section-title">Rincian Kehadiran</div>
-                <div class="table-row"><span>Total Kehadiran</span> <span>${emp.total_masuk} Hari</span></div>
-                <div class="table-row"><span>Dinas Luar (DL)</span> <span>${emp.total_dl} Hari</span></div>
-                <div class="table-row"><span>Tidak Hadir (Alpa)</span> <span>${emp.alpa} Hari</span></div>
-                <div class="table-row"><span><strong>Total Jam Kerja Efektif</strong></span> <span><strong>${emp.total_jam_kerja}</strong></span></div>
-            </div>
-
-            <div class="section">
-                <div class="section-title">Komponen Poin Jaspel</div>
-                <div class="table-row"><span>Poin Variabel (Jab+Pend+Status+Jen)</span> <span>${varKet.toFixed(2)}</span></div>
-                <div class="table-row"><span>Poin Kehadiran (${(persenPegawai * 100).toFixed(1)}%)</span> <span>${(varKet * persenPegawai).toFixed(2)}</span></div>
-                <div class="table-row"><span>Poin Tugas Tambahan (Admin)</span> <span>${((parseInt(emp.total_admin) || 0) * pAdmin).toFixed(2)}</span></div>
-                <div class="table-row"><span><strong>Total Skor Akhir</strong></span> <span><strong>${poinIndividu.toFixed(2)} Poin</strong></span></div>
-            </div>
-
-            <div class="section">
-                <div class="section-title">Potongan & Disiplin</div>
-                <div class="table-row"><span>Keterlambatan</span> <span>${emp.telat_kali}x (${emp.telat_menit} Menit)</span></div>
-                <div class="table-row"><span>Pulang Sebelum Waktu (PSW)</span> <span>${emp.psw_kali || 0}x (${emp.psw_menit || 0} Menit)</span></div>
-                <div class="table-row"><span>Tanpa Absen Pulang</span> <span>${emp.tanpa_absen_pulang}x</span></div>
-                <div class="table-row"><span><strong>Total Potongan Jam</strong></span> <span><strong>${emp.potongan_jam} Jam</strong></span></div>
-            </div>
-
-            <div class="section">
-                <div class="section-title">Rincian Penerimaan (Estimasi)</div>
-                <div class="table-row"><span>Gaji Pokok</span> <span>${formatRupiah(gajiPokok)}</span></div>
-                <div class="table-row"><span>Tunjangan Jabatan</span> <span>${formatRupiah(tunjanganJabatan)}</span></div>
-                <div class="table-row"><span>Uang Makan (${totalHadir} hari x ${formatRupiah(uangMakan)})</span> <span>${formatRupiah(totalUangMakan)}</span></div>
-                <div class="table-row"><span>Jasa Pelayanan (Jaspel)</span> <span>${formatRupiah(estimasiJaspel)}</span></div>
-                <div class="table-row"><span>Uang Transport (${totalHadir} hari x ${formatRupiah(uangTransport)})</span> <span>${formatRupiah(totalUangTransport)}</span></div>
-                <div class="table-row" style="margin-top:5px; border-top:1px solid #eee; padding-top:5px;"><span><strong>Total Pendapatan</strong></span> <span><strong>${formatRupiah(totalPendapatan)}</strong></span></div>
-            </div>
-
-            <div class="section">
-                <div class="section-title">Rincian Potongan</div>
-                <div class="table-row"><span>BPJS Kesehatan/TK</span> <span>(${formatRupiah(bpjs)})</span></div>
-                <div class="table-row"><span>Pajak / PPh21</span> <span>(${formatRupiah(pajak)})</span></div>
-                <div class="table-row"><span>Denda Disiplin (Telat/Alpa/PSW)</span> <span>(${formatRupiah(totalDenda)})</span></div>
-                <div class="table-row" style="margin-top:5px; border-top:1px solid #eee; padding-top:5px;"><span><strong>Total Potongan</strong></span> <span><strong>(${formatRupiah(totalPotongan)})</strong></span></div>
-            </div>
-
-            <div class="total-box"><span class="total-label">Total Diterima</span><span class="total-value">${formatRupiah(totalDiterima)}</span></div>
-            <div style="font-size: 11px; color: #666; margin-top: 5px; font-style: italic;">*Slip ini valid sebagai bukti kinerja & kehadiran.</div>
-
-            <div class="signatures">
-                <div class="sign-box"><p>Penerima,</p><div class="sign-line"></div><p>${emp.nama}</p></div>
-                <div class="sign-box"><p>Kepala <span class="dynamic-instansi-nama">${document.querySelector('.dynamic-instansi-nama')?.textContent || 'Instansi'}</span>,</p><div class="sign-line"></div><p>( ${config.kepalaNama || '...........................'} )</p></div>
-            </div>
-
-            <div class="footer">Dicetak otomatis oleh Sistem Biometrik <span class="dynamic-instansi-nama">${document.querySelector('.dynamic-instansi-nama')?.textContent || 'Instansi'}</span>.<br>ID: ${Date.now().toString(36).toUpperCase()}</div>
-            <script>window.onload = function() { window.print(); }</script>
-        </body></html>`;
-    
+    printWindow.document.open();
     printWindow.document.write(html);
     printWindow.document.close();
 }
@@ -3905,7 +4316,7 @@ async function loadMonthlyMatrix(silent = false) {
             </caption>
             <thead class="sticky top-0 z-30 uppercase text-[11px] font-black tracking-wider table-head-pro text-white shadow-md">
                 <tr>
-                    <th class="px-3 py-2.5 text-center border border-slate-700/80 w-12"><i class="fa-solid fa-hashtag text-slate-400"></i></th>
+                    <th data-csv-label="No" class="px-3 py-2.5 text-center border border-slate-700/80 w-12"><i class="fa-solid fa-hashtag text-slate-400"></i></th>
                     <th class="px-5 py-2.5 text-left border border-slate-700/80 w-56"><i class="fa-solid fa-user-tie text-indigo-400 mr-1.5"></i>Nama Pegawai</th>
                     <th class="px-4 py-2.5 text-left border border-slate-700/80 w-36"><i class="fa-solid fa-briefcase text-cyan-400 mr-1.5"></i>Jabatan</th>
                     ${thDays}
@@ -3945,6 +4356,9 @@ async function loadMonthlyMatrix(silent = false) {
                     } else if (status === 'ALPA') {
                         cellContent = '<span class="text-red-600 font-extrabold">A</span>';
                         cellClass = 'bg-red-50';
+                    } else if (status === 'TIDAK_APEL_3X') {
+                        cellContent = '<span class="text-orange-700 font-extrabold" title="Tidak Apel 3x (dihapus)">TA</span>';
+                        cellClass = 'bg-orange-50';
                     } else {
                         const masuk = dayData.jam_masuk ? dayData.jam_masuk.substring(0, 5) : '';
                         let keluar = dayData.jam_keluar ? dayData.jam_keluar.substring(0, 5) : '';
@@ -4072,6 +4486,9 @@ async function loadViewDbMonthlyData() {
                     } else if (status === 'ALPA') {
                         cellContent = '<span class="text-red-600 font-extrabold">A</span>';
                         cellClass = 'bg-red-50';
+                    } else if (status === 'TIDAK_APEL_3X') {
+                        cellContent = '<span class="text-orange-700 font-extrabold" title="Tidak Apel 3x (dihapus)">TA</span>';
+                        cellClass = 'bg-orange-50';
                     } else {
                         const masuk = dayData.jam_masuk ? dayData.jam_masuk.substring(0, 5) : '-';
                         let keluar = dayData.jam_keluar ? dayData.jam_keluar.substring(0, 5) : '-';
@@ -4086,11 +4503,14 @@ async function loadViewDbMonthlyData() {
                         if (dayData.telat_menit > 0) ketStr += ` T:${dayData.telat_menit}m`;
                         if (dayData.psw_menit > 0) ketStr += ` P:${dayData.psw_menit}m`;
 
+                        const isJadwalLibur = /jadwal libur|jatah libur mingguan/i.test(String(dayData.keterangan || ''));
+
                         cellContent = `
                             <div class="font-bold text-slate-800 font-mono">${masuk} - ${keluar}</div>
+                            ${isJadwalLibur ? `<div class="text-[9px] text-cyan-700 font-extrabold mt-0.5">Jadwal Libur</div>` : ''}
                             ${ketStr ? `<div class="text-[9px] text-red-500 font-bold mt-0.5">${ketStr}</div>` : ''}
                         `;
-                        cellClass = isLupaPulang ? 'bg-rose-100/70' : (dayData.telat_menit > 0 ? 'bg-rose-50/20' : 'bg-emerald-50/20');
+                        cellClass = isJadwalLibur ? 'bg-cyan-50/70' : (isLupaPulang ? 'bg-rose-100/70' : (dayData.telat_menit > 0 ? 'bg-rose-50/20' : 'bg-emerald-50/20'));
                     }
 
                     const toolTip = `Tanggal: ${d}\nStatus: ${status}\nJam Masuk: ${dayData.jam_masuk || '-'}\nJam Keluar: ${dayData.jam_keluar || '-'}\nKeterangan: ${dayData.keterangan || '-'}`;
@@ -4199,14 +4619,8 @@ async function loadScanPortalAccessTable(silent = false) {
 
 function setScanPortalFilter(filterVal) {
     currentScanPortalFilter = filterVal;
-    document.querySelectorAll('#scan-portal-day-filters .scan-filter-btn').forEach(btn => {
-        const f = btn.getAttribute('data-filter');
-        if (f === filterVal) {
-            btn.className = 'scan-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 text-white shadow-sm transition-all';
-        } else {
-            btn.className = 'scan-filter-btn px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-600 hover:bg-emerald-50 transition-all';
-        }
-    });
+    const selectEl = document.getElementById('scan-portal-filter-select');
+    if (selectEl && selectEl.value !== filterVal) selectEl.value = filterVal;
     renderScanPortalAccessTable();
 }
 
@@ -4788,3 +5202,9 @@ async function disableAllScanPortalAccess() {
 }
 
 
+
+// Global Collapsible Filter Box Helper
+function toggleFilterBox(boxId) {
+    const el = document.getElementById(boxId);
+    if (el) el.classList.toggle('hidden');
+}

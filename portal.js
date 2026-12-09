@@ -1908,10 +1908,15 @@ async function loadDailyMetricsTable(idKaryawan, targetPeriode = null) {
                     if (d.psw_menit && d.psw_menit > 0) rowTags.push('PSW');
                     if ((masuk !== '-' && (d.jam_keluar === '-' || !d.jam_keluar)) || (d.keterangan && (d.keterangan.includes('Otomatis') || d.keterangan.includes('Tanpa Absen Pulang')))) rowTags.push('TAP');
                     
+                    const ketText = (d.keterangan && d.keterangan !== '-') ? String(d.keterangan).trim() : '';
+                    const ketHTML = ketText
+                        ? `<div class="mt-1 text-[9px] font-semibold text-cyan-800 bg-cyan-50 border border-cyan-200/80 rounded px-1.5 py-0.5 leading-tight max-w-[220px] mx-auto break-words">${ketText}</div>`
+                        : '';
+
                     html += `
                         <tr ${rowIdAttr} data-row-tags="${rowTags.join(' ')}" class="daily-metric-row border-b border-teal-100/60 ${todayRowCls}">
                             <td class="p-2 border-r border-teal-100/60 text-center bg-teal-50/35">${tglCellHtml}</td>
-                            <td class="p-2 border-r border-teal-100/60 text-center">${masukHTML}</td>
+                            <td class="p-2 border-r border-teal-100/60 text-center">${masukHTML}${ketHTML}</td>
                             <td class="p-2 border-r border-teal-100/60 text-center font-medium">${pulang}</td>
                             <td class="p-2 border-r border-teal-100/60 text-center">${psw}</td>
                             <td class="p-2 text-center">${telat}</td>

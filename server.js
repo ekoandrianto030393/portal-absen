@@ -29,6 +29,7 @@ const jwt = require('jsonwebtoken'); // [NEW] JWT Authentication
 const rateLimit = require('express-rate-limit'); // [SECURITY] Rate Limiting
 const { exec } = require('child_process'); // [NEW] Untuk menjalankan mysqldump
 const fs = require('fs'); // [NEW] Untuk manajemen file backup
+const JaspelTaxEngine = require('./jaspel_tax_engine'); // [NEW] Engine Jaspel Permenkes 6/2022 + PPh 21 + Slip Resmi
 
 // Helper fungsi untuk hashing password pegawai
 function hashPassword(password) {
@@ -426,6 +427,40 @@ pool.getConnection((err, connection) => {
                                         connection.query(addNoUrutSql, (err) => {
                                             if (err && err.errno !== 1060) console.error('⚠️ Info Kolom No Urut:', err.message);
 
+                                            const createPayrollConfigSql = `
+                                                CREATE TABLE IF NOT EXISTS konfigurasi_payroll (
+                                                    id INT PRIMARY KEY DEFAULT 1,
+                                                    config_json LONGTEXT,
+                                                    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+                                                ) ENGINE=InnoDB
+                                            `;
+                                            pool.query(createPayrollConfigSql, (errCfg) => {
+                                                if (errCfg) console.error('⚠️ Init Tabel Konfigurasi Payroll:', errCfg.message);
+                                            });
+
+                                            const hrPayrollColumns = [
+                                                "ALTER TABLE karyawan ADD COLUMN nip VARCHAR(50) DEFAULT ''",
+                                                "ALTER TABLE karyawan ADD COLUMN status_kepegawaian VARCHAR(30) DEFAULT 'PNS'",
+                                                "ALTER TABLE karyawan ADD COLUMN golongan VARCHAR(10) DEFAULT 'III'",
+                                                "ALTER TABLE karyawan ADD COLUMN ptkp VARCHAR(10) DEFAULT 'TK/0'",
+                                                "ALTER TABLE karyawan ADD COLUMN jenis_ketenagaan VARCHAR(40) DEFAULT ''",
+                                                "ALTER TABLE karyawan ADD COLUMN pendidikan VARCHAR(40) DEFAULT ''",
+                                                "ALTER TABLE karyawan ADD COLUMN tugas_admin VARCHAR(40) DEFAULT ''",
+                                                "ALTER TABLE karyawan ADD COLUMN jml_program INT DEFAULT 0",
+                                                "ALTER TABLE karyawan ADD COLUMN tmt_kerja DATE NULL",
+                                                "ALTER TABLE karyawan ADD COLUMN is_penugasan_khusus TINYINT(1) DEFAULT 0",
+                                                "ALTER TABLE karyawan ADD COLUMN gaji_pokok_custom BIGINT NULL",
+                                                "ALTER TABLE karyawan ADD COLUMN tunjangan_custom BIGINT NULL",
+                                                "ALTER TABLE karyawan ADD COLUMN total_admin INT DEFAULT 0"
+                                            ];
+                                            hrPayrollColumns.forEach(alterSql => {
+                                                pool.query(alterSql, (errCol) => {
+                                                    if (errCol && errCol.errno !== 1060) {
+                                                        console.error('⚠️ Migrasi Kolom Payroll Karyawan:', errCol.message);
+                                                    }
+                                                });
+                                            });
+
                                             connection.query(createViewRekapSql, (err) => {
                                                 if (err) console.error('⚠️ Init View Rekap:', err.message);
                                                 else {
@@ -514,33 +549,37 @@ app.post('/register', (req, res) => {
     });
 });
 
-// Endpoint: API Rekap (Pengganti logika PHP untuk rekap)
-app.get('/api/rekap', (req, res) => {
-    let periode = req.query.periode; // Format: YYYY-MM
-    
-    if (!periode) {
-        // Default ke bulan saat ini jika tidak ada parameter
-        const now = new Date();
-        const year = now.getFullYear();
-        const month = String(now.getMonth() + 1).padStart(2, '0');
-        periode = `${year}-${month}`;
-    }
-
-    // [FIX] Query langsung (TANPA VIEW) agar SEMUA karyawan selalu tampil
-    // View lama menggunakan CROSS JOIN yang menyebabkan hanya karyawan dengan data absensi yang muncul
-    const sql = `
+// Helper SQL Rekap Bulanan Tunggal (dipakai bersama oleh /api/rekap, /api/rekap/bulanan & /api/slip_gaji/print)
+function buildMonthlyRecapSql() {
+    return `
         SELECT 
             k.no_urut,
             k.id_karyawan,
             k.nama,
             k.jabatan,
+            COALESCE(k.nip, '') AS nip,
+            COALESCE(k.status_kepegawaian, 'PNS') AS status_kepegawaian,
+            COALESCE(k.golongan, 'III') AS golongan,
+            COALESCE(k.ptkp, 'TK/0') AS ptkp,
+            COALESCE(k.jenis_ketenagaan, '') AS jenis_ketenagaan,
+            COALESCE(k.pendidikan, '') AS pendidikan,
+            COALESCE(k.tugas_admin, '') AS tugas_admin,
+            COALESCE(k.jml_program, 0) AS jml_program,
+            DATE_FORMAT(k.tmt_kerja, '%Y-%m-%d') AS tmt_kerja,
+            COALESCE(k.is_penugasan_khusus, 0) AS is_penugasan_khusus,
+            k.gaji_pokok_custom,
+            k.tunjangan_custom,
+            COALESCE(k.total_admin, 0) AS total_admin,
             ? AS periode,
             (SELECT COUNT(*) FROM (SELECT DISTINCT tanggal FROM absensi WHERE DATE_FORMAT(tanggal, '%Y-%m') = ? AND tanggal <= CURDATE() AND DAYOFWEEK(tanggal) != 1) wd WHERE k.tanggal_registrasi IS NULL OR wd.tanggal >= DATE(k.tanggal_registrasi)) AS total_hari_kerja,
-            COALESCE(SUM(CASE WHEN a.tanggal <= CURDATE() AND a.jam_masuk IS NOT NULL AND a.jam_masuk != '-' AND a.status NOT IN ('IZIN', 'SAKIT', 'CUTI', 'DL', 'DINAS_LUAR', 'LIBUR') THEN 1 ELSE 0 END), 0) AS total_masuk,
+            COALESCE(SUM(CASE WHEN a.tanggal <= CURDATE() AND a.jam_masuk IS NOT NULL AND a.jam_masuk != '-' AND a.status NOT IN ('IZIN', 'SAKIT', 'CUTI', 'DL', 'DINAS_LUAR', 'LIBUR', 'TIDAK_APEL_3X') THEN 1 ELSE 0 END), 0) AS total_masuk,
             COALESCE(SUM(CASE WHEN a.tanggal <= CURDATE() AND a.status IN ('DL', 'DINAS_LUAR') THEN 1 ELSE 0 END), 0) AS total_dl,
             COALESCE(SUM(CASE WHEN a.tanggal <= CURDATE() AND a.status = 'SAKIT' THEN 1 ELSE 0 END), 0) AS total_sakit,
             COALESCE(SUM(CASE WHEN a.tanggal <= CURDATE() AND a.status = 'IZIN' THEN 1 ELSE 0 END), 0) AS total_izin,
             COALESCE(SUM(CASE WHEN a.tanggal <= CURDATE() AND a.status = 'CUTI' THEN 1 ELSE 0 END), 0) AS total_cuti,
+            COALESCE(SUM(CASE WHEN a.tanggal <= CURDATE() AND a.status = 'TIDAK_APEL_3X' THEN 1 ELSE 0 END), 0) AS tidak_apel_3x,
+            GROUP_CONCAT(CASE WHEN a.tanggal <= CURDATE() AND a.status = 'TIDAK_APEL_3X' THEN DAY(a.tanggal) END ORDER BY a.tanggal) AS tidak_apel_3x_tgl,
+            GROUP_CONCAT(CASE WHEN a.tanggal <= CURDATE() AND a.status = 'TIDAK_APEL_3X' THEN COALESCE(NULLIF(TRIM(REPLACE(REPLACE(a.keterangan, '[DIHAPUS: Tidak ikut apel 3x]', ''), '[Otomatis: Tanpa Absen Pulang]', '')), ''), CAST(DAY(a.tanggal) AS CHAR)) END ORDER BY a.tanggal SEPARATOR '; ') AS tidak_apel_3x_ket,
             GREATEST(0, (SELECT COUNT(*) FROM (SELECT DISTINCT tanggal FROM absensi WHERE DATE_FORMAT(tanggal, '%Y-%m') = ? AND tanggal <= CURDATE() AND DAYOFWEEK(tanggal) != 1) wd2 WHERE k.tanggal_registrasi IS NULL OR wd2.tanggal >= DATE(k.tanggal_registrasi)) - COALESCE(SUM(CASE WHEN a.tanggal <= CURDATE() AND DAYOFWEEK(a.tanggal) != 1 AND (k.tanggal_registrasi IS NULL OR a.tanggal >= DATE(k.tanggal_registrasi)) AND ((a.jam_masuk IS NOT NULL AND a.jam_masuk != '-') OR a.status IN ('HADIR', 'HADIR_MANUAL', 'IZIN', 'SAKIT', 'CUTI', 'LIBUR', 'DL', 'DINAS_LUAR')) THEN 1 ELSE 0 END), 0)) AS alpa,
             COALESCE(SUM(CASE WHEN a.telat_menit > 0 THEN 1 ELSE 0 END), 0) AS telat_kali,
             COALESCE(SUM(a.telat_menit), 0) AS telat_menit,
@@ -566,210 +605,104 @@ app.get('/api/rekap', (req, res) => {
             ), 0)) AS total_jam_kerja
         FROM karyawan k
         LEFT JOIN absensi a ON k.id_karyawan = a.id_karyawan AND DATE_FORMAT(a.tanggal, '%Y-%m') = ? AND a.tanggal <= CURDATE()
-        GROUP BY k.id_karyawan, k.no_urut, k.nama, k.jabatan, k.tanggal_registrasi
+        GROUP BY k.id_karyawan, k.no_urut, k.nama, k.jabatan, k.tanggal_registrasi,
+                 k.nip, k.status_kepegawaian, k.golongan, k.ptkp, k.jenis_ketenagaan,
+                 k.pendidikan, k.tugas_admin, k.jml_program, k.tmt_kerja,
+                 k.is_penugasan_khusus, k.gaji_pokok_custom, k.tunjangan_custom, k.total_admin
         ORDER BY k.no_urut ASC, k.nama ASC
     `;
+}
 
+function loadPayrollConfigFromDb(cb) {
+    pool.query('SELECT config_json FROM konfigurasi_payroll WHERE id = 1 LIMIT 1', (err, rows) => {
+        if (err || !Array.isArray(rows) || rows.length === 0 || !rows[0].config_json) {
+            return cb({});
+        }
+        try {
+            return cb(JSON.parse(rows[0].config_json) || {});
+        } catch (e) {
+            return cb({});
+        }
+    });
+}
+
+// Endpoint: Ambil Konfigurasi Payroll & Jaspel Tersimpan di DB
+app.get('/api/payroll/config', (req, res) => {
+    loadPayrollConfigFromDb((config) => {
+        res.json({ success: true, config });
+    });
+});
+
+// Endpoint: Simpan Konfigurasi Payroll & Jaspel ke DB
+app.post('/api/payroll/config', authenticateToken, (req, res) => {
+    const cfg = req.body && typeof req.body === 'object' ? req.body : {};
+    const jsonStr = JSON.stringify(cfg);
+    const sql = `INSERT INTO konfigurasi_payroll (id, config_json) VALUES (1, ?) ON DUPLICATE KEY UPDATE config_json = VALUES(config_json)`;
+    pool.query(sql, [jsonStr], (err) => {
+        if (err) return res.status(500).json({ success: false, message: err.message });
+        res.json({ success: true, message: 'Konfigurasi Payroll, Jaspel & PPh 21 berhasil disimpan ke server.' });
+    });
+});
+
+// Endpoint: API Rekap (Pengganti logika PHP untuk rekap)
+app.get('/api/rekap', (req, res) => {
+    let periode = req.query.periode; // Format: YYYY-MM
+    if (!periode) {
+        const now = new Date();
+        const year = now.getFullYear();
+        const month = String(now.getMonth() + 1).padStart(2, '0');
+        periode = `${year}-${month}`;
+    }
+
+    const sql = buildMonthlyRecapSql();
     pool.query(sql, [periode, periode, periode, periode], (err, results) => {
         if (err) {
             console.error('❌ [REKAP] Error:', err.message);
             return res.status(500).json({ success: false, message: err.message });
         }
-
         console.log(`\n📊 [REKAP] Periode: ${periode} | Total Pegawai: ${results.length}`);
-
-        // [DEBUG] Verifikasi Perhitungan Total Pelanggaran (Telat + PSW)
-        results.forEach(r => {
-            const telat = parseInt(r.telat_menit) || 0;
-            const psw = parseInt(r.psw_menit) || 0;
-            if (telat > 0 || psw > 0) {
-                console.log(`   ⚠️ ${r.nama}: Telat ${telat}m, PSW ${psw}m`);
-            }
-        });
-
         res.json({ success: true, data: results });
     });
 });
 
-// [NEW] Endpoint: Cetak Slip Gaji Resmi (HTML Print-Ready)
+// [NEW] Endpoint: Cetak Slip Gaji Resmi (Permenkes 6/2022 + PPh 21 Final/TER, HTML Print-Ready)
 app.get('/api/slip_gaji/print', (req, res) => {
-    const { id_karyawan, periode } = req.query;
-    
+    const { id_karyawan, periode, style, font, audit, autoprint } = req.query;
     if (!id_karyawan || !periode) {
         return res.status(400).send("<h3>Error: Parameter id_karyawan dan periode (YYYY-MM) wajib disertakan.</h3>");
     }
 
-    // [FIX] Query langsung tanpa VIEW agar data lengkap
-    const sql = `
-        SELECT 
-            k.no_urut, k.id_karyawan, k.nama, k.jabatan,
-            ? AS periode,
-            (SELECT COUNT(*) FROM (SELECT DISTINCT tanggal FROM absensi WHERE DATE_FORMAT(tanggal, '%Y-%m') = ? AND tanggal <= CURDATE() AND DAYOFWEEK(tanggal) != 1) wd WHERE k.tanggal_registrasi IS NULL OR wd.tanggal >= DATE(k.tanggal_registrasi)) AS total_hari_kerja,
-            COALESCE(SUM(CASE WHEN a.tanggal <= CURDATE() AND a.jam_masuk IS NOT NULL AND a.jam_masuk != '-' AND a.status NOT IN ('IZIN', 'SAKIT', 'CUTI', 'DL', 'DINAS_LUAR', 'LIBUR') THEN 1 ELSE 0 END), 0) AS total_masuk,
-            COALESCE(SUM(CASE WHEN a.tanggal <= CURDATE() AND a.status IN ('DL', 'DINAS_LUAR') THEN 1 ELSE 0 END), 0) AS total_dl,
-            COALESCE(SUM(CASE WHEN a.tanggal <= CURDATE() AND a.status = 'SAKIT' THEN 1 ELSE 0 END), 0) AS total_sakit,
-            COALESCE(SUM(CASE WHEN a.tanggal <= CURDATE() AND a.status = 'IZIN' THEN 1 ELSE 0 END), 0) AS total_izin,
-            COALESCE(SUM(CASE WHEN a.tanggal <= CURDATE() AND a.status = 'CUTI' THEN 1 ELSE 0 END), 0) AS total_cuti,
-            GREATEST(0, (SELECT COUNT(*) FROM (SELECT DISTINCT tanggal FROM absensi WHERE DATE_FORMAT(tanggal, '%Y-%m') = ? AND tanggal <= CURDATE() AND DAYOFWEEK(tanggal) != 1) wd2 WHERE k.tanggal_registrasi IS NULL OR wd2.tanggal >= DATE(k.tanggal_registrasi)) - COALESCE(SUM(CASE WHEN a.tanggal <= CURDATE() AND DAYOFWEEK(a.tanggal) != 1 AND (k.tanggal_registrasi IS NULL OR a.tanggal >= DATE(k.tanggal_registrasi)) AND ((a.jam_masuk IS NOT NULL AND a.jam_masuk != '-') OR a.status IN ('HADIR', 'HADIR_MANUAL', 'IZIN', 'SAKIT', 'CUTI', 'LIBUR', 'DL', 'DINAS_LUAR')) THEN 1 ELSE 0 END), 0)) AS alpa,
-            COALESCE(SUM(CASE WHEN a.telat_menit > 0 THEN 1 ELSE 0 END), 0) AS telat_kali,
-            COALESCE(SUM(a.telat_menit), 0) AS telat_menit,
-            COALESCE(SUM(CASE WHEN a.psw_menit > 0 THEN 1 ELSE 0 END), 0) AS psw_kali,
-            COALESCE(SUM(a.psw_menit), 0) AS psw_menit,
-            (COALESCE(SUM(a.telat_menit), 0) + COALESCE(SUM(a.psw_menit), 0)) AS total_pelanggaran_menit,
-            COALESCE(SUM(CASE WHEN (a.jam_masuk IS NOT NULL AND a.jam_keluar IS NULL AND a.tanggal < CURDATE()) OR (a.keterangan LIKE '%Otomatis%') THEN 1 ELSE 0 END), 0) AS tanpa_absen_pulang,
-            COALESCE(SUM(CASE WHEN a.jam_keluar IS NOT NULL AND (a.keterangan IS NULL OR a.keterangan NOT LIKE '%Otomatis%') THEN 1 ELSE 0 END), 0) AS pulang_kali,
-            COALESCE(SUM(CASE WHEN (a.jam_masuk IS NOT NULL AND a.jam_keluar IS NULL AND a.tanggal < CURDATE()) OR (a.keterangan LIKE '%Otomatis%') THEN ${POTONGAN_LUPA_PULANG} ELSE 0 END), 0) AS potongan_jam,
-            SEC_TO_TIME(COALESCE(SUM(CASE WHEN a.jam_keluar IS NOT NULL THEN TIMESTAMPDIFF(SECOND, a.jam_masuk, a.jam_keluar) WHEN a.jam_masuk IS NOT NULL AND a.jam_keluar IS NULL AND a.tanggal < CURDATE() THEN GREATEST(0, TIMESTAMPDIFF(SECOND, a.jam_masuk, CASE WHEN DAYOFWEEK(a.tanggal) = 6 THEN '${AUTO_PULANG_JUMAT}' WHEN DAYOFWEEK(a.tanggal) = 7 THEN '${AUTO_PULANG_SABTU}' ELSE '${AUTO_PULANG_DEFAULT}' END)) ELSE 0 END), 0)) AS total_jam_kerja
-        FROM karyawan k
-        LEFT JOIN absensi a ON k.id_karyawan = a.id_karyawan AND DATE_FORMAT(a.tanggal, '%Y-%m') = ? AND a.tanggal <= CURDATE()
-        WHERE k.id_karyawan = ?
-        GROUP BY k.id_karyawan, k.no_urut, k.nama, k.jabatan, k.tanggal_registrasi
-    `;
-    
-    pool.query(sql, [periode, periode, periode, periode, id_karyawan], (err, results) => {
+    const sql = buildMonthlyRecapSql();
+    pool.query(sql, [periode, periode, periode, periode], (err, results) => {
         if (err) return res.status(500).send(err.message);
-        if (results.length === 0) return res.status(404).send("<h3>Data absensi tidak ditemukan untuk periode ini.</h3>");
+        if (!results || results.length === 0) return res.status(404).send("<h3>Data pegawai tidak ditemukan untuk periode ini.</h3>");
 
-        const d = results[0];
-
-        // --- SIMULASI PERHITUNGAN GAJI (Bisa disesuaikan / Ambil dari DB jika ada) ---
-        const GAJI_POKOK = 5000000;      // Contoh Gaji Pokok
-        const TUNJANGAN_HADIR = 50000;   // Per hari hadir
-        const DENDA_TELAT_PER_MENIT = 1000; 
-        const DENDA_PSW_PER_MENIT = 1000;
-        const DENDA_ALPA = 150000;       // Per hari Alpha
-        const DENDA_TANPA_ABSEN = 50000; // Denda per kejadian Tanpa Absen Pulang
-
-        // Hitung Komponen
-        const totalTunjanganHadir = d.total_masuk * TUNJANGAN_HADIR;
-        const totalDendaTelat = d.telat_menit * DENDA_TELAT_PER_MENIT;
-        const totalDendaPsw = d.psw_menit * DENDA_PSW_PER_MENIT;
-        const totalDendaAlpa = d.alpa * DENDA_ALPA;
-        const totalDendaTanpaAbsen = d.tanpa_absen_pulang * DENDA_TANPA_ABSEN;
-        
-        const totalPendapatan = GAJI_POKOK + totalTunjanganHadir;
-        const totalPotongan = totalDendaTelat + totalDendaPsw + totalDendaAlpa + totalDendaTanpaAbsen;
-        const gajiBersih = totalPendapatan - totalPotongan;
-
-        // Formatter Rupiah
-        const rp = (n) => "Rp " + n.toLocaleString('id-ID');
-
-        // Template HTML Slip Gaji Resmi
-        const html = `
-            <!DOCTYPE html>
-            <html lang="id">
-            <head>
-                <meta charset="UTF-8">
-                <title>Slip Gaji - ${d.nama}</title>
-                <style>
-                    body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #555; padding: 20px; display: flex; justify-content: center; }
-                    .slip-container { width: 210mm; min-height: 140mm; background: white; padding: 40px; box-shadow: 0 0 15px rgba(0,0,0,0.3); position: relative; }
-                    .header { border-bottom: 3px double #333; padding-bottom: 15px; margin-bottom: 25px; display: flex; justify-content: space-between; align-items: center; }
-                    .company-info h1 { margin: 0; font-size: 22px; text-transform: uppercase; color: #2c3e50; }
-                    .company-info p { margin: 2px 0; font-size: 12px; color: #7f8c8d; }
-                    .slip-title { text-align: right; }
-                    .slip-title h2 { margin: 0; font-size: 24px; color: #333; letter-spacing: 2px; }
-                    .slip-title p { margin: 0; font-size: 14px; color: #666; }
-                    .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 25px; font-size: 13px; }
-                    .info-row { display: flex; margin-bottom: 5px; }
-                    .label { width: 100px; font-weight: bold; color: #555; }
-                    .value { flex: 1; }
-                    .section-header { background: #f2f2f2; padding: 8px; font-weight: bold; font-size: 13px; border-left: 4px solid #2c3e50; margin-bottom: 10px; margin-top: 20px; }
-                    .table-rincian { width: 100%; border-collapse: collapse; font-size: 13px; }
-                    .table-rincian td { padding: 6px 8px; border-bottom: 1px dashed #eee; }
-                    .text-right { text-align: right; }
-                    .text-red { color: #e74c3c; }
-                    .total-row td { border-top: 2px solid #333; border-bottom: none; padding-top: 10px; font-weight: bold; font-size: 15px; }
-                    .footer { margin-top: 40px; display: flex; justify-content: space-between; font-size: 12px; }
-                    .ttd-box { text-align: center; width: 150px; }
-                    .ttd-space { height: 60px; }
-                    .ttd-line { border-top: 1px solid #333; margin-top: 5px; }
-                    @media print {
-                        body { background: white; padding: 0; }
-                        .slip-container { box-shadow: none; width: 100%; }
-                    }
-                </style>
-            </head>
-            <body>
-                <div class="slip-container">
-                    <div class="header">
-                        <div class="company-info">
-                            <h1>PT. BIOMETRIK INDONESIA</h1>
-                            <p>Jl. Teknologi Masa Depan No. 88, Jakarta Selatan</p>
-                            <p>Telp: (021) 555-8888 | Email: hrd@biometrik.co.id</p>
-                        </div>
-                        <div class="slip-title">
-                            <h2>SLIP GAJI</h2>
-                            <p>Periode: ${d.periode}</p>
-                        </div>
-                    </div>
-
-                    <div class="info-grid">
-                        <div>
-                            <div class="info-row"><span class="label">ID Karyawan</span><span class="value">: ${d.id_karyawan}</span></div>
-                            <div class="info-row"><span class="label">Nama</span><span class="value">: <strong>${d.nama}</strong></span></div>
-                            <div class="info-row"><span class="label">Jabatan</span><span class="value">: ${d.jabatan}</span></div>
-                        </div>
-                        <div>
-                            <div class="info-row"><span class="label">Status</span><span class="value">: Karyawan Tetap</span></div>
-                            <div class="info-row"><span class="label">Cetak</span><span class="value">: ${new Date().toLocaleDateString('id-ID')}</span></div>
-                        </div>
-                    </div>
-
-                    <div style="display: flex; gap: 30px;">
-                        <div style="flex: 1;">
-                            <div class="section-header">PENERIMAAN (INCOME)</div>
-                            <table class="table-rincian">
-                                <tr><td>Gaji Pokok</td><td class="text-right">${rp(GAJI_POKOK)}</td></tr>
-                                <tr><td>Tunjangan Hadir (${d.total_masuk} hari)</td><td class="text-right">${rp(totalTunjanganHadir)}</td></tr>
-                                <tr><td><strong>Total Penerimaan</strong></td><td class="text-right"><strong>${rp(totalPendapatan)}</strong></td></tr>
-                            </table>
-                        </div>
-                        <div style="flex: 1;">
-                            <div class="section-header">POTONGAN (DEDUCTION)</div>
-                            <table class="table-rincian">
-                                <tr><td>Telat (${d.telat_menit} menit)</td><td class="text-right text-red">(${rp(totalDendaTelat)})</td></tr>
-                                <tr><td>PSW (${d.psw_menit} menit)</td><td class="text-right text-red">(${rp(totalDendaPsw)})</td></tr>
-                                <tr><td>Alpha (${d.alpa} hari)</td><td class="text-right text-red">(${rp(totalDendaAlpa)})</td></tr>
-                                <tr><td>Tanpa Absen Pulang (${d.tanpa_absen_pulang}x)</td><td class="text-right text-red">(${rp(totalDendaTanpaAbsen)})</td></tr>
-                                <tr><td><strong>Total Potongan</strong></td><td class="text-right text-red"><strong>(${rp(totalPotongan)})</strong></td></tr>
-                            </table>
-                        </div>
-                    </div>
-
-                    <div style="margin-top: 20px; border: 2px solid #333; padding: 15px; background: #f9f9f9;">
-                        <div style="display: flex; justify-content: space-between; align-items: center;">
-                            <div style="font-size: 14px; font-weight: bold;">TAKE HOME PAY (GAJI BERSIH)</div>
-                            <div style="font-size: 24px; font-weight: bold; color: #27ae60;">${rp(gajiBersih)}</div>
-                        </div>
-                        <div style="font-size: 11px; color: #666; margin-top: 5px; font-style: italic;">* Terbilang: ${rp(gajiBersih).replace('Rp', '')} Rupiah</div>
-                    </div>
-
-                    <div class="footer">
-                        <div class="ttd-box">
-                            <div>Penerima,</div>
-                            <div class="ttd-space"></div>
-                            <div class="ttd-line"></div>
-                            <div>${d.nama}</div>
-                        </div>
-                        <div class="ttd-box">
-                            <div>Jakarta, ${new Date().toLocaleDateString('id-ID', {day: 'numeric', month: 'long', year: 'numeric'})}</div>
-                            <div>Manager HRD,</div>
-                            <div class="ttd-space"></div>
-                            <div class="ttd-line"></div>
-                            <div>Admin Biometrik</div>
-                        </div>
-                    </div>
-                </div>
-                <script>
-                    // Auto Print saat dibuka
-                    setTimeout(() => window.print(), 1000);
-                </script>
-            </body>
-            </html>
-        `;
-        
-        res.send(html);
+        loadPayrollConfigFromDb((savedCfg) => {
+            const batch = JaspelTaxEngine.computeBatchPayroll(results, savedCfg, periode);
+            const empCalc = batch.employees.find(e => String(e.id_karyawan) === String(id_karyawan));
+            if (!empCalc) {
+                return res.status(404).send("<h3>Pegawai dengan ID tersebut tidak ditemukan pada periode ini.</h3>");
+            }
+            const styleMode = style || savedCfg.slipStyle || 'resmi_kop';
+            const fontPreset = font || savedCfg.slipFont || (styleMode === 'struk_korporat' ? 'mono' : 'serif_ledger');
+            const showAuditBox = audit !== undefined ? audit !== '0' : true;
+            const html = JaspelTaxEngine.renderOfficialSlipHtml(empCalc, batch.config, {
+                styleMode,
+                fontPreset,
+                showAuditBox,
+                autoPrint: autoprint === '1',
+                baseUrl: '/',
+                instansiNama: savedCfg.instansiNama || NAMA_INSTANSI || 'PUSKESMAS WANA',
+                instansiLokasi: savedCfg.instansiLokasi || LOKASI_INSTANSI || 'KABUPATEN LAMPUNG TIMUR',
+                instansiAlamat: savedCfg.instansiAlamat || 'Jl. Pengiran Iro Kusumo Wana Kecamatan Melinting',
+                kepalaNama: savedCfg.kepalaNama,
+                kepalaNip: savedCfg.kepalaNip,
+                bendaharaNama: savedCfg.bendaharaNama || savedCfg.petugasNama,
+                bendaharaNip: savedCfg.bendaharaNip || savedCfg.petugasNip,
+                kotaTtd: savedCfg.kotaTtd
+            });
+            res.send(html);
+        });
     });
 });
 
@@ -784,32 +717,8 @@ app.get('/api/rekap/bulanan', (req, res) => {
         periode = `${year}-${month}`;
     }
 
-    // [FIX] Query langsung tanpa VIEW agar SEMUA karyawan tampil
-    const sql = `
-        SELECT 
-            k.no_urut, k.id_karyawan, k.nama, k.jabatan,
-            ? AS periode,
-            (SELECT COUNT(*) FROM (SELECT DISTINCT tanggal FROM absensi WHERE DATE_FORMAT(tanggal, '%Y-%m') = ? AND tanggal <= CURDATE() AND DAYOFWEEK(tanggal) != 1) wd WHERE k.tanggal_registrasi IS NULL OR wd.tanggal >= DATE(k.tanggal_registrasi)) AS total_hari_kerja,
-            COALESCE(SUM(CASE WHEN a.tanggal <= CURDATE() AND a.jam_masuk IS NOT NULL AND a.jam_masuk != '-' AND a.status NOT IN ('IZIN', 'SAKIT', 'CUTI', 'DL', 'DINAS_LUAR', 'LIBUR') THEN 1 ELSE 0 END), 0) AS total_masuk,
-            COALESCE(SUM(CASE WHEN a.tanggal <= CURDATE() AND a.status IN ('DL', 'DINAS_LUAR') THEN 1 ELSE 0 END), 0) AS total_dl,
-            COALESCE(SUM(CASE WHEN a.tanggal <= CURDATE() AND a.status = 'SAKIT' THEN 1 ELSE 0 END), 0) AS total_sakit,
-            COALESCE(SUM(CASE WHEN a.tanggal <= CURDATE() AND a.status = 'IZIN' THEN 1 ELSE 0 END), 0) AS total_izin,
-            COALESCE(SUM(CASE WHEN a.tanggal <= CURDATE() AND a.status = 'CUTI' THEN 1 ELSE 0 END), 0) AS total_cuti,
-            GREATEST(0, (SELECT COUNT(*) FROM (SELECT DISTINCT tanggal FROM absensi WHERE DATE_FORMAT(tanggal, '%Y-%m') = ? AND tanggal <= CURDATE() AND DAYOFWEEK(tanggal) != 1) wd2 WHERE k.tanggal_registrasi IS NULL OR wd2.tanggal >= DATE(k.tanggal_registrasi)) - COALESCE(SUM(CASE WHEN a.tanggal <= CURDATE() AND DAYOFWEEK(a.tanggal) != 1 AND (k.tanggal_registrasi IS NULL OR a.tanggal >= DATE(k.tanggal_registrasi)) AND ((a.jam_masuk IS NOT NULL AND a.jam_masuk != '-') OR a.status IN ('HADIR', 'HADIR_MANUAL', 'IZIN', 'SAKIT', 'CUTI', 'LIBUR', 'DL', 'DINAS_LUAR')) THEN 1 ELSE 0 END), 0)) AS alpa,
-            COALESCE(SUM(CASE WHEN a.telat_menit > 0 THEN 1 ELSE 0 END), 0) AS telat_kali,
-            COALESCE(SUM(a.telat_menit), 0) AS telat_menit,
-            COALESCE(SUM(CASE WHEN a.psw_menit > 0 THEN 1 ELSE 0 END), 0) AS psw_kali,
-            COALESCE(SUM(a.psw_menit), 0) AS psw_menit,
-            (COALESCE(SUM(a.telat_menit), 0) + COALESCE(SUM(a.psw_menit), 0)) AS total_pelanggaran_menit,
-            COALESCE(SUM(CASE WHEN (a.jam_masuk IS NOT NULL AND a.jam_keluar IS NULL AND a.tanggal < CURDATE()) OR (a.keterangan LIKE '%Otomatis%') THEN 1 ELSE 0 END), 0) AS tanpa_absen_pulang,
-            COALESCE(SUM(CASE WHEN a.jam_keluar IS NOT NULL AND (a.keterangan IS NULL OR a.keterangan NOT LIKE '%Otomatis%') THEN 1 ELSE 0 END), 0) AS pulang_kali,
-            COALESCE(SUM(CASE WHEN (a.jam_masuk IS NOT NULL AND a.jam_keluar IS NULL AND a.tanggal < CURDATE()) OR (a.keterangan LIKE '%Otomatis%') THEN ${POTONGAN_LUPA_PULANG} ELSE 0 END), 0) AS potongan_jam,
-            SEC_TO_TIME(COALESCE(SUM(CASE WHEN a.jam_keluar IS NOT NULL THEN TIMESTAMPDIFF(SECOND, a.jam_masuk, a.jam_keluar) WHEN a.jam_masuk IS NOT NULL AND a.jam_keluar IS NULL AND a.tanggal < CURDATE() THEN GREATEST(0, TIMESTAMPDIFF(SECOND, a.jam_masuk, CASE WHEN DAYOFWEEK(a.tanggal) = 6 THEN '${AUTO_PULANG_JUMAT}' WHEN DAYOFWEEK(a.tanggal) = 7 THEN '${AUTO_PULANG_SABTU}' ELSE '${AUTO_PULANG_DEFAULT}' END)) ELSE 0 END), 0)) AS total_jam_kerja
-        FROM karyawan k
-        LEFT JOIN absensi a ON k.id_karyawan = a.id_karyawan AND DATE_FORMAT(a.tanggal, '%Y-%m') = ? AND a.tanggal <= CURDATE()
-        GROUP BY k.id_karyawan, k.no_urut, k.nama, k.jabatan, k.tanggal_registrasi
-        ORDER BY k.no_urut ASC, k.nama ASC
-    `;
+    // [FIX] Gunakan helper SQL Rekap bersama termasuk atribut Jaspel & PPh 21
+    const sql = buildMonthlyRecapSql();
 
     pool.query(sql, [periode, periode, periode, periode], (err, results) => {
         if (err) return res.status(500).json({ success: false, message: err.message });
@@ -870,7 +779,7 @@ app.get('/api/absensi/history/:id_karyawan', (req, res) => {
     
     if (tipe === 'alpa') {
         const sql = `
-            SELECT DISTINCT a.tanggal, '-' AS jam_masuk, '-' AS jam_keluar, 'Tidak Hadir Tanpa Keterangan (Alpa)' AS keterangan, 'ALPA' AS status 
+            SELECT DISTINCT a.tanggal, '-' AS jam_masuk, '-' AS jam_keluar, COALESCE((SELECT ap.keterangan FROM absensi ap WHERE ap.id_karyawan = a.id_karyawan AND ap.tanggal = a.tanggal AND ap.status = 'TIDAK_APEL_3X' LIMIT 1), 'Tidak Hadir Tanpa Keterangan (Alpa)') AS keterangan, 'ALPA' AS status 
             FROM absensi a
             JOIN karyawan k ON k.id_karyawan = ?
             WHERE DATE_FORMAT(a.tanggal, '%Y-%m') = ? 
@@ -898,6 +807,8 @@ app.get('/api/absensi/history/:id_karyawan', (req, res) => {
         sql += " AND ((jam_keluar IS NULL AND tanggal < CURDATE()) OR keterangan LIKE '%Otomatis%')";
     } else if (tipe === 'psw') {
         sql += " AND psw_menit > 0";
+    } else if (tipe === 'tidak_apel_3x') {
+        sql += " AND status = 'TIDAK_APEL_3X'";
     }
     
     sql += " ORDER BY tanggal ASC";
@@ -1073,9 +984,22 @@ app.get('/api/karyawan/descriptors', (req, res) => {
 
     // UPDATE: Ambil data lengkap (id, jabatan, foto, username portal) agar dashboard & scan bisa menampilkan profil
     const sql = `
-        SELECT k.id_karyawan, k.nama, k.jabatan, k.foto, k.face_descriptor, k.no_urut, (SELECT a.username FROM akun_pegawai a WHERE LOWER(TRIM(a.id_karyawan)) = LOWER(TRIM(k.id_karyawan)) LIMIT 1) AS username 
+        SELECT k.id_karyawan, k.nama, k.jabatan, k.foto, k.face_descriptor, k.no_urut,
+               COALESCE(k.nip, '') AS nip,
+               COALESCE(k.status_kepegawaian, 'PNS') AS status_kepegawaian,
+               COALESCE(k.golongan, 'III') AS golongan,
+               COALESCE(k.ptkp, 'TK/0') AS ptkp,
+               COALESCE(k.jenis_ketenagaan, '') AS jenis_ketenagaan,
+               COALESCE(k.pendidikan, '') AS pendidikan,
+               COALESCE(k.tugas_admin, '') AS tugas_admin,
+               COALESCE(k.jml_program, 0) AS jml_program,
+               DATE_FORMAT(k.tmt_kerja, '%Y-%m-%d') AS tmt_kerja,
+               COALESCE(k.is_penugasan_khusus, 0) AS is_penugasan_khusus,
+               k.gaji_pokok_custom,
+               k.tunjangan_custom,
+               COALESCE(k.total_admin, 0) AS total_admin,
+               (SELECT a.username FROM akun_pegawai a WHERE LOWER(TRIM(a.id_karyawan)) = LOWER(TRIM(k.id_karyawan)) LIMIT 1) AS username 
         FROM karyawan k 
-
         ORDER BY k.no_urut ASC, k.nama ASC
     `;
 
@@ -1103,8 +1027,20 @@ app.get('/api/karyawan/descriptors', (req, res) => {
                         foto: fotoBase64,
                         face_descriptor: parsedDescriptor,
                         no_urut: row.no_urut || 9999,
-                        username: row.username || null,
-                        // password_plain DIHAPUS untuk keamanan
+                        nip: row.nip || '',
+                        status_kepegawaian: row.status_kepegawaian || 'PNS',
+                        golongan: row.golongan || 'III',
+                        ptkp: row.ptkp || 'TK/0',
+                        jenis_ketenagaan: row.jenis_ketenagaan || '',
+                        pendidikan: row.pendidikan || '',
+                        tugas_admin: row.tugas_admin || '',
+                        jml_program: parseInt(row.jml_program, 10) || 0,
+                        tmt_kerja: row.tmt_kerja || '',
+                        is_penugasan_khusus: Boolean(Number(row.is_penugasan_khusus)),
+                        gaji_pokok_custom: row.gaji_pokok_custom !== null ? row.gaji_pokok_custom : '',
+                        tunjangan_custom: row.tunjangan_custom !== null ? row.tunjangan_custom : '',
+                        total_admin: parseInt(row.total_admin, 10) || 0,
+                        username: row.username || null
                     };
                 } catch (e) {
                     return null;
@@ -1125,7 +1061,7 @@ app.get('/api/karyawan/descriptors', (req, res) => {
 // [FIX] Endpoint: Get Detail Karyawan (Single) - Diperlukan untuk Modal Dashboard
 app.get('/api/karyawan/:id', authenticateToken, (req, res) => {
     const id = req.params.id;
-    pool.query('SELECT id_karyawan, nama, jabatan, foto FROM karyawan WHERE id_karyawan = ?', [id], (err, results) => {
+    pool.query(`SELECT id_karyawan, nama, jabatan, foto, no_urut, COALESCE(nip, '') AS nip, COALESCE(status_kepegawaian, 'PNS') AS status_kepegawaian, COALESCE(golongan, 'III') AS golongan, COALESCE(ptkp, 'TK/0') AS ptkp, COALESCE(jenis_ketenagaan, '') AS jenis_ketenagaan, COALESCE(pendidikan, '') AS pendidikan, COALESCE(tugas_admin, '') AS tugas_admin, COALESCE(jml_program, 0) AS jml_program, DATE_FORMAT(tmt_kerja, '%Y-%m-%d') AS tmt_kerja, COALESCE(is_penugasan_khusus, 0) AS is_penugasan_khusus, gaji_pokok_custom, tunjangan_custom, COALESCE(total_admin, 0) AS total_admin FROM karyawan WHERE id_karyawan = ?`, [id], (err, results) => {
         if (err) return res.status(500).json({ success: false, message: err.message });
         if (results.length === 0) return res.status(404).json({ success: false, message: 'ID tidak ditemukan' });
         
@@ -1175,22 +1111,54 @@ app.get('/api/riwayat/rekap/:id_karyawan', authenticateToken, (req, res) => {
     });
 });
 
-// Endpoint untuk Dashboard Karyawan (Edit Nama/Jabatan)
+// Endpoint untuk Dashboard Karyawan (Edit Nama, Jabatan & Profil Jaspel / PPh 21)
 app.put('/api/karyawan/:id', authenticateToken, (req, res) => {
     const id = req.params.id;
-    const { nama, jabatan, no_urut } = req.body;
+    const {
+        nama, jabatan, no_urut,
+        nip, status_kepegawaian, golongan, ptkp,
+        jenis_ketenagaan, pendidikan, tugas_admin,
+        jml_program, tmt_kerja, is_penugasan_khusus,
+        gaji_pokok_custom, tunjangan_custom, total_admin
+    } = req.body;
 
     if (!nama || !jabatan) {
         return res.status(400).json({ success: false, message: 'Nama dan Jabatan harus diisi.' });
     }
 
-    const sql = 'UPDATE karyawan SET nama = ?, jabatan = ?, no_urut = ? WHERE id_karyawan = ?';
-    pool.query(sql, [nama, jabatan, no_urut || 9999, id], (err, result) => {
+    const fields = ['nama = ?', 'jabatan = ?', 'no_urut = ?'];
+    const params = [nama, jabatan, no_urut || 9999];
+
+    if (nip !== undefined) { fields.push('nip = ?'); params.push(String(nip || '').trim()); }
+    if (status_kepegawaian !== undefined) { fields.push('status_kepegawaian = ?'); params.push(String(status_kepegawaian || 'PNS').trim().toUpperCase()); }
+    if (golongan !== undefined) { fields.push('golongan = ?'); params.push(String(golongan || 'III').trim().toUpperCase()); }
+    if (ptkp !== undefined) { fields.push('ptkp = ?'); params.push(String(ptkp || 'TK/0').trim().toUpperCase()); }
+    if (jenis_ketenagaan !== undefined) { fields.push('jenis_ketenagaan = ?'); params.push(String(jenis_ketenagaan || '').trim()); }
+    if (pendidikan !== undefined) { fields.push('pendidikan = ?'); params.push(String(pendidikan || '').trim()); }
+    if (tugas_admin !== undefined) { fields.push('tugas_admin = ?'); params.push(String(tugas_admin || '').trim()); }
+    if (jml_program !== undefined) { fields.push('jml_program = ?'); params.push(Math.max(0, parseInt(jml_program, 10) || 0)); }
+    if (tmt_kerja !== undefined) { fields.push('tmt_kerja = ?'); params.push(tmt_kerja ? String(tmt_kerja).slice(0, 10) : null); }
+    if (is_penugasan_khusus !== undefined) { fields.push('is_penugasan_khusus = ?'); params.push(is_penugasan_khusus ? 1 : 0); }
+    if (gaji_pokok_custom !== undefined) {
+        const gVal = gaji_pokok_custom === '' || gaji_pokok_custom === null ? null : parseInt(gaji_pokok_custom, 10);
+        fields.push('gaji_pokok_custom = ?');
+        params.push(Number.isFinite(gVal) ? gVal : null);
+    }
+    if (tunjangan_custom !== undefined) {
+        const tVal = tunjangan_custom === '' || tunjangan_custom === null ? null : parseInt(tunjangan_custom, 10);
+        fields.push('tunjangan_custom = ?');
+        params.push(Number.isFinite(tVal) ? tVal : null);
+    }
+    if (total_admin !== undefined) { fields.push('total_admin = ?'); params.push(Math.max(0, parseInt(total_admin, 10) || 0)); }
+
+    params.push(id);
+    const sql = `UPDATE karyawan SET ${fields.join(', ')} WHERE id_karyawan = ?`;
+    pool.query(sql, params, (err, result) => {
         if (err) return res.status(500).json({ success: false, message: err.message });
         if (result.affectedRows === 0) return res.status(404).json({ success: false, message: 'ID tidak ditemukan' });
-        
-        cache.del("api_karyawan_descriptors"); // [NEW] Invalidate cache
-        res.json({ success: true, message: 'Data karyawan berhasil diperbarui.' });
+
+        cache.del("api_karyawan_descriptors");
+        res.json({ success: true, message: 'Data pegawai & profil Jaspel/PPh 21 berhasil diperbarui.' });
     });
 });
 
@@ -1948,10 +1916,16 @@ app.post('/api/absensi/manual', async (req, res) => {
         // [FIX] Simpan sebagai HADIR agar otomatis masuk ke rekap bulanan seperti absen normal
         finalStatus = 'HADIR'; 
 
-        // [UPGRADE] Hitung Telat & PSW mengikuti Shift Pegawai & aturan Jumat/Sabtu
-        const shiftCalc = await computeTelatPswByShift(pool.promise(), id_karyawan, tanggal, finalJamMasuk, finalJamKeluar);
-        telatMenit = shiftCalc.telatMenit;
-        pswMenit = shiftCalc.pswMenit;
+        // Jatah Libur Mingguan (Tetap Dianggap Masuk) bebas dari hitungan Telat & PSW
+        if (/\[JATAH LIBUR MINGGUAN\]/i.test(String(keterangan || ''))) {
+            telatMenit = 0;
+            pswMenit = 0;
+        } else {
+            // [UPGRADE] Hitung Telat & PSW mengikuti Shift Pegawai & aturan Jumat/Sabtu
+            const shiftCalc = await computeTelatPswByShift(pool.promise(), id_karyawan, tanggal, finalJamMasuk, finalJamKeluar);
+            telatMenit = shiftCalc.telatMenit;
+            pswMenit = shiftCalc.pswMenit;
+        }
     }
 
     // [NEW] Auto-append keterangan PSW
@@ -1976,6 +1950,16 @@ app.post('/api/absensi/manual', async (req, res) => {
         if (typeof replicateManualAbsensiToCloud === 'function') {
             replicateManualAbsensiToCloud(id_karyawan, tanggal).catch(() => {});
         }
+        // Otomatis tandai permintaan jadwal libur/DL pada tanggal yang sama sebagai processed
+        pool.query(
+            `UPDATE permintaan_jadwal_libur SET status = 'processed', updated_at = ? WHERE LOWER(TRIM(id_karyawan)) = LOWER(TRIM(?)) AND tanggal_diajukan = ? AND status = 'pending'`,
+            [getWibNowSql(), id_karyawan, String(tanggal).slice(0, 10)],
+            (errJl, resJl) => {
+                if (!errJl && resJl && resJl.affectedRows > 0 && typeof syncPermintaanJadwalNow === 'function') {
+                    syncPermintaanJadwalNow().catch(() => {});
+                }
+            }
+        );
         res.json({ success: true, message: 'Data manual berhasil disimpan (Telat/PSW terhitung).' });
     });
 });
@@ -2014,12 +1998,29 @@ function recordAbsensiTombstone(db, id_karyawan, tanggalStr, done) {
 }
 
 // Endpoint: Hapus Absensi Harian
+// Body opsional: { alasan_hapus: 'TIDAK_APEL_3X' | 'HAPUS_PERMANEN', catatan }
+// alasan_hapus TIDAK_APEL_3X tidak menghapus baris, melainkan menandainya agar terhitung di kolom "Tidak Apel 3x" rekap bulanan
 app.delete('/api/absensi/:id', (req, res) => {
     const id = req.params.id;
+    const alasanHapus = String((req.body && req.body.alasan_hapus) || '').trim();
     // [FIX] Ambil info id_karyawan & tanggal sebelum dihapus agar bisa disinkronkan ke Cloud
     pool.query("SELECT id_karyawan, tanggal, DATE_FORMAT(tanggal, '%Y-%m-%d') AS tanggal_str FROM absensi WHERE id_absensi = ?", [id], (err, rows) => {
         const row = rows && rows[0];
-        
+
+        if (row && alasanHapus === 'TIDAK_APEL_3X') {
+            const catatan = String((req.body && req.body.catatan) || '').trim();
+            const ket = (`[DIHAPUS: Tidak ikut apel 3x]${catatan ? ' ' + catatan : ''}`).slice(0, 255);
+            const sqlTandai = `UPDATE absensi SET status = 'TIDAK_APEL_3X', jam_masuk = NULL, jam_keluar = NULL, telat_menit = 0, psw_menit = 0, keterangan = ? WHERE id_absensi = ?`;
+            return pool.query(sqlTandai, [ket, id], (errUpd, resultUpd) => {
+                if (errUpd) return res.status(500).json({ success: false, message: errUpd.message });
+                if (resultUpd.affectedRows === 0) return res.status(404).json({ success: false, message: 'Data absensi tidak ditemukan' });
+                cache.del("api_absensi_today");
+                pushToAiven(id);
+                recordAuditLog({ aksi: 'Hapus Absensi (Tidak Apel 3x)', detail: `ID ${row.id_karyawan} | ${row.tanggal_str} -> TIDAK_APEL_3X`, kategori: 'rose', sumber: 'DASHBOARD' });
+                return res.json({ success: true, message: 'Data absensi ditandai sebagai Tidak Apel 3x dan akan tercatat di rekap bulanan.' });
+            });
+        }
+
         pool.query('DELETE FROM absensi WHERE id_absensi = ?', [id], async (err, result) => {
             if (err) return res.status(500).json({ success: false, message: err.message });
             if (result.affectedRows === 0) return res.status(404).json({ success: false, message: 'Data absensi tidak ditemukan' });
@@ -2094,6 +2095,13 @@ app.put('/api/absensi/:id', (req, res) => {
         pswMenit = Math.floor((batasPulangSec - pulangSec) / 60);
     }
 
+    // TIDAK_APEL_3X = absensi dihapus karena tidak ikut apel: jam & pelanggaran dikosongkan agar tidak terhitung hadir (sama seperti tombol hapus)
+    const isTidakApel = status === 'TIDAK_APEL_3X';
+    if (isTidakApel) {
+        telatMenit = 0;
+        pswMenit = 0;
+    }
+
     // [NEW] Auto-append keterangan PSW
     let finalKeterangan = keterangan || '';
     // Hapus teks [PSW: ...] lama jika ada agar tidak double
@@ -2103,8 +2111,8 @@ app.put('/api/absensi/:id', (req, res) => {
     }
 
     const sql = `UPDATE absensi SET tanggal = ?, jam_masuk = ?, jam_keluar = ?, status = ?, keterangan = ?, telat_menit = ?, psw_menit = ? WHERE id_absensi = ?`;
-    const finalMasuk = jam_masuk || null;
-    const finalKeluar = jam_keluar || null;
+    const finalMasuk = isTidakApel ? null : (jam_masuk || null);
+    const finalKeluar = isTidakApel ? null : (jam_keluar || null);
 
     pool.query('SELECT id_karyawan, DATE_FORMAT(tanggal, \'%Y-%m-%d\') AS tgl FROM absensi WHERE id_absensi = ?', [id], (errOld, rowsOld) => {
     const oldKey = rowsOld && rowsOld[0];
@@ -2416,6 +2424,8 @@ app.get('/api/config', (req, res) => {
             jam_kerja_mulai: JAM_KERJA_MULAI,
             batas_telat: BATAS_TELAT,
             jam_pulang_start: JAM_PULANG_START,
+            jam_pulang_jumat: JAM_PULANG_JUMAT,
+            jam_pulang_sabtu: JAM_PULANG_SABTU,
             batas_min_pulang: BATAS_MIN_PULANG,
             auto_pulang_default: AUTO_PULANG_DEFAULT,
             potongan_lupa_pulang: POTONGAN_LUPA_PULANG,
@@ -2457,6 +2467,108 @@ app.post('/api/ai/generate-greeting', async (req, res) => {
         res.json(result);
     } catch (e) {
         res.status(500).json({ success: false, message: e.message });
+    }
+});
+
+// [OFFLINE TTS] Auto-start Python Piper ONNX server (jika file lokal tersedia) + Same-Origin Proxy
+const net = require('net');
+const { spawn } = require('child_process');
+let lastTtsSpawnAttemptAt = 0;
+
+function checkLocalPortOpen(host, targetPort, timeoutMs = 500) {
+    return new Promise((resolve) => {
+        const sock = new net.Socket();
+        let settled = false;
+        const done = (ok) => {
+            if (!settled) {
+                settled = true;
+                try { sock.destroy(); } catch (_) {}
+                resolve(ok);
+            }
+        };
+        sock.setTimeout(timeoutMs);
+        sock.once('connect', () => done(true));
+        sock.once('timeout', () => done(false));
+        sock.once('error', () => done(false));
+        sock.connect(targetPort, host);
+    });
+}
+
+async function ensureLocalTtsServerRunning() {
+    const ttsScript = path.join(__dirname, 'tts_server.py');
+    const piperExe = path.join(__dirname, 'piper', process.platform === 'win32' ? 'piper.exe' : 'piper');
+    const onnxModel = path.join(__dirname, 'id_ID-news_tts-medium.onnx');
+    if (!fs.existsSync(ttsScript) || !fs.existsSync(piperExe) || !fs.existsSync(onnxModel)) {
+        return false; // Mode cloud / tanpa biner Piper lokal
+    }
+
+    const alreadyOpen = await checkLocalPortOpen('127.0.0.1', 5002, 500);
+    if (alreadyOpen) return true;
+
+    const now = Date.now();
+    if (now - lastTtsSpawnAttemptAt < 15000) return false;
+    lastTtsSpawnAttemptAt = now;
+
+    const venvPython = path.join(__dirname, 'venv', 'Scripts', 'python.exe');
+    const pythonCmd = fs.existsSync(venvPython) ? venvPython : 'python';
+
+    try {
+        const child = spawn(pythonCmd, [ttsScript], {
+            cwd: __dirname,
+            detached: true,
+            windowsHide: true,
+            stdio: 'ignore'
+        });
+        child.unref();
+        console.log(`🔊 [OFFLINE TTS] Menyalakan Python Piper ONNX (${pythonCmd}) di port 5002...`);
+        return true;
+    } catch (err) {
+        console.warn('⚠️ [OFFLINE TTS] Gagal menyalakan tts_server.py:', err.message);
+        return false;
+    }
+}
+
+app.get('/api/tts/health', async (req, res) => {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 3000);
+    try {
+        const upstream = await fetch('http://127.0.0.1:5002/health', { signal: ctrl.signal });
+        const data = await upstream.json();
+        res.status(upstream.status).json(data);
+    } catch (e) {
+        ensureLocalTtsServerRunning().catch(() => {});
+        res.status(503).json({ status: 'offline', message: e.message });
+    } finally {
+        clearTimeout(timer);
+    }
+});
+
+app.post('/api/tts', async (req, res) => {
+    const text = String((req.body && req.body.text) || '').trim();
+    if (!text) return res.status(400).json({ error: 'No text provided' });
+
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 15000);
+    try {
+        const upstream = await fetch('http://127.0.0.1:5002/tts', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ text }),
+            signal: ctrl.signal
+        });
+        if (!upstream.ok) {
+            const errText = await upstream.text().catch(() => '');
+            return res.status(upstream.status).send(errText || 'TTS upstream error');
+        }
+        const wavBuffer = Buffer.from(await upstream.arrayBuffer());
+        res.setHeader('Content-Type', 'audio/wav');
+        res.setHeader('Cache-Control', 'no-store');
+        res.send(wavBuffer);
+    } catch (e) {
+        ensureLocalTtsServerRunning().catch(() => {});
+        res.status(503).json({ error: 'Local Piper TTS unreachable', details: e.message });
+    } finally {
+        clearTimeout(timer);
     }
 });
 
@@ -2995,7 +3107,7 @@ async function replicateManualAbsensiToCloud(idKaryawan, tanggal) {
     );
     if (!rows || rows.length === 0) return;
     const row = rows[0];
-    const cols = Object.keys(row).filter(k => k !== 'id');
+    const cols = Object.keys(row).filter(k => k !== 'id' && k !== 'id_absensi');
     if (cols.length === 0) return;
 
     let cloudConn = null;
@@ -3003,13 +3115,13 @@ async function replicateManualAbsensiToCloud(idKaryawan, tanggal) {
         cloudConn = await mysqlPromiseJl.createConnection(cloudCfg);
         await cloudConn.query("SET time_zone = '+07:00'");
         const [existing] = await cloudConn.query(
-            'SELECT id FROM absensi WHERE id_karyawan = ? AND tanggal = ? LIMIT 1',
+            'SELECT id_absensi FROM absensi WHERE id_karyawan = ? AND tanggal = ? LIMIT 1',
             [idKaryawan, tanggal]
         );
         if (existing && existing.length > 0) {
             const setClause = cols.map(c => `\`${c}\` = ?`).join(', ');
-            const vals = [...cols.map(c => row[c]), existing[0].id];
-            await cloudConn.query(`UPDATE absensi SET ${setClause} WHERE id = ?`, vals);
+            const vals = [...cols.map(c => row[c]), existing[0].id_absensi];
+            await cloudConn.query(`UPDATE absensi SET ${setClause} WHERE id_absensi = ?`, vals);
         } else {
             const colList = cols.map(c => `\`${c}\``).join(', ');
             const ph = cols.map(() => '?').join(', ');
@@ -3710,7 +3822,7 @@ async function syncEnterpriseTablesNow() {
                 await syncOneEnterpriseTable(localDb, cloudDb, c);
             }
         } catch (errSync) {
-            console.warn('⚠️ On-demand sync Enterprise/Koreksi gagal (fallback lokal):', errSync.message);
+            // On-demand sync fallback lokal
         } finally {
             if (cloudDb) await cloudDb.end().catch(() => {});
             activeEntSyncPromise = null;
@@ -4258,7 +4370,6 @@ app.post('/api/koreksi-scan/permintaan/:kode/approve', async (req, res) => {
             message: `Koreksi lupa scan untuk ${r.nama || r.id_karyawan} disetujui & absensi diperbarui.`
         });
     } catch (e) {
-        console.error('Error approve koreksi scan:', e);
         res.status(500).json({ success: false, message: e.message });
     }
 });
@@ -4567,6 +4678,7 @@ app.post('/api/env/restart-server', authenticateToken, (req, res) => {
 // Jalankan Server
 app.listen(port, () => {
     ensureLocalEnterpriseReady().catch(() => {});
+    ensureLocalTtsServerRunning().catch(() => {});
     console.log(`🚀 Server berjalan di http://localhost:${port}`);
     // console.log(`📂 Buka http://localhost:${port}/admin.html di browser agar suaranya dari AI ini`);
 

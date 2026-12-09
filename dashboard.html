@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="id">
+<html lang="id" data-theme="light">
 <head>
     <script>/* AUTO-PORT-REDIRECT */if(window.location.protocol==='file:'){var f=window.location.pathname.split('/').pop()||'dashboard.html';window.location.replace('http://localhost:3001/'+f+window.location.search+window.location.hash);}</script>
     <meta charset="UTF-8">
@@ -14,18 +14,17 @@
         href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'><defs><linearGradient id='grad' x1='0%' y1='0%' x2='100%' y2='100%'><stop offset='0%' style='stop-color:%2300FFFF;stop-opacity:1' /><stop offset='100%' style='stop-color:%230088FF;stop-opacity:1' /></linearGradient></defs><rect fill='url(%23grad)' width='180' height='180' rx='40'/><text x='90' y='90' font-size='90' fill='white' text-anchor='middle' dominant-baseline='central' font-weight='bold' font-family='Arial'>B</text></svg>">
     <title>Dashboard Absensi - <span class="dynamic-instansi-nama">Puskesmas Wana</span></title>
 
-    <!-- 1. TIPOGRAFI: Corporate Banking Sans & Tabular Monospace + Merriweather (Print/Klasik) -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&family=Merriweather:wght@300;400;700;900&display=swap" rel="stylesheet">
+    <!-- 1. TIPOGRAFI: Corporate Banking Sans & Tabular Monospace + Merriweather (Lokal Offline-Ready) -->
+    <link rel="stylesheet" href="libs/fonts/fonts.css">
     
-    <!-- Tailwind CSS & FontAwesome -->
+    <!-- Tailwind CSS & FontAwesome (Lokal Offline-Ready) -->
     <script src="libs/tailwindcss.js"></script>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <!-- Chart.js -->
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <!-- HTML2PDF -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <link rel="stylesheet" href="libs/daisyui.min.css">
+    <link rel="stylesheet" href="libs/fontawesome/css/all.min.css">
+    <!-- Chart.js (Lokal Offline-Ready) -->
+    <script src="libs/chart.umd.min.js"></script>
+    <!-- HTML2PDF (Lokal Offline-Ready) -->
+    <script src="libs/html2pdf.bundle.min.js"></script>
 
         <style>
         /* KONFIGURASI DESAIN UTAMA PREMIUM */
@@ -45,6 +44,7 @@
             background-color: var(--bg-color);
             color: var(--text-body);
             font-size: 14px;
+            color-scheme: light;
         }
 
         /* Animations */
@@ -59,6 +59,43 @@
         .glass { background: rgba(255,255,255,0.08); backdrop-filter: blur(12px); border: 1px solid rgba(255,255,255,0.1); }
         .stat-card-icon { position: absolute; right: -1rem; bottom: -1rem; font-size: 5rem; color: rgba(255,255,255,0.1); }
         .btn-glow:hover { animation: glow-pulse 1.5s infinite; }
+
+        /* Unified Clean Table & Toolbar Layout */
+        .table-toolbar-clean {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.75rem;
+            padding: 0.875rem 1rem;
+            background: linear-gradient(to right, #f8fafc, #ffffff);
+            border-bottom: 1px solid #e2e8f0;
+        }
+        .table-scroll-pro table tbody tr {
+            transition: background-color 0.15s ease;
+        }
+        .table-scroll-pro table tbody tr:hover {
+            background-color: rgba(16, 185, 129, 0.04);
+        }
+        /* Enterprise SaaS Table & Card Polish */
+        .card-academic {
+            border: 1px solid #e2e8f0 !important;
+            box-shadow: 0 1px 3px 0 rgba(15, 23, 42, 0.05) !important;
+        }
+        .table-scroll-pro table td,
+        .table-scroll-pro table th {
+            font-variant-numeric: tabular-nums;
+        }
+        .table-head-pro th {
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+            border-bottom: 1px solid #e2e8f0;
+        }
+        .badge-soft-success { background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; }
+        .badge-soft-warning { background: #fffbeb; color: #b45309; border: 1px solid #fde68a; }
+        .badge-soft-danger  { background: #fff1f2; color: #be123c; border: 1px solid #fecdd3; }
 
         /* Styling Scrollbar */
         ::-webkit-scrollbar { width: 8px; height: 8px; }
@@ -564,14 +601,103 @@
            SIDEBAR SLIDE & COLLAPSED ANIMATION (DESKTOP & MOBILE)
            ========================================================= */
         #sidebar {
-            transition: margin-left 0.35s cubic-bezier(0.4, 0, 0.2, 1), transform 0.35s cubic-bezier(0.4, 0, 0.2, 1) !important;
-            will-change: margin-left, transform;
+            transition: width 0.25s cubic-bezier(0.4, 0, 0.2, 1), margin-left 0.3s cubic-bezier(0.4, 0, 0.2, 1), transform 0.3s cubic-bezier(0.4, 0, 0.2, 1) !important;
+            will-change: width, margin-left, transform;
         }
 
         @media (min-width: 768px) {
             #sidebar.collapsed {
                 margin-left: -268px !important;
             }
+            #sidebar.is-rail {
+                width: 72px !important;
+                min-width: 72px !important;
+                overflow-x: hidden !important;
+            }
+            #sidebar.is-rail .sidebar-tree-group {
+                margin-left: 0 !important;
+                padding-left: 0 !important;
+                border-left: none !important;
+            }
+            #sidebar.is-rail .sidebar-tree-group > li {
+                padding-left: 0 !important;
+            }
+            #sidebar.is-rail .sidebar-tree-group > li::before,
+            #sidebar.is-rail .sidebar-tree-group > li::after,
+            #sidebar.is-rail h1,
+            #sidebar.is-rail h2,
+            #sidebar.is-rail h3,
+            #sidebar.is-rail nav p,
+            #sidebar.is-rail .sidebar-rail-hide,
+            #sidebar.is-rail .nav-item .fa-chevron-right,
+            #sidebar.is-rail .nav-item > span:not([id*="badge"]),
+            #sidebar.is-rail button[onclick*="toggleNavGroup"] > span:not(.rail-keep),
+            #sidebar.is-rail button[onclick*="toggleNavGroup"] .fa-chevron-down {
+                display: none !important;
+            }
+            #sidebar.is-rail .nav-item,
+            #sidebar.is-rail button[onclick*="toggleNavGroup"] {
+                justify-content: center !important;
+                padding-left: 0 !important;
+                padding-right: 0 !important;
+                margin-left: 8px !important;
+                margin-right: 8px !important;
+                width: calc(100% - 16px) !important;
+                position: relative;
+            }
+            #sidebar.is-rail .nav-item i,
+            #sidebar.is-rail button[onclick*="toggleNavGroup"] i {
+                margin-right: 0 !important;
+                font-size: 1rem !important;
+            }
+            #sidebar.is-rail #sidebar-footer-card {
+                padding: 10px 6px !important;
+            }
+            #sidebar.is-rail #sidebar-footer-card .sidebar-rail-hide {
+                display: none !important;
+            }
+        }
+
+        /* Slide-Over Right Drawer for Employee Detail */
+        #modal-employee.is-drawer {
+            justify-content: flex-end !important;
+            align-items: stretch !important;
+            padding: 0 !important;
+            backdrop-filter: blur(4px);
+        }
+        #modal-employee.is-drawer #modal-content {
+            width: 100% !important;
+            max-width: 460px !important;
+            height: 100vh !important;
+            max-height: 100vh !important;
+            border-radius: 0 !important;
+            overflow-y: auto !important;
+            display: flex;
+            flex-direction: column;
+            transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1) !important;
+        }
+        @media (min-width: 640px) {
+            #modal-employee.is-drawer #modal-content {
+                border-top-left-radius: 1rem !important;
+                border-bottom-left-radius: 1rem !important;
+            }
+        }
+        #modal-employee.is-drawer.drawer-closed #modal-content {
+            transform: translateX(100%) !important;
+        }
+        #modal-employee.is-drawer.drawer-open #modal-content {
+            transform: translateX(0) !important;
+        }
+
+        /* Shimmer Skeleton */
+        @keyframes bkShimmer {
+            0% { background-position: -200% 0; }
+            100% { background-position: 200% 0; }
+        }
+        .skeleton {
+            background: linear-gradient(90deg, #e2e8f0 25%, #f1f5f9 50%, #e2e8f0 75%) !important;
+            background-size: 200% 100% !important;
+            animation: bkShimmer 1.4s ease-in-out infinite !important;
         }
 
         /* =========================================================
@@ -616,7 +742,7 @@
             z-index: 90 !important;
         }
     </style>
-    <link rel="stylesheet" href="bank_theme.css?v=2.4">
+    <link rel="stylesheet" href="bank_theme.css?v=2.8">
 </head>
 <body class="flex h-screen overflow-hidden" data-theme="banking">
     <script>(function(){try{if(localStorage.getItem('pkm_banking_default_v1')){var t=localStorage.getItem('pkm_enterprise_theme')||'banking';if(t==='emerald')document.body.removeAttribute('data-theme');else document.body.setAttribute('data-theme',t);}}catch(e){}})();</script>
@@ -712,9 +838,6 @@
                         <li><button id="nav-jadwal-libur" onclick="switchTab('jadwal-libur')"
                                 class="nav-item nav-subitem w-full flex items-center justify-between px-2.5 py-2 text-[13px] text-emerald-50 rounded-lg hover:bg-white/10 hover:text-white transition-all"><span class="flex items-center gap-2.5 min-w-0"><i
                                     class="fa-solid fa-calendar-xmark w-4 text-center text-cyan-300 shrink-0"></i><span class="font-medium truncate">Jadwal Libur</span></span><span id="sidebar-jadwal-libur-badge" class="hidden text-[10px] font-black px-1.5 py-0.5 rounded-full bg-amber-400 text-slate-900 shadow-xs shrink-0">0</span></button></li>
-                        <li><button id="nav-koreksi-scan" onclick="switchTab('koreksi-scan')"
-                                class="nav-item nav-subitem w-full flex items-center justify-between px-2.5 py-2 text-[13px] text-emerald-50 rounded-lg hover:bg-white/10 hover:text-white transition-all"><span class="flex items-center gap-2.5 min-w-0"><i
-                                    class="fa-solid fa-fingerprint w-4 text-center text-amber-300 shrink-0"></i><span class="font-medium truncate">Koreksi Lupa Scan</span></span><span id="sidebar-koreksi-scan-badge" class="hidden text-[10px] font-black px-1.5 py-0.5 rounded-full bg-rose-400 text-slate-950 shadow-xs shrink-0">0</span></button></li>
                         <li><button id="nav-req-password" onclick="switchTab('req-password')"
                                 class="nav-item nav-subitem w-full flex items-center gap-2.5 px-2.5 py-2 text-[13px] text-emerald-50 rounded-lg hover:bg-white/10 hover:text-white transition-all"><i
                                     class="fa-solid fa-key w-4 text-center text-orange-400/80"></i><span class="font-medium truncate">Req Ubah Password</span></button></li>
@@ -737,7 +860,7 @@
                                     class="fa-solid fa-chart-line w-4 text-center text-emerald-400/70"></i><span class="font-medium truncate">Kinerja Pegawai</span></button></li>
                         <li><button id="nav-analytics" onclick="switchTab('analytics')"
                                 class="nav-item nav-subitem w-full flex items-center justify-between px-2.5 py-2 text-[13px] text-emerald-50 rounded-lg hover:bg-white/10 hover:text-white transition-all"><span class="flex items-center gap-2.5 min-w-0"><i
-                                    class="fa-solid fa-trophy w-4 text-center text-amber-400 shrink-0"></i><span class="font-medium truncate">Analitik &amp; Peringkat</span></span><span class="text-[9px] font-black px-1.5 py-0.5 rounded bg-amber-400/20 text-amber-300 border border-amber-400/30 shrink-0">PRO</span></button></li>
+                                    class="fa-solid fa-layer-group w-4 text-center text-amber-400 shrink-0"></i><span class="font-medium truncate">Cockpit SDM &amp; Kinerja</span></span><span class="text-[9px] font-black px-1.5 py-0.5 rounded bg-amber-400/20 text-amber-300 border border-amber-400/30 shrink-0">3-IN-1</span></button></li>
                         <li><button id="nav-shifts" onclick="switchTab('shifts')"
                                 class="nav-item nav-subitem w-full flex items-center justify-between px-2.5 py-2 text-[13px] text-emerald-50 rounded-lg hover:bg-white/10 hover:text-white transition-all"><span class="flex items-center gap-2.5 min-w-0"><i
                                     class="fa-solid fa-business-time w-4 text-center text-violet-300 shrink-0"></i><span class="font-medium truncate">Jadwal &amp; Shift Kerja</span></span><span class="text-[9px] font-black px-1.5 py-0.5 rounded bg-violet-400/20 text-violet-200 border border-violet-400/30 shrink-0">HRIS</span></button></li>
@@ -781,15 +904,25 @@
             </ul>
         </nav>
 
-        <div class="p-4 border-t border-white/10 bg-black/25 text-center shadow-inner relative">
+        <div id="sidebar-footer-card" class="p-3.5 border-t border-white/10 bg-black/25 shadow-inner relative">
             <div class="absolute top-0 left-4 right-4 h-[1px] bg-gradient-to-r from-transparent via-emerald-400/50 to-transparent"></div>
-            <div class="absolute top-[3px] left-10 right-10 h-[1px] bg-gradient-to-r from-transparent via-white/15 to-transparent"></div>
-            <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/30 mb-1">
-                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
-                <span class="text-[9px] font-bold text-emerald-300 tracking-widest uppercase">Sistem Terverifikasi</span>
+            <div class="flex items-center justify-between gap-2 mb-2 bg-white/5 border border-white/10 rounded-lg px-2.5 py-1.5">
+                <div class="flex items-center gap-2 min-w-0">
+                    <span class="relative flex h-2 w-2 shrink-0" title="Server Lokal Aktif">
+                        <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                        <span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-400"></span>
+                    </span>
+                    <div class="sidebar-rail-hide min-w-0 text-left">
+                        <div id="sidebar-session-user" class="text-[11px] font-bold text-white truncate">Admin Keuangan</div>
+                        <div id="sidebar-sync-status" class="text-[9px] text-emerald-300/90 font-medium truncate">SQLite Local • Online</div>
+                    </div>
+                </div>
+                <span class="sidebar-rail-hide text-[9px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-200 border border-emerald-400/25 shrink-0">LIVE</span>
             </div>
-            <p class="font-serif italic text-[11px] text-white"><span class="dynamic-instansi-nama">PUSKESMAS WANA</span></p>
-            <p class="font-sans text-[9px] text-emerald-500/60 tracking-widest uppercase mt-1">Ver 4.5.2 (Premium)</p>
+            <div class="sidebar-rail-hide text-center">
+                <p class="font-serif italic text-[11px] text-white"><span class="dynamic-instansi-nama">PUSKESMAS WANA</span></p>
+                <p class="font-sans text-[9px] text-emerald-500/70 tracking-widest uppercase mt-0.5">Ver 4.5.2 • Jaspel PMK 6/2022</p>
+            </div>
         </div>
         </aside>
 
@@ -868,14 +1001,32 @@
                     </div>
                 </div>
 
-                <!-- Multi-Theme Color Orbs -->
-                <div class="hidden sm:flex items-center gap-1.5 bg-slate-100 px-2.5 py-1.5 rounded-full border border-slate-200" title="Pilih Tema Warna Aplikasi">
-                    <button data-theme-orb="banking" onclick="setEnterpriseTheme('banking')" class="w-4 h-4 rounded-full bg-[#0b1f3a] border border-[#c9a227] ring-2 ring-offset-1 ring-[#1f4e99] hover:scale-125 transition-transform" title="Executive Banking (Korporat Navy & Gold)"></button>
-                    <button data-theme-orb="emerald" onclick="setEnterpriseTheme('emerald')" class="w-4 h-4 rounded-full bg-emerald-600 ring-[#1f4e99] hover:scale-125 transition-transform" title="Emerald Royal"></button>
-                    <button data-theme-orb="sapphire" onclick="setEnterpriseTheme('sapphire')" class="w-4 h-4 rounded-full bg-blue-600 ring-[#1f4e99] hover:scale-125 transition-transform" title="Sapphire Cyber"></button>
-                    <button data-theme-orb="amethyst" onclick="setEnterpriseTheme('amethyst')" class="w-4 h-4 rounded-full bg-purple-600 ring-[#1f4e99] hover:scale-125 transition-transform" title="Amethyst Luxury"></button>
-                    <button data-theme-orb="sunset" onclick="setEnterpriseTheme('sunset')" class="w-4 h-4 rounded-full bg-amber-600 ring-[#1f4e99] hover:scale-125 transition-transform" title="Sunset Amber"></button>
-                    <button data-theme-orb="midnight" onclick="setEnterpriseTheme('midnight')" class="w-4 h-4 rounded-full bg-slate-900 ring-[#1f4e99] hover:scale-125 transition-transform" title="Midnight Dark"></button>
+                <!-- Popover Tampilan (Tema & Kerapatan Tabel) -->
+                <div id="header-display-menu-wrap" class="relative shrink-0">
+                    <button id="btn-header-display" type="button" onclick="toggleHeaderDisplayMenu(event)"
+                        class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200/80 border border-slate-200 text-slate-700 text-xs font-semibold transition-colors"
+                        title="Pengaturan Tema Warna &amp; Kerapatan Tabel">
+                        <i class="fa-solid fa-palette text-amber-600"></i>
+                        <span class="hidden sm:inline">Tampilan</span>
+                        <i class="fa-solid fa-chevron-down text-[9px] text-slate-400"></i>
+                    </button>
+                    <div id="header-display-menu"
+                        class="hidden absolute right-0 mt-2 w-64 bg-white rounded-xl shadow-xl border border-slate-200 p-3.5 z-50 text-left">
+                        <div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 mb-2">Tema Warna Dashboard</div>
+                        <div class="flex items-center justify-between gap-1.5 bg-slate-50 px-2.5 py-2 rounded-lg border border-slate-200 mb-3">
+                            <button data-theme-orb="banking" onclick="setEnterpriseTheme('banking')" class="w-5 h-5 rounded-full bg-[#0b1f3a] border border-[#c9a227] ring-2 ring-offset-1 ring-[#1f4e99] hover:scale-110 transition-transform" title="Executive Banking (Korporat Navy &amp; Gold)"></button>
+                            <button data-theme-orb="emerald" onclick="setEnterpriseTheme('emerald')" class="w-5 h-5 rounded-full bg-emerald-600 ring-[#1f4e99] hover:scale-110 transition-transform" title="Emerald Royal"></button>
+                            <button data-theme-orb="sapphire" onclick="setEnterpriseTheme('sapphire')" class="w-5 h-5 rounded-full bg-blue-600 ring-[#1f4e99] hover:scale-110 transition-transform" title="Sapphire Cyber"></button>
+                            <button data-theme-orb="amethyst" onclick="setEnterpriseTheme('amethyst')" class="w-5 h-5 rounded-full bg-purple-600 ring-[#1f4e99] hover:scale-110 transition-transform" title="Amethyst Luxury"></button>
+                            <button data-theme-orb="sunset" onclick="setEnterpriseTheme('sunset')" class="w-5 h-5 rounded-full bg-amber-600 ring-[#1f4e99] hover:scale-110 transition-transform" title="Sunset Amber"></button>
+                            <button data-theme-orb="midnight" onclick="setEnterpriseTheme('midnight')" class="w-5 h-5 rounded-full bg-slate-900 ring-[#1f4e99] hover:scale-110 transition-transform" title="Midnight Dark"></button>
+                        </div>
+                        <div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 mb-1.5">Kerapatan Baris Tabel</div>
+                        <div id="table-density-switch" class="grid grid-cols-2 gap-1 rounded-lg border border-slate-200 bg-slate-100 p-1 text-[11px]" title="Kerapatan baris seluruh tabel">
+                            <button type="button" data-density-btn="normal" onclick="setTableDensity('normal')" class="px-2 py-1 rounded-md font-bold bg-white text-slate-800 shadow-xs transition-colors">Standar</button>
+                            <button type="button" data-density-btn="compact" onclick="setTableDensity('compact')" class="px-2 py-1 rounded-md font-semibold text-slate-600 hover:text-slate-900 transition-colors">Padat</button>
+                        </div>
+                    </div>
                 </div>
 
                 <!-- Clock & Status (Command Center Style) -->
@@ -938,11 +1089,7 @@
                 <span class="text-amber-200/90 hidden md:flex items-center gap-1.5 truncate"><i class="fa-solid fa-bullhorn text-rose-400 animate-bounce"></i> <span id="ticker-announcement-text">Gunakan Ctrl+K untuk pencarian cepat pegawai, menu, dan cetak laporan instan.</span></span>
             </div>
             <div class="hidden sm:flex items-center gap-2 shrink-0">
-                <div id="table-density-switch" class="inline-flex items-center rounded border border-white/15 bg-white/5 p-0.5 text-[10px]" title="Kerapatan baris seluruh tabel">
-                    <button type="button" data-density-btn="normal" onclick="setTableDensity('normal')" class="px-1.5 py-0.5 rounded font-semibold bg-white/20 text-white transition-colors">Standar</button>
-                    <button type="button" data-density-btn="compact" onclick="setTableDensity('compact')" class="px-1.5 py-0.5 rounded font-semibold text-slate-300 hover:text-white transition-colors">Padat</button>
-                </div>
-                <button onclick="openCommandPalette()" class="text-[10px] font-bold text-cyan-300 hover:text-white bg-cyan-500/15 hover:bg-cyan-500/30 border border-cyan-400/30 px-2 py-0.5 rounded transition-colors"><i class="fa-solid fa-terminal mr-1"></i>Command Center</button>
+                <button onclick="openCommandPalette()" class="text-[10px] font-bold text-cyan-300 hover:text-white bg-cyan-500/15 hover:bg-cyan-500/30 border border-cyan-400/30 px-2.5 py-0.5 rounded transition-colors"><i class="fa-solid fa-terminal mr-1"></i>Command Center <kbd class="ml-1 opacity-75 font-mono text-[9px]">Ctrl+K</kbd></button>
             </div>
         </div>
 
@@ -951,39 +1098,49 @@
         
             <!-- VIEW: OVERVIEW -->
             <div id="view-overview" class="space-y-5">
-                <!-- Quick Action Command Dock (Fitur Cepat Aplikasi Besar) -->
-                <div id="overview-quick-actions" class="bg-white/95 backdrop-blur-md rounded-2xl p-4 border border-slate-200/90 shadow-sm flex flex-col gap-3">
-                    <div class="flex items-center justify-between gap-3">
-                        <div class="flex items-center gap-3">
-                            <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-700 text-white flex items-center justify-center shadow-md shadow-emerald-500/20 text-base shrink-0"><i class="fa-solid fa-layer-group"></i></div>
-                            <div>
-                                <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-800">Pusat Kendali Eksekutif (Quick Actions)</h3>
-                                <p class="text-[11px] text-slate-500">Akses instan ke modul biometrik, presensi, HRIS, penggajian &amp; pelaporan</p>
+                <!-- Executive Command Bar (Compact 1-Row + Modul Lainnya Popover) -->
+                <div id="overview-quick-actions" class="bg-white/95 backdrop-blur-md rounded-2xl px-4 py-3 border border-slate-200/90 shadow-sm flex flex-col gap-2.5 relative z-20">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex items-center gap-2.5">
+                            <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-emerald-500 to-teal-700 text-white flex items-center justify-center shadow-sm text-sm shrink-0"><i class="fa-solid fa-layer-group"></i></div>
+                            <div class="flex flex-wrap items-baseline gap-x-2">
+                                <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-800">Pusat Kendali Eksekutif</h3>
+                                <span class="text-[11px] text-slate-500 hidden md:inline">Akses cepat presensi, jadwal libur, jaspel &amp; pelaporan</span>
                             </div>
                         </div>
-                        <div class="flex items-center gap-2 shrink-0">
-                            <span class="hidden lg:inline-flex items-center gap-1.5 text-[10px] font-semibold text-slate-400 bg-slate-100 px-2.5 py-1 rounded-md border border-slate-200">
-                                <i class="fa-solid fa-grip-lines text-[9px]"></i> Baris 1: Operasional &middot; Baris 2: HR &amp; Laporan
-                            </span>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <button type="button" onclick="switchTab('analytics')"
+                                class="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-blue-900 text-amber-200 border border-amber-400/40 text-[11px] font-bold flex items-center gap-1.5 transition-colors" title="Buka Cockpit Terintegrasi: Kinerja 9-Box, Sebaran SDM &amp; Disiplin">
+                                <i class="fa-solid fa-table-columns text-[10px] text-amber-300"></i>
+                                <span>Cockpit Terintegrasi</span>
+                            </button>
+                            <div class="relative">
+                                <button id="btn-overview-more-actions" type="button" onclick="toggleOverviewMoreMenu(event)"
+                                    class="px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-bold flex items-center gap-1.5 transition-colors">
+                                    <i class="fa-solid fa-grid-2 text-[10px] text-blue-600"></i>
+                                    <span>Modul Lainnya</span>
+                                    <i class="fa-solid fa-chevron-down text-[9px] text-slate-400"></i>
+                                </button>
+                                <div id="overview-more-actions-menu" class="hidden absolute right-0 mt-1.5 w-60 bg-white rounded-xl shadow-xl border border-slate-200 py-1.5 z-50 text-left">
+                                    <a href="admin.html" target="_blank" class="flex items-center gap-2.5 px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:text-blue-700"><i class="fa-solid fa-face-viewfinder text-indigo-600 w-4"></i>Registrasi Wajah Biometrik</a>
+                                    <a href="display.html" target="_blank" class="flex items-center gap-2.5 px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:text-blue-700"><i class="fa-solid fa-tv text-purple-600 w-4"></i>Monitor Display Ruang</a>
+                                    <button type="button" onclick="closeOverviewMoreMenu(); switchTab('catatan')" class="w-full text-left flex items-center gap-2.5 px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:text-blue-700"><i class="fa-solid fa-clipboard-user text-teal-600 w-4"></i>Tabel Catatan Kehadiran</button>
+                                    <button type="button" onclick="closeOverviewMoreMenu(); switchTab('shifts')" class="w-full text-left flex items-center gap-2.5 px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:text-blue-700"><i class="fa-solid fa-business-time text-cyan-600 w-4"></i>Manajemen Jadwal Shift</button>
+                                    <button type="button" onclick="closeOverviewMoreMenu(); switchTab('broadcast')" class="w-full text-left flex items-center gap-2.5 px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:text-blue-700"><i class="fa-solid fa-bullhorn text-rose-500 w-4"></i>Broadcast Pengumuman</button>
+                                </div>
+                            </div>
                             <button id="btn-toggle-quick-actions" type="button" onclick="toggleQuickActionsDock()" aria-expanded="true"
-                                class="px-2.5 py-1 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-600 text-[11px] font-semibold flex items-center gap-1.5 transition-colors">
+                                class="px-2 py-1 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-600 text-[11px] font-semibold flex items-center gap-1 transition-colors">
                                 <i class="fa-solid fa-chevron-up text-[9px]"></i>
-                                <span>Sembunyikan</span>
+                                <span class="hidden sm:inline">Sembunyikan</span>
                             </button>
                         </div>
                     </div>
-                    <div id="overview-quick-actions-grid" class="flex flex-wrap items-center gap-2">
-                        <a href="admin.html" target="_blank" class="px-3.5 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-500 hover:to-blue-500 text-white text-xs font-bold shadow-md shadow-indigo-500/20 flex items-center gap-1.5 transition-all hover:-translate-y-0.5"><i class="fa-solid fa-face-viewfinder"></i> <span class="truncate">Registrasi Wajah</span></a>
-                        <a href="display.html" target="_blank" class="px-3.5 py-2 rounded-xl bg-gradient-to-r from-purple-600 to-fuchsia-600 hover:from-purple-500 hover:to-fuchsia-500 text-white text-xs font-bold shadow-md shadow-purple-500/20 flex items-center gap-1.5 transition-all hover:-translate-y-0.5"><i class="fa-solid fa-tv"></i> <span class="truncate">Monitor Display</span></a>
-                        <button onclick="openManualModal()" class="px-3.5 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-bold shadow-md shadow-emerald-500/20 flex items-center gap-1.5 transition-all hover:-translate-y-0.5"><i class="fa-solid fa-user-plus"></i> <span class="truncate">Input Manual</span></button>
-                        <button onclick="switchTab('catatan')" class="px-3.5 py-2 rounded-xl bg-gradient-to-r from-teal-600 to-emerald-600 hover:from-teal-500 hover:to-emerald-500 text-white text-xs font-bold shadow-md shadow-teal-500/20 flex items-center gap-1.5 transition-all hover:-translate-y-0.5"><i class="fa-solid fa-clipboard-user"></i> <span class="truncate">Tabel Catatan</span></button>
-                        <button onclick="switchTab('jadwal-libur')" class="px-3.5 py-2 rounded-xl bg-gradient-to-r from-cyan-600 to-teal-700 hover:from-cyan-500 hover:to-teal-600 text-white text-xs font-bold shadow-md shadow-cyan-500/20 flex items-center gap-1.5 transition-all hover:-translate-y-0.5"><i class="fa-solid fa-calendar-check"></i> <span class="truncate">Jadwal Libur</span> <span id="overview-jl-badge" class="hidden px-1.5 py-0.5 rounded-full bg-amber-300 text-slate-900 text-[10px] font-black leading-none shrink-0">0</span></button>
-                        <button onclick="switchTab('koreksi-scan')" class="px-3.5 py-2 rounded-xl bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-500 hover:to-orange-500 text-white text-xs font-bold shadow-md shadow-amber-500/20 flex items-center gap-1.5 transition-all hover:-translate-y-0.5"><i class="fa-solid fa-fingerprint"></i> <span class="truncate">Koreksi Scan</span> <span id="overview-ks-badge" class="hidden px-1.5 py-0.5 rounded-full bg-white text-rose-700 text-[10px] font-black leading-none shrink-0">0</span></button>
-                        <button onclick="switchTab('analytics')" class="px-3.5 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 text-white text-xs font-bold shadow-md shadow-amber-500/20 flex items-center gap-1.5 transition-all hover:-translate-y-0.5"><i class="fa-solid fa-trophy"></i> <span class="truncate">Peringkat Disiplin</span></button>
-                        <button onclick="switchTab('payroll')" class="px-3.5 py-2 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 text-white text-xs font-bold shadow-md shadow-violet-500/20 flex items-center gap-1.5 transition-all hover:-translate-y-0.5"><i class="fa-solid fa-money-check-dollar"></i> <span class="truncate">Simulasi Gaji &amp; Tukin</span></button>
-                        <button onclick="switchTab('shifts')" class="px-3.5 py-2 rounded-xl bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white text-xs font-bold shadow-md shadow-cyan-500/20 flex items-center gap-1.5 transition-all hover:-translate-y-0.5"><i class="fa-solid fa-business-time"></i> <span class="truncate">Jadwal Shift</span></button>
-                        <button onclick="switchTab('broadcast')" class="px-3.5 py-2 rounded-xl bg-gradient-to-r from-rose-500 to-pink-600 hover:from-rose-400 hover:to-pink-500 text-white text-xs font-bold shadow-md shadow-rose-500/20 flex items-center gap-1.5 transition-all hover:-translate-y-0.5"><i class="fa-solid fa-bullhorn"></i> <span class="truncate">Broadcast Info</span></button>
-                        <button onclick="switchTab('monthly')" class="px-3.5 py-2 rounded-xl bg-gradient-to-r from-slate-800 to-slate-900 hover:from-slate-700 hover:to-slate-800 text-white text-xs font-bold shadow-md flex items-center gap-1.5 transition-all hover:-translate-y-0.5 border border-slate-700"><i class="fa-solid fa-file-pdf text-rose-400"></i> <span class="truncate">Cetak Rekap</span></button>
+                    <div id="overview-quick-actions-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2">
+                        <button onclick="openManualModal()" class="px-3 py-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-bold shadow-sm flex items-center justify-center gap-1.5 transition-all"><i class="fa-solid fa-user-plus"></i> <span class="truncate">Input Manual</span></button>
+                        <button onclick="switchTab('jadwal-libur')" class="px-3 py-1.5 rounded-xl bg-gradient-to-r from-cyan-600 to-teal-700 hover:from-cyan-500 hover:to-teal-600 text-white text-xs font-bold shadow-sm flex items-center justify-center gap-1.5 transition-all"><i class="fa-solid fa-calendar-check"></i> <span class="truncate">Jadwal Libur</span> <span id="overview-jl-badge" class="hidden px-1.5 py-0.5 rounded-full bg-amber-300 text-slate-900 text-[10px] font-black leading-none shrink-0">0</span></button>
+                        <button onclick="switchTab('payroll')" class="px-3 py-1.5 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 text-white text-xs font-bold shadow-sm flex items-center justify-center gap-1.5 transition-all"><i class="fa-solid fa-money-check-dollar"></i> <span class="truncate">Simulasi Gaji &amp; PPh</span></button>
+                        <button onclick="switchTab('monthly')" class="px-3 py-1.5 rounded-xl bg-gradient-to-r from-slate-800 to-slate-900 hover:from-slate-700 hover:to-slate-800 text-white text-xs font-bold shadow-sm flex items-center justify-center gap-1.5 transition-all border border-slate-700"><i class="fa-solid fa-file-pdf text-rose-400"></i> <span class="truncate">Cetak Rekap</span></button>
                     </div>
                 </div>
 
@@ -1034,8 +1191,8 @@
                     </div>
                 </div>
 
-                <!-- Secondary Colorful Executive Metrics (Baris Ke-2 Statistik) -->
-                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+                <!-- Secondary Colorful Executive Metrics (Baris Ke-2 Statistik Ringkas) -->
+                <div id="overview-secondary-kpis" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
                     <div class="stat-card-pattern relative overflow-hidden rounded-xl p-4 bg-gradient-to-br from-violet-600 via-purple-600 to-indigo-800 text-white border border-violet-400/30 shadow-md hover:-translate-y-0.5 transition-all">
                         <div class="flex items-center justify-between">
                             <div>
@@ -1217,7 +1374,7 @@
                         </div>
                     </div>
                     <div class="overflow-x-auto overflow-y-auto max-h-[72vh] table-scroll-pro">
-                        <table class="w-full text-left border-collapse text-xs" style="min-width: 950px !important;">
+                        <table class="w-full text-left border-collapse text-xs" style="min-width: 1100px !important;">
                             <thead class="table-head-pro sticky top-0 z-20">
                                 <tr>
                                     <th class="px-5 py-3.5"><i class="fa-regular fa-clock text-emerald-400 mr-2"></i>Jam Masuk</th>
@@ -1225,6 +1382,7 @@
                                     <th class="px-5 py-3.5"><i class="fa-solid fa-briefcase text-amber-400 mr-2"></i>Jabatan</th>
                                     <th class="px-5 py-3.5"><i class="fa-solid fa-shield-halved text-purple-400 mr-2"></i>Status Kehadiran</th>
                                     <th class="px-5 py-3.5"><i class="fa-solid fa-stopwatch text-rose-400 mr-2"></i>Keterangan Waktu</th>
+                                    <th class="px-5 py-3.5 text-center"><i class="fa-solid fa-user-xmark text-orange-400 mr-2"></i>Tidak Apel 3x</th>
                                     <th class="px-5 py-3.5 text-center"><i class="fa-solid fa-door-open text-blue-400 mr-2"></i>Jam Pulang & Aksi</th>
                                 </tr>
                             </thead>
@@ -1294,13 +1452,17 @@
                                 class="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition-all text-xs">
                         </div>
 
-                        <!-- Status Filter Buttons -->
-                        <div class="flex flex-wrap items-center gap-1 bg-slate-100 p-1 rounded-lg border border-slate-200 text-xs font-semibold">
-                            <button id="perf-filter-all" onclick="filterPerformanceStatus('ALL')" class="px-2.5 py-1 rounded bg-white text-emerald-800 shadow-sm font-bold text-[11px] transition-all">Semua</button>
-                            <button id="perf-filter-sangat-baik" onclick="filterPerformanceStatus('SANGAT BAIK')" class="px-2.5 py-1 rounded text-slate-600 hover:text-emerald-700 text-[11px] transition-all">Sangat Baik</button>
-                            <button id="perf-filter-baik" onclick="filterPerformanceStatus('BAIK')" class="px-2.5 py-1 rounded text-slate-600 hover:text-emerald-700 text-[11px] transition-all">Baik</button>
-                            <button id="perf-filter-cukup" onclick="filterPerformanceStatus('CUKUP')" class="px-2.5 py-1 rounded text-slate-600 hover:text-emerald-700 text-[11px] transition-all">Cukup</button>
-                            <button id="perf-filter-pembinaan" onclick="filterPerformanceStatus('PERLU PEMBINAAN')" class="px-2.5 py-1 rounded text-slate-600 hover:text-emerald-700 text-[11px] transition-all">Perlu Pembinaan</button>
+                        <!-- Status Filter Dropdown (Rapi, 1 Baris) -->
+                        <div class="flex items-center gap-2 bg-slate-50 px-2.5 py-1.5 rounded-lg border border-slate-200">
+                            <i class="fa-solid fa-filter text-emerald-600 text-xs"></i>
+                            <select id="perf-status-select" onchange="filterPerformanceStatus(this.value)"
+                                class="text-xs font-bold text-slate-700 bg-transparent border-none focus:ring-0 focus:outline-none cursor-pointer pr-2">
+                                <option value="ALL">Semua Status</option>
+                                <option value="SANGAT BAIK">Sangat Baik</option>
+                                <option value="BAIK">Baik</option>
+                                <option value="CUKUP">Cukup</option>
+                                <option value="PERLU PEMBINAAN">Perlu Pembinaan</option>
+                            </select>
                         </div>
                     </div>
 
@@ -1526,19 +1688,22 @@
                             </div>
                         </div>
 
-                        <!-- Filter Hari -->
-                        <div class="flex flex-wrap items-center gap-1.5" id="scan-portal-day-filters">
-                            <button onclick="setScanPortalFilter('ALL')" data-filter="ALL" class="scan-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 text-white shadow-sm transition-all">Semua Pegawai</button>
-                            <button onclick="setScanPortalFilter('TODAY')" data-filter="TODAY" class="scan-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-700 hover:bg-amber-50 hover:text-amber-700 transition-all"><i class="fa-solid fa-bolt text-amber-500 mr-1"></i>Muncul Hari Ini</button>
-                            <button onclick="setScanPortalFilter('ACTIVE')" data-filter="ACTIVE" class="scan-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-700 hover:bg-blue-50 hover:text-blue-700 transition-all">Terjadwal Aktif</button>
-                            <span class="h-4 w-[1px] bg-slate-200 mx-1"></span>
-                            <button onclick="setScanPortalFilter('Senin')" data-filter="Senin" class="scan-filter-btn px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-600 hover:bg-emerald-50">Senin</button>
-                            <button onclick="setScanPortalFilter('Selasa')" data-filter="Selasa" class="scan-filter-btn px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-600 hover:bg-emerald-50">Selasa</button>
-                            <button onclick="setScanPortalFilter('Rabu')" data-filter="Rabu" class="scan-filter-btn px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-600 hover:bg-emerald-50">Rabu</button>
-                            <button onclick="setScanPortalFilter('Kamis')" data-filter="Kamis" class="scan-filter-btn px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-600 hover:bg-emerald-50">Kamis</button>
-                            <button onclick="setScanPortalFilter('Jumat')" data-filter="Jumat" class="scan-filter-btn px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-600 hover:bg-emerald-50">Jumat</button>
-                            <button onclick="setScanPortalFilter('Sabtu')" data-filter="Sabtu" class="scan-filter-btn px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-600 hover:bg-emerald-50">Sabtu</button>
-                            <button onclick="setScanPortalFilter('Minggu')" data-filter="Minggu" class="scan-filter-btn px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-600 hover:bg-emerald-50">Minggu</button>
+                        <!-- Filter Hari & Status (Dropdown Rapi) -->
+                        <div class="flex items-center gap-2 bg-slate-50 px-3 py-1.5 rounded-lg border border-slate-200" id="scan-portal-day-filters">
+                            <i class="fa-solid fa-calendar-week text-emerald-600 text-xs"></i>
+                            <select id="scan-portal-filter-select" onchange="setScanPortalFilter(this.value)"
+                                class="text-xs font-bold text-slate-700 bg-transparent border-none focus:ring-0 focus:outline-none cursor-pointer pr-2">
+                                <option value="ALL">Semua Pegawai</option>
+                                <option value="TODAY">⚡ Muncul Hari Ini</option>
+                                <option value="ACTIVE">Terjadwal Aktif</option>
+                                <option value="Senin">Senin</option>
+                                <option value="Selasa">Selasa</option>
+                                <option value="Rabu">Rabu</option>
+                                <option value="Kamis">Kamis</option>
+                                <option value="Jumat">Jumat</option>
+                                <option value="Sabtu">Sabtu</option>
+                                <option value="Minggu">Minggu</option>
+                            </select>
                         </div>
                     </div>
                     <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 text-[11px] text-slate-500">
@@ -1703,65 +1868,305 @@
                 </div>
             </div>
 
-            <!-- VIEW: ANALYTICS & LEADERBOARD (NEW ENTERPRISE MODULE) -->
-            <div id="view-analytics" class="hidden space-y-6">
-                <!-- Banner Header Analitik -->
-                <div class="stat-card-pattern rounded-2xl p-6 bg-gradient-to-r from-amber-500 via-orange-600 to-rose-600 text-white shadow-lg flex flex-wrap items-center justify-between gap-4">
-                    <div class="flex items-center gap-4">
-                        <div class="w-14 h-14 rounded-2xl bg-white/20 backdrop-blur-md flex items-center justify-center text-3xl shadow-inner border border-white/30"><i class="fa-solid fa-trophy text-amber-200"></i></div>
-                        <div>
-                            <span class="text-[10px] font-extrabold uppercase tracking-widest px-2.5 py-0.5 rounded-full bg-black/25 text-amber-200">Executive Intelligence</span>
-                            <h2 class="text-xl md:text-2xl font-black text-white mt-1">Pusat Analitik & Peringkat Kedisiplinan Pegawai</h2>
-                            <p class="text-xs text-white/85">Evaluasi skor kepatuhan jam kerja, peringkat kehadiran terbaik, dan peta panas (heatmap) bulanan</p>
+            <!-- VIEW: INTEGRATED HR & PERFORMANCE COCKPIT (BANKING 3-IN-1 DASHBOARD) -->
+            <div id="view-analytics" class="hidden space-y-4">
+                <!-- Executive Header Strip & Global Period Sync -->
+                <div class="stat-card-pattern rounded-2xl p-6 bg-gradient-to-r from-slate-900 via-blue-950 to-slate-900 text-white shadow-lg flex flex-wrap items-center justify-between gap-4">
+                    <div class="flex items-center gap-4 min-w-0">
+                        <div class="w-14 h-14 rounded-2xl bg-white/15 backdrop-blur-md flex items-center justify-center text-3xl shadow-inner border border-white/25 shrink-0"><i class="fa-solid fa-layer-group text-amber-300"></i></div>
+                        <div class="min-w-0">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="text-[10px] font-extrabold uppercase tracking-widest px-2.5 py-0.5 rounded-full bg-black/25 text-amber-200">Integrated SDM Cockpit</span>
+                                <span id="cockpit-sync-badge" class="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-white/10 text-slate-200 border border-white/15">Semua Filter Aktif: Default</span>
+                            </div>
+                            <h2 id="cockpit-main-heading" class="text-xl md:text-2xl font-black text-white mt-1 truncate">Cockpit Kinerja, Sebaran SDM &amp; Kedisiplinan Terintegrasi</h2>
+                            <p class="text-xs text-white/80 truncate">Satu sumber data real-time &bull; Slicer Jabatan, Shift &amp; Periode tersinkron antar-dashboard dan laporan</p>
                         </div>
                     </div>
-                    <div class="flex items-center gap-2 bg-white/15 backdrop-blur-md p-2 rounded-xl border border-white/25">
-                        <span class="text-xs font-bold pl-2">Periode:</span>
-                        <input type="month" id="analytics-month" class="bg-white text-slate-800 text-xs font-bold rounded-lg px-3 py-1.5 border-none cursor-pointer" onchange="loadEnterpriseAnalytics()">
-                        <button onclick="loadEnterpriseAnalytics()" class="px-3 py-1.5 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-bold transition-colors"><i class="fa-solid fa-rotate"></i></button>
+                    <div class="flex flex-wrap items-center gap-2 shrink-0">
+                        <div class="flex items-center gap-2 bg-white/10 px-2.5 py-1.5 rounded-lg border border-white/20">
+                            <span class="text-[11px] font-bold text-slate-200">Periode:</span>
+                            <input type="month" id="analytics-month" class="bg-white text-slate-800 text-xs font-mono font-bold rounded px-2.5 py-1 border-none cursor-pointer" onchange="syncSharedPeriod(this.value, 'analytics-month'); loadEnterpriseAnalytics(true);">
+                        </div>
+                        <button type="button" onclick="refreshAllIntegratedDashboards()" class="px-3.5 py-2 bg-emerald-500 hover:bg-emerald-600 text-white rounded-lg text-xs font-bold shadow-sm transition-colors flex items-center gap-1.5" title="Segarkan data seluruh dashboard">
+                            <i class="fa-solid fa-arrows-rotate"></i>
+                            <span>Refresh All Data</span>
+                        </button>
                     </div>
                 </div>
 
-                <!-- Summary KPI Analitik -->
-                <div class="grid grid-cols-1 md:grid-cols-4 gap-5">
-                    <div class="card-academic p-5 bg-gradient-to-br from-white to-amber-50/40">
-                        <p class="text-[11px] font-bold text-slate-400 uppercase">Pegawai Teladan #1</p>
-                        <p id="analytic-top1-name" class="text-lg font-black text-emerald-800 mt-1 truncate">-</p>
-                        <p id="analytic-top1-score" class="text-xs font-bold text-amber-600 mt-1"><i class="fa-solid fa-star mr-1"></i>Skor: -</p>
+                <!-- Summary KPI Strip (Preserves legacy IDs + Split Corporate Tier Counters) -->
+                <div class="grid grid-cols-2 md:grid-cols-4 gap-3.5">
+                    <div class="card-academic p-4 bg-white">
+                        <div class="flex items-center justify-between gap-2">
+                            <p class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Pegawai Teladan #1</p>
+                            <span class="cockpit-tier-pill text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200" id="cockpit-count-high">High: 0</span>
+                        </div>
+                        <p id="analytic-top1-name" class="text-base font-black text-slate-900 mt-1 truncate">-</p>
+                        <p id="analytic-top1-score" class="text-[11px] font-bold text-amber-700 mt-1 font-mono"><i class="fa-solid fa-star mr-1"></i>Skor: -</p>
                     </div>
-                    <div class="card-academic p-5 bg-gradient-to-br from-white to-emerald-50/40">
-                        <p class="text-[11px] font-bold text-slate-400 uppercase">Rata-Rata Skor Disiplin</p>
-                        <p id="analytic-avg-score" class="text-2xl font-black text-emerald-700 mt-1">-</p>
-                        <p class="text-xs text-slate-500 mt-1">Indeks Kepatuhan Jam Kerja</p>
+                    <div class="card-academic p-4 bg-white">
+                        <div class="flex items-center justify-between gap-2">
+                            <p class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Rata-Rata Skor Disiplin</p>
+                            <span class="cockpit-tier-pill text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-blue-50 text-blue-800 border border-blue-200" id="cockpit-count-med">Med: 0</span>
+                        </div>
+                        <p id="analytic-avg-score" class="text-xl font-black text-slate-900 mt-1 font-mono">-</p>
+                        <p id="cockpit-filtered-sub" class="text-[11px] text-slate-500 mt-1">Dari 0 pegawai terfilter</p>
                     </div>
-                    <div class="card-academic p-5 bg-gradient-to-br from-white to-blue-50/40">
-                        <p class="text-[11px] font-bold text-slate-400 uppercase">Pegawai 100% Tanpa Alpa</p>
-                        <p id="analytic-zero-alpa" class="text-2xl font-black text-blue-700 mt-1">-</p>
-                        <p class="text-xs text-slate-500 mt-1">Kehadiran Penuh Bulan Ini</p>
+                    <div class="card-academic p-4 bg-white">
+                        <div class="flex items-center justify-between gap-2">
+                            <p class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">100% Tanpa Alpa</p>
+                            <span class="cockpit-tier-pill text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200" id="cockpit-avg-att-rate">0% Hadir</span>
+                        </div>
+                        <p id="analytic-zero-alpa" class="text-xl font-black text-slate-900 mt-1 font-mono">-</p>
+                        <p class="text-[11px] text-slate-500 mt-1">Kehadiran Penuh Periode Ini</p>
                     </div>
-                    <div class="card-academic p-5 bg-gradient-to-br from-white to-rose-50/40">
-                        <p class="text-[11px] font-bold text-slate-400 uppercase">Total Menit Keterlambatan</p>
-                        <p id="analytic-total-late-min" class="text-2xl font-black text-rose-600 mt-1">-</p>
-                        <p class="text-xs text-slate-500 mt-1">Akumulasi Satu Instansi</p>
+                    <div class="card-academic p-4 bg-white">
+                        <div class="flex items-center justify-between gap-2">
+                            <p class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Akumulasi Telat</p>
+                            <span class="cockpit-tier-pill text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-rose-50 text-rose-800 border border-rose-200" id="cockpit-count-low">Low: 0</span>
+                        </div>
+                        <p id="analytic-total-late-min" class="text-xl font-black text-rose-700 mt-1 font-mono">-</p>
+                        <p class="text-[11px] text-slate-500 mt-1">Total Menit Keterlambatan</p>
                     </div>
                 </div>
 
-                <!-- Leaderboard Top 10 & Perlu Pembinaan -->
-                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                    <div class="card-academic overflow-hidden">
-                        <div class="p-4 bg-gradient-to-r from-emerald-800 to-teal-900 text-white flex justify-between items-center">
-                            <div class="flex items-center gap-2"><i class="fa-solid fa-crown text-amber-400"></i><h3 class="font-bold text-sm uppercase tracking-wider text-white">Top 10 Pegawai Paling Disiplin</h3></div>
-                            <span class="text-[10px] bg-amber-400/20 text-amber-300 border border-amber-400/40 px-2.5 py-0.5 rounded-full font-bold">Penghargaan Kinerja</span>
+                <!-- Main Integrated Cockpit Grid: Left Slicer & Sub-Dashboard Rail + Right Stage -->
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+                    <!-- LEFT RAIL: Navigasi Antar-Dashboard + Slicers (Ala Excel SDM Integrated) -->
+                    <aside id="cockpit-left-rail" class="lg:col-span-3 xl:col-span-3 space-y-3">
+                        <!-- Menu Pindah Antar-Dashboard -->
+                        <div class="card-academic overflow-hidden">
+                            <div class="px-3.5 py-2.5 bg-slate-900 text-white flex items-center justify-between border-b border-amber-500/40">
+                                <span class="text-[11px] font-bold uppercase tracking-wider flex items-center gap-1.5">
+                                    <i class="fa-solid fa-compass text-amber-300"></i> Modul Cockpit
+                                </span>
+                                <span class="text-[9px] font-mono text-slate-300 uppercase">3 Views</span>
+                            </div>
+                            <div class="p-2 space-y-1.5" id="cockpit-subnav">
+                                <button type="button" data-subdash="kinerja" onclick="switchCockpitSubDash('kinerja')"
+                                    class="cockpit-subtab w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-bold transition-all text-left bg-slate-900 text-white">
+                                    <span class="flex items-center gap-2"><i class="fa-solid fa-chart-pie text-amber-300 w-4 text-center"></i> 1. Kinerja &amp; 9-Box</span>
+                                    <i class="fa-solid fa-chevron-right text-[10px] opacity-70"></i>
+                                </button>
+                                <button type="button" data-subdash="demografi" onclick="switchCockpitSubDash('demografi')"
+                                    class="cockpit-subtab w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-semibold transition-all text-left text-slate-700 hover:bg-slate-100">
+                                    <span class="flex items-center gap-2"><i class="fa-solid fa-users-viewfinder text-blue-700 w-4 text-center"></i> 2. Sebaran SDM</span>
+                                    <i class="fa-solid fa-chevron-right text-[10px] opacity-40"></i>
+                                </button>
+                                <button type="button" data-subdash="disiplin" onclick="switchCockpitSubDash('disiplin')"
+                                    class="cockpit-subtab w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-semibold transition-all text-left text-slate-700 hover:bg-slate-100">
+                                    <span class="flex items-center gap-2"><i class="fa-solid fa-table-cells text-emerald-700 w-4 text-center"></i> 3. Disiplin &amp; Gaji</span>
+                                    <i class="fa-solid fa-chevron-right text-[10px] opacity-40"></i>
+                                </button>
+                            </div>
+                            <div class="px-2.5 py-2 bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-1.5">
+                                <button type="button" onclick="openLinkedModule('monthly')" class="flex-1 px-2 py-1.5 rounded bg-white border border-slate-200 hover:border-blue-600 text-[10.5px] font-semibold text-slate-700 hover:text-blue-800 transition-colors truncate" title="Buka Rekap Bulanan dengan periode sinkron">
+                                    <i class="fa-solid fa-table mr-1 text-blue-700"></i>Rekap Bulanan
+                                </button>
+                                <button type="button" onclick="openLinkedModule('payroll')" class="flex-1 px-2 py-1.5 rounded bg-white border border-slate-200 hover:border-blue-600 text-[10.5px] font-semibold text-slate-700 hover:text-blue-800 transition-colors truncate" title="Buka Simulasi Gaji dengan periode sinkron">
+                                    <i class="fa-solid fa-money-check-dollar mr-1 text-emerald-700"></i>Payroll
+                                </button>
+                            </div>
                         </div>
-                        <div id="analytics-top-list" class="p-4 space-y-2.5 max-h-[420px] overflow-y-auto"></div>
-                    </div>
 
-                    <div class="card-academic overflow-hidden">
-                        <div class="p-4 bg-gradient-to-r from-rose-800 to-slate-900 text-white flex justify-between items-center">
-                            <div class="flex items-center gap-2"><i class="fa-solid fa-triangle-exclamation text-amber-300"></i><h3 class="font-bold text-sm uppercase tracking-wider text-white">Monitoring Pembinaan Kedisiplinan</h3></div>
-                            <span class="text-[10px] bg-rose-500/30 text-rose-200 border border-rose-400/40 px-2.5 py-0.5 rounded-full font-bold">Evaluasi Telat / Alpa</span>
+                        <!-- SLICER PANEL 1: Jabatan / Unit Kerja -->
+                        <div class="card-academic overflow-hidden">
+                            <div class="px-3.5 py-2 bg-slate-100 border-b border-slate-200 flex items-center justify-between">
+                                <span class="text-[11px] font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
+                                    <i class="fa-solid fa-filter text-blue-700"></i> Slicer: Jabatan / Unit
+                                </span>
+                                <button type="button" onclick="resetCockpitSlicers()" id="btn-cockpit-reset-slicer"
+                                    class="hidden text-[10px] font-bold text-rose-700 hover:underline">Reset</button>
+                            </div>
+                            <div id="cockpit-slicer-jabatan" class="p-2 space-y-1 max-h-52 overflow-y-auto custom-table-scroll">
+                                <!-- JS Injected Slicer Options -->
+                            </div>
                         </div>
-                        <div id="analytics-bottom-list" class="p-4 space-y-2.5 max-h-[420px] overflow-y-auto"></div>
+
+                        <!-- SLICER PANEL 2: Shift & Kelengkapan -->
+                        <div class="card-academic p-3 space-y-3">
+                            <div>
+                                <p class="text-[10.5px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">Slicer: Jadwal Shift</p>
+                                <div id="cockpit-slicer-shift" class="grid grid-cols-2 gap-1.5">
+                                    <button type="button" data-shift="ALL" onclick="setCockpitSlicerFilter('shift', 'ALL')" class="cockpit-chip is-active px-2 py-1.5 rounded text-[11px] font-semibold border">Semua</button>
+                                    <button type="button" data-shift="PAGI" onclick="setCockpitSlicerFilter('shift', 'PAGI')" class="cockpit-chip px-2 py-1.5 rounded text-[11px] font-semibold border">Pagi</button>
+                                    <button type="button" data-shift="SORE" onclick="setCockpitSlicerFilter('shift', 'SORE')" class="cockpit-chip px-2 py-1.5 rounded text-[11px] font-semibold border">Sore</button>
+                                    <button type="button" data-shift="MALAM" onclick="setCockpitSlicerFilter('shift', 'MALAM')" class="cockpit-chip px-2 py-1.5 rounded text-[11px] font-semibold border">Malam</button>
+                                </div>
+                            </div>
+                            <div class="pt-2.5 border-t border-slate-100">
+                                <p class="text-[10.5px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">Slicer: Kategori Skor</p>
+                                <div id="cockpit-slicer-tier" class="grid grid-cols-2 gap-1.5">
+                                    <button type="button" data-tier="ALL" onclick="setCockpitSlicerFilter('tier', 'ALL')" class="cockpit-chip is-active px-2 py-1.5 rounded text-[11px] font-semibold border">Semua Skor</button>
+                                    <button type="button" data-tier="HIGH" onclick="setCockpitSlicerFilter('tier', 'HIGH')" class="cockpit-chip px-2 py-1.5 rounded text-[11px] font-semibold border">High (&ge;90)</button>
+                                    <button type="button" data-tier="MED" onclick="setCockpitSlicerFilter('tier', 'MED')" class="cockpit-chip px-2 py-1.5 rounded text-[11px] font-semibold border">Med (70-89)</button>
+                                    <button type="button" data-tier="LOW" onclick="setCockpitSlicerFilter('tier', 'LOW')" class="cockpit-chip px-2 py-1.5 rounded text-[11px] font-semibold border">Low (&lt;70)</button>
+                                </div>
+                            </div>
+                            <div class="pt-2.5 border-t border-slate-100">
+                                <p class="text-[10.5px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">Slicer: Status Biometrik</p>
+                                <div id="cockpit-slicer-bio" class="grid grid-cols-3 gap-1">
+                                    <button type="button" data-bio="ALL" onclick="setCockpitSlicerFilter('bio', 'ALL')" class="cockpit-chip is-active px-1.5 py-1.5 rounded text-[10.5px] font-semibold border">Semua</button>
+                                    <button type="button" data-bio="LENGKAP" onclick="setCockpitSlicerFilter('bio', 'LENGKAP')" class="cockpit-chip px-1.5 py-1.5 rounded text-[10.5px] font-semibold border">Lengkap</button>
+                                    <button type="button" data-bio="BELUM" onclick="setCockpitSlicerFilter('bio', 'BELUM')" class="cockpit-chip px-1.5 py-1.5 rounded text-[10.5px] font-semibold border">Belum</button>
+                                </div>
+                            </div>
+                        </div>
+                    </aside>
+
+                    <!-- RIGHT ANALYTICAL STAGE -->
+                    <div id="cockpit-stage" class="lg:col-span-9 xl:col-span-9 space-y-4 min-w-0">
+
+                        <!-- SUB-DASHBOARD 1: KINERJA, DONUT, MATRIKS 3x3 & TOP/BOTTOM 15 SIDE-BY-SIDE -->
+                        <div id="cockpit-panel-kinerja" class="space-y-4">
+                            <div class="grid grid-cols-1 xl:grid-cols-12 gap-4 items-stretch">
+                                <!-- Donut Status Kinerja + 9-Box Matrix (5 kolom) -->
+                                <div class="xl:col-span-5 flex flex-col gap-4">
+                                    <div class="card-academic p-4 flex flex-col">
+                                        <div class="flex items-center justify-between border-b border-slate-100 pb-2.5 mb-3">
+                                            <div>
+                                                <h3 class="text-xs font-bold uppercase tracking-wider text-slate-800">Status Kinerja Pegawai</h3>
+                                                <p class="text-[10.5px] text-slate-400">Klik segmen grafik untuk menyaring kelompok skor</p>
+                                            </div>
+                                            <span class="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-700" id="cockpit-donut-total">0 Org</span>
+                                        </div>
+                                        <div class="h-44 relative flex items-center justify-center">
+                                            <canvas id="cockpitKinerjaDonut"></canvas>
+                                        </div>
+                                    </div>
+
+                                    <div class="card-academic p-4 flex-1 flex flex-col">
+                                        <div class="flex items-center justify-between border-b border-slate-100 pb-2.5 mb-3">
+                                            <div>
+                                                <h3 class="text-xs font-bold uppercase tracking-wider text-slate-800">Mapping Kinerja &amp; Kehadiran (3&times;3)</h3>
+                                                <p class="text-[10.5px] text-slate-400">Klik sel kotak untuk filter pegawai pada kuadran tersebut</p>
+                                            </div>
+                                            <button type="button" id="btn-clear-matrix-cell" onclick="clearCockpitMatrixFilter()"
+                                                class="hidden text-[10px] font-bold px-2 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-300">Reset Kotak &times;</button>
+                                        </div>
+                                        <div id="cockpit-matrix-grid" class="overflow-x-auto my-auto">
+                                            <!-- JS Injected 3x3 Matrix Table -->
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Dual Side-by-Side Tables: Top 15 High Performer vs Bottom 15 Perlu Pembinaan (7 kolom) -->
+                                <div class="xl:col-span-7 grid grid-cols-1 md:grid-cols-2 gap-4 items-stretch">
+                                    <div class="card-academic overflow-hidden flex flex-col">
+                                        <div class="p-3.5 bg-slate-900 text-white flex justify-between items-center border-b border-slate-200">
+                                            <div>
+                                                <h3 class="font-bold text-xs uppercase tracking-wider">Top 15 High Performer</h3>
+                                                <p class="text-[10px] text-slate-400 mt-0.5">Skor &ge; 90 &middot; Klik baris untuk profil</p>
+                                            </div>
+                                            <span id="cockpit-top-badge" class="text-[11px] font-mono font-bold bg-blue-50 text-blue-800 border border-blue-200 px-2.5 py-0.5 rounded">0 Orang</span>
+                                        </div>
+                                        <div id="analytics-top-list" class="overflow-x-auto overflow-y-auto max-h-[465px] flex-1 bg-white">
+                                            <!-- JS Injected Ledger Table -->
+                                        </div>
+                                    </div>
+
+                                    <div class="card-academic overflow-hidden flex flex-col">
+                                        <div class="p-3.5 bg-slate-900 text-white flex justify-between items-center border-b border-slate-200">
+                                            <div>
+                                                <h3 class="font-bold text-xs uppercase tracking-wider">Bottom 15 Perlu Pembinaan</h3>
+                                                <p class="text-[10px] text-slate-400 mt-0.5">Skor Terendah / Pelanggaran &middot; Klik baris</p>
+                                            </div>
+                                            <span id="cockpit-bottom-badge" class="text-[11px] font-mono font-bold bg-rose-50 text-rose-800 border border-rose-200 px-2.5 py-0.5 rounded">0 Orang</span>
+                                        </div>
+                                        <div id="analytics-bottom-list" class="overflow-x-auto overflow-y-auto max-h-[465px] flex-1 bg-white">
+                                            <!-- JS Injected Ledger Table -->
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- SUB-DASHBOARD 2: SEBARAN SDM & BIOMETRIK (2x2 CHART GRID ALA GAMBAR 2) -->
+                        <div id="cockpit-panel-demografi" class="hidden space-y-4">
+                            <div class="card-academic p-4 grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <div>
+                                    <div class="flex justify-between text-xs font-bold text-slate-700 mb-1">
+                                        <span>Kelengkapan Biometrik Wajah &amp; Akun Portal</span>
+                                        <span id="cockpit-bio-pct-label" class="font-mono text-blue-800">0%</span>
+                                    </div>
+                                    <div class="w-full h-2.5 bg-slate-200 rounded-full overflow-hidden">
+                                        <div id="cockpit-bio-pct-bar" class="h-full bg-blue-700 rounded-full transition-all duration-500" style="width: 0%"></div>
+                                    </div>
+                                </div>
+                                <div>
+                                    <div class="flex justify-between text-xs font-bold text-slate-700 mb-1">
+                                        <span>Kepatuhan Kehadiran Tanpa Alpa (Zero Alpa)</span>
+                                        <span id="cockpit-zero-alpa-label" class="font-mono text-emerald-700">0%</span>
+                                    </div>
+                                    <div class="w-full h-2.5 bg-slate-200 rounded-full overflow-hidden">
+                                        <div id="cockpit-zero-alpa-bar" class="h-full bg-emerald-600 rounded-full transition-all duration-500" style="width: 0%"></div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <div class="card-academic p-4">
+                                    <h3 class="text-xs font-bold uppercase tracking-wider text-slate-800 border-b border-slate-100 pb-2 mb-3">Status Biometrik Wajah &amp; Akun Portal</h3>
+                                    <div class="h-56 relative"><canvas id="cockpitBioDonut"></canvas></div>
+                                </div>
+                                <div class="card-academic p-4">
+                                    <h3 class="text-xs font-bold uppercase tracking-wider text-slate-800 border-b border-slate-100 pb-2 mb-3">Sebaran Pegawai per Jabatan / Unit</h3>
+                                    <div class="h-56 relative"><canvas id="cockpitJabatanBar"></canvas></div>
+                                </div>
+                                <div class="card-academic p-4">
+                                    <h3 class="text-xs font-bold uppercase tracking-wider text-slate-800 border-b border-slate-100 pb-2 mb-3">Distribusi Penugasan Shift Layanan</h3>
+                                    <div class="h-56 relative"><canvas id="cockpitShiftDonut"></canvas></div>
+                                </div>
+                                <div class="card-academic p-4">
+                                    <h3 class="text-xs font-bold uppercase tracking-wider text-slate-800 border-b border-slate-100 pb-2 mb-3">Rata-Rata Skor Disiplin per Jabatan</h3>
+                                    <div class="h-56 relative"><canvas id="cockpitUnitRateBar"></canvas></div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- SUB-DASHBOARD 3: DISIPLIN, KEHADIRAN & DAMPAK PAYROLL -->
+                        <div id="cockpit-panel-disiplin" class="hidden space-y-4">
+                            <div class="card-academic overflow-hidden">
+                                <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+                                    <div>
+                                        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-800">Rincian Disiplin, Jam Kerja &amp; Estimasi Dampak Penggajian</h3>
+                                        <p class="text-[11px] text-slate-500">Terfilter sinkron oleh Slicer Kiri &middot; Klik nama pegawai untuk melihat kartu kinerja lengkap</p>
+                                    </div>
+                                    <div class="flex items-center gap-2">
+                                        <button type="button" onclick="openLinkedModule('monthly')" class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-xs font-semibold text-slate-700 transition-colors">
+                                            <i class="fa-solid fa-file-lines mr-1 text-blue-700"></i>Buka Rekap Penuh
+                                        </button>
+                                        <button type="button" onclick="openLinkedModule('payroll')" class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-blue-900 text-white text-xs font-bold transition-colors">
+                                            <i class="fa-solid fa-money-check-dollar mr-1 text-amber-300"></i>Buka Modul Payroll
+                                        </button>
+                                    </div>
+                                </div>
+                                <div class="overflow-x-auto max-h-[62vh] table-scroll-pro">
+                                    <table class="w-full text-left border-collapse text-xs" style="min-width: 980px;">
+                                        <thead class="table-head-pro sticky top-0 z-20">
+                                            <tr>
+                                                <th class="px-3 py-3 text-center w-10">No</th>
+                                                <th class="px-3 py-3">ID</th>
+                                                <th class="px-3.5 py-3">Nama Pegawai</th>
+                                                <th class="px-3 py-3">Jabatan</th>
+                                                <th class="px-3 py-3 text-center">Shift</th>
+                                                <th class="px-3 py-3 text-center">Hadir / DL</th>
+                                                <th class="px-3 py-3 text-center">Telat</th>
+                                                <th class="px-3 py-3 text-center">Alpa</th>
+                                                <th class="px-3 py-3 text-center">Pot. Jam</th>
+                                                <th class="px-3 py-3 text-center">Skor</th>
+                                                <th class="px-3.5 py-3 text-right">Est. Take Home Pay</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="cockpit-ledger-body" class="table-pro-body bg-white">
+                                            <!-- JS Injected -->
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+
                     </div>
                 </div>
             </div>
@@ -1860,69 +2265,88 @@
                 </div>
             </div>
 
-            <!-- VIEW: SIMULASI GAJI & TUKIN (NEW ENTERPRISE MODULE) -->
-            <div id="view-payroll" class="hidden space-y-6">
+            <!-- VIEW: SIMULASI GAJI, JASPEL (PMK 6/2022) & PPH 21 -->
+            <div id="view-payroll" class="hidden space-y-5">
                 <div class="stat-card-pattern rounded-2xl p-6 bg-gradient-to-r from-emerald-700 via-teal-700 to-cyan-800 text-white shadow-lg flex flex-wrap items-center justify-between gap-4">
                     <div class="flex items-center gap-4">
                         <div class="w-14 h-14 rounded-2xl bg-white/20 backdrop-blur-md flex items-center justify-center text-3xl border border-white/30"><i class="fa-solid fa-money-check-dollar text-lime-300"></i></div>
                         <div>
-                            <span class="text-[10px] font-extrabold uppercase tracking-widest px-2.5 py-0.5 rounded-full bg-black/25 text-lime-200">Financial & Payroll Engine</span>
-                            <h2 class="text-xl md:text-2xl font-black text-white mt-1">Kalkulator Gaji, Tunjangan Kinerja & Cetak Slip</h2>
-                            <p class="text-xs text-white/85">Perhitungan otomatis berdasarkan rekap kehadiran bulanan, denda keterlambatan, dan potongan alpa</p>
+                            <span class="text-[10px] font-extrabold uppercase tracking-widest px-2.5 py-0.5 rounded-full bg-black/25 text-lime-200">Jaspel Kapitasi JKN (Permenkes 6/2022) &amp; PPh 21 Resmi</span>
+                            <h2 class="text-xl md:text-2xl font-black text-white mt-1">Kalkulator Gaji, Jaspel Kapitasi, PPh 21 &amp; Cetak Slip</h2>
+                            <p class="text-xs text-white/85">Perhitungan resmi poin ketenagaan, masa kerja, kehadiran (-1 tiap 7 jam telat/PSW), PPh 21 Final PNS (PP 80/2010) &amp; TER (PP 58/2023)</p>
                         </div>
                     </div>
                     <div class="flex flex-wrap items-center gap-2">
                         <input type="month" id="payroll-month" class="bg-white text-slate-800 text-xs font-bold rounded-xl px-3 py-2 border-none cursor-pointer" onchange="loadEnterprisePayroll()">
-                        <button onclick="exportPayrollCSV()" class="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-white rounded-xl text-xs font-bold shadow-md transition-all flex items-center gap-1.5"><i class="fa-solid fa-file-excel"></i> Export CSV Gaji</button>
-                        <button onclick="switchTab('settings')" class="px-3 py-2 bg-white/15 hover:bg-white/25 text-white rounded-xl text-xs font-bold border border-white/30 transition-all"><i class="fa-solid fa-gear mr-1"></i>Parameter</button>
+                        <button onclick="exportPayrollCSV()" class="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-white rounded-xl text-xs font-bold shadow-md transition-all flex items-center gap-1.5"><i class="fa-solid fa-file-excel"></i> Export CSV Gaji &amp; PPh</button>
+                        <button onclick="printPayrollNominatif()" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-md transition-all flex items-center gap-1.5"><i class="fa-solid fa-file-invoice-dollar"></i> Daftar Nominatif (PDF)</button>
+                        <button onclick="switchTab('settings')" class="px-3 py-2 bg-white/15 hover:bg-white/25 text-white rounded-xl text-xs font-bold border border-white/30 transition-all"><i class="fa-solid fa-gear mr-1"></i>Pengaturan Jaspel &amp; Pajak</button>
+                    </div>
+                </div>
+
+                <!-- Parameter Aktif Banner -->
+                <div id="payroll-active-policy-bar" class="card-academic px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs bg-slate-50 border border-slate-200">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span class="font-bold text-slate-700"><i class="fa-solid fa-scale-balanced text-blue-700 mr-1.5"></i>Skema Aktif:</span>
+                        <span id="payroll-policy-instansi" class="px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-800 font-bold text-[11px]">FKTP Non-BLUD</span>
+                        <span id="payroll-policy-formula" class="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold text-[11px]">PMK 6/2022 Penjumlahan Murni</span>
+                        <span id="payroll-policy-poin-rate" class="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 font-mono font-bold text-[11px]">Nilai/Poin: Rp 0</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span class="text-[11px] text-slate-500">Gaya Cetak Default:</span>
+                        <select id="payroll-quick-slip-style" class="text-[11px] font-bold border border-slate-300 rounded-lg px-2.5 py-1 bg-white text-slate-700">
+                            <option value="resmi_kop">Resmi KOP Puskesmas</option>
+                            <option value="struk_korporat">Struk Korporat / Dot-Matrix</option>
+                        </select>
                     </div>
                 </div>
 
                 <!-- Summary Finansial -->
                 <div class="grid grid-cols-1 md:grid-cols-4 gap-5">
                     <div class="card-academic p-5">
-                        <p class="text-[11px] font-bold text-slate-400 uppercase">Total Anggaran Gaji Pokok</p>
+                        <p class="text-[11px] font-bold text-slate-400 uppercase">Total Gaji Pokok &amp; Tunjangan</p>
                         <p id="payroll-total-base" class="text-xl font-black text-slate-800 mt-1">Rp 0</p>
-                        <p class="text-[11px] text-slate-500 mt-1">Seluruh Pegawai Aktif</p>
+                        <p class="text-[11px] text-slate-500 mt-1">Gaji + Tunj. Jabatan + Makan/Trans</p>
                     </div>
                     <div class="card-academic p-5">
-                        <p class="text-[11px] font-bold text-slate-400 uppercase">Total Tunjangan Jabatan</p>
+                        <p class="text-[11px] font-bold text-slate-400 uppercase">Total Pool Jaspel (Kapitasi)</p>
                         <p id="payroll-total-allowance" class="text-xl font-black text-blue-700 mt-1">Rp 0</p>
-                        <p class="text-[11px] text-slate-500 mt-1">Akumulasi Tunjangan</p>
+                        <p id="payroll-total-poin-sub" class="text-[11px] text-slate-500 mt-1">Total 0 Poin FKTP</p>
                     </div>
                     <div class="card-academic p-5">
-                        <p class="text-[11px] font-bold text-slate-400 uppercase">Total Potongan Disiplin</p>
+                        <p class="text-[11px] font-bold text-slate-400 uppercase">Total PPh 21 &amp; Potongan</p>
                         <p id="payroll-total-deduction" class="text-xl font-black text-rose-600 mt-1">Rp 0</p>
-                        <p class="text-[11px] text-slate-500 mt-1">Denda Terlambat & Alpa</p>
+                        <p id="payroll-total-tax-sub" class="text-[11px] text-slate-500 mt-1">PPh 21: Rp 0 | Denda &amp; BPJS</p>
                     </div>
                     <div class="card-academic p-5 bg-emerald-50/50">
                         <p class="text-[11px] font-bold text-emerald-700 uppercase">Total Take Home Pay (Bersih)</p>
                         <p id="payroll-total-net" class="text-xl font-black text-emerald-700 mt-1">Rp 0</p>
-                        <p class="text-[11px] text-emerald-600 font-semibold mt-1">Siap Dibayarkan</p>
+                        <p class="text-[11px] text-emerald-600 font-semibold mt-1">Siap Dibayarkan Netto</p>
                     </div>
                 </div>
 
                 <!-- Tabel Payroll -->
                 <div class="card-academic overflow-hidden">
                     <div class="p-4 bg-slate-50 border-b border-slate-200 flex flex-wrap justify-between items-center gap-3">
-                        <h3 class="font-bold text-slate-800 uppercase text-sm"><i class="fa-solid fa-table-list text-emerald-600 mr-2"></i>Daftar Perhitungan Gaji & Tukin Pegawai</h3>
+                        <h3 class="font-bold text-slate-800 uppercase text-sm"><i class="fa-solid fa-table-list text-emerald-600 mr-2"></i>Daftar Perhitungan Gaji, Poin Jaspel &amp; PPh 21 Pegawai</h3>
                         <div class="relative">
-                            <input type="text" id="search-payroll" onkeyup="filterTable('table-payroll-body', 'search-payroll')" placeholder="Cari nama pegawai..." class="text-xs border border-slate-300 rounded-lg px-3 py-2 bg-white w-56">
+                            <input type="text" id="search-payroll" onkeyup="filterTable('table-payroll-body', 'search-payroll')" placeholder="Cari nama, status, atau jabatan..." class="text-xs border border-slate-300 rounded-lg px-3 py-2 bg-white w-64">
                         </div>
                     </div>
-                    <div class="overflow-x-auto max-h-[60vh] table-scroll-pro">
-                        <table class="w-full text-left border-collapse text-xs" style="min-width: 1050px !important;">
+                    <div class="overflow-x-auto max-h-[62vh] table-scroll-pro">
+                        <table class="w-full text-left border-collapse text-xs" style="min-width: 1200px !important;">
                             <thead class="table-head-pro sticky top-0 z-10 shadow-sm">
                                 <tr>
-                                    <th class="px-4 py-3.5 text-center w-12"><i class="fa-solid fa-hashtag text-slate-400"></i></th>
-                                    <th class="px-4 py-3.5"><i class="fa-solid fa-user text-cyan-400 mr-1.5"></i>Nama Pegawai</th>
-                                    <th class="px-4 py-3.5"><i class="fa-solid fa-briefcase text-purple-400 mr-1.5"></i>Jabatan</th>
-                                    <th class="px-4 py-3.5 text-center"><i class="fa-solid fa-calendar-check text-blue-400 mr-1.5"></i>Hadir / Telat / Alpa</th>
-                                    <th class="px-4 py-3.5 text-right"><i class="fa-solid fa-wallet text-slate-300 mr-1"></i>Gaji Pokok</th>
-                                    <th class="px-4 py-3.5 text-right"><i class="fa-solid fa-hand-holding-dollar text-emerald-400 mr-1"></i>Tunjangan</th>
-                                    <th class="px-4 py-3.5 text-right"><i class="fa-solid fa-scissors text-rose-400 mr-1"></i>Potongan</th>
-                                    <th class="px-4 py-3.5 text-right"><i class="fa-solid fa-money-bill-wave text-teal-400 mr-1"></i>Gaji Bersih (THP)</th>
-                                    <th class="px-4 py-3.5 text-center"><i class="fa-solid fa-print text-amber-400 mr-1.5"></i>Slip Gaji</th>
+                                    <th class="px-3 py-3.5 text-center w-10"><i class="fa-solid fa-hashtag text-slate-400"></i></th>
+                                    <th class="px-4 py-3.5"><i class="fa-solid fa-user text-cyan-400 mr-1.5"></i>Pegawai &amp; Status Pajak</th>
+                                    <th class="px-4 py-3.5"><i class="fa-solid fa-briefcase text-purple-400 mr-1.5"></i>Jabatan &amp; Ketenagaan</th>
+                                    <th class="px-3 py-3.5 text-center"><i class="fa-solid fa-calendar-check text-blue-400 mr-1"></i>Presensi / Telat</th>
+                                    <th class="px-3 py-3.5 text-right"><i class="fa-solid fa-star text-amber-400 mr-1"></i>Poin PMK 6/22</th>
+                                    <th class="px-3 py-3.5 text-right"><i class="fa-solid fa-wallet text-slate-300 mr-1"></i>Gaji &amp; Tunj.</th>
+                                    <th class="px-3 py-3.5 text-right"><i class="fa-solid fa-hand-holding-dollar text-emerald-400 mr-1"></i>Jaspel Bruto</th>
+                                    <th class="px-3 py-3.5 text-right"><i class="fa-solid fa-landmark text-rose-400 mr-1"></i>PPh 21 &amp; Pot.</th>
+                                    <th class="px-4 py-3.5 text-right"><i class="fa-solid fa-money-bill-wave text-teal-400 mr-1"></i>THP (Bersih)</th>
+                                    <th class="px-3 py-3.5 text-center"><i class="fa-solid fa-print text-amber-400 mr-1"></i>Aksi Slip</th>
                                 </tr>
                             </thead>
                             <tbody id="table-payroll-body" class="table-pro-body divide-y divide-slate-100 bg-white"></tbody>
@@ -2053,39 +2477,63 @@
                     </div>
                 </div>
 
-                <div class="bg-white rounded-2xl shadow-lg border border-slate-200/80 overflow-hidden">
-                    <div class="px-3 py-2 border-b border-slate-200 bg-slate-50/70 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
-                        <div class="flex flex-wrap items-center gap-2">
-                            <button type="button" data-status="ALL" onclick="setJadwalLiburStatusFilter('ALL')"
-                                class="jl-status-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 text-white shadow-sm transition-all">Semua Status</button>
-                            <button type="button" data-status="pending" onclick="setJadwalLiburStatusFilter('pending')"
-                                class="jl-status-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-600 hover:bg-emerald-50 transition-all">Menunggu Input</button>
-                            <button type="button" data-status="processed" onclick="setJadwalLiburStatusFilter('processed')"
-                                class="jl-status-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-600 hover:bg-emerald-50 transition-all">Sudah Diinput</button>
-                            <button type="button" data-status="rejected" onclick="setJadwalLiburStatusFilter('rejected')"
-                                class="jl-status-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-600 hover:bg-emerald-50 transition-all">Ditolak</button>
-                        </div>
+                <!-- Sub-Tab Switcher: Permintaan Portal Online vs Monitor Jatah Libur Mingguan -->
+                <div id="jl-subtab-bar" class="flex flex-wrap items-center justify-between gap-2 bg-white rounded-xl border border-slate-200 p-1.5 shadow-xs">
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <button type="button" id="btn-jl-tab-portal" onclick="switchJadwalLiburTab('portal')"
+                            class="px-3.5 py-2 rounded-lg text-xs font-bold bg-slate-900 text-white shadow-xs transition-all flex items-center gap-2">
+                            <i class="fa-solid fa-cloud-arrow-down text-cyan-300"></i>
+                            <span>Permintaan Portal Online</span>
+                        </button>
+                        <button type="button" id="btn-jl-tab-mingguan" onclick="switchJadwalLiburTab('mingguan')"
+                            class="px-3.5 py-2 rounded-lg text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200/80 transition-all flex items-center gap-2">
+                            <i class="fa-solid fa-calendar-week text-amber-600"></i>
+                            <span>Monitor Jatah Libur Mingguan (1x/Mgg &bull; Dianggap Masuk)</span>
+                            <span id="jl-mingguan-alpa-badge" class="hidden px-1.5 py-0.5 rounded-full bg-amber-400 text-slate-950 font-mono text-[10px] font-black leading-none">0</span>
+                        </button>
+                    </div>
+                    <span class="text-[11px] text-slate-500 px-2 hidden xl:inline">
+                        <i class="fa-solid fa-circle-info text-blue-700 mr-1"></i>Jatah libur 1x/minggu yang diinput lewat monitor tetap tercatat <strong>HADIR</strong> (bebas Alpa/Telat/PSW).
+                    </span>
+                </div>
 
-                        <div class="flex flex-wrap items-center gap-2">
-                            <select onchange="setJadwalLiburJenisFilter(this.value)"
-                                class="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-700 focus:ring-2 focus:ring-emerald-500">
-                                <option value="ALL">Semua Jenis (Libur &amp; DL)</option>
-                                <option value="LIBUR">Hanya Jadwal Libur</option>
-                                <option value="DL">Hanya Dinas Luar (DL)</option>
-                            </select>
-                            <div class="relative">
-                                <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
-                                <input type="text" id="search-jadwal-libur" onkeyup="renderJadwalLiburTable()"
-                                    placeholder="Cari nama, ID, jabatan..."
-                                    class="pl-8 pr-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-medium text-slate-800 w-56 focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500">
-                            </div>
+                <!-- Panel 1: Permintaan Portal Online -->
+                <div id="panel-jl-portal" class="bg-white rounded-2xl shadow-lg border border-slate-200/80 overflow-hidden">
+                    <div class="px-3 py-2 border-b border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-3">
+                        <div class="relative flex-1 min-w-[200px] max-w-xs">
+                            <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+                            <input type="text" id="search-jadwal-libur" onkeyup="renderJadwalLiburTable()"
+                                placeholder="Cari nama, ID, jabatan..."
+                                class="w-full pl-8 pr-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-medium text-slate-800 focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500">
                         </div>
+                        <button type="button" onclick="toggleFilterBox('filter-box-jl')"
+                            class="px-3 py-2 rounded-xl border border-slate-300 bg-white hover:bg-emerald-50 text-xs font-bold text-slate-700 flex items-center gap-1.5 transition-all">
+                            <i class="fa-solid fa-sliders text-emerald-600"></i> Filter
+                        </button>
+                    </div>
+                    <div id="filter-box-jl" class="hidden px-3 py-2.5 border-b border-slate-200 bg-slate-50 flex flex-wrap items-center gap-2">
+                        <div class="flex items-center gap-2 bg-white px-3 py-1.5 rounded-xl border border-slate-300">
+                            <i class="fa-solid fa-filter text-emerald-600 text-xs"></i>
+                            <select id="jl-status-select" onchange="setJadwalLiburStatusFilter(this.value)"
+                                class="text-xs font-bold text-slate-700 bg-transparent border-none focus:ring-0 focus:outline-none cursor-pointer pr-2">
+                                <option value="ALL">Semua Status</option>
+                                <option value="pending">Menunggu Input</option>
+                                <option value="processed">Sudah Diinput</option>
+                                <option value="rejected">Ditolak</option>
+                            </select>
+                        </div>
+                        <select onchange="setJadwalLiburJenisFilter(this.value)"
+                            class="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-700 focus:ring-2 focus:ring-emerald-500">
+                            <option value="ALL">Semua Jenis (Libur &amp; DL)</option>
+                            <option value="LIBUR">Hanya Jadwal Libur</option>
+                            <option value="DL">Hanya Dinas Luar (DL)</option>
+                        </select>
                     </div>
 
-                    <div class="overflow-auto max-h-[calc(100vh-290px)] min-h-[280px]">
+                    <div class="overflow-auto max-h-[calc(100vh-290px)] min-h-[280px] table-scroll-pro">
                         <table class="w-full text-left border-collapse text-xs">
-                            <thead class="sticky top-0 z-10 shadow-sm">
-                                <tr class="bg-emerald-900 text-white text-[11px] font-extrabold uppercase tracking-wider">
+                            <thead class="table-head-pro sticky top-0 z-10 shadow-sm">
+                                <tr>
                                     <th class="px-3 py-2.5 text-center w-12">No</th>
                                     <th class="px-3 py-2.5">ID Pegawai</th>
                                     <th class="px-4 py-2.5">Nama Pegawai</th>
@@ -2098,7 +2546,7 @@
                                     <th class="px-3 py-2.5 text-center">Aksi</th>
                                 </tr>
                             </thead>
-                            <tbody id="table-jadwal-libur-body" class="divide-y divide-slate-100">
+                            <tbody id="table-jadwal-libur-body" class="table-pro-body divide-y divide-slate-100 bg-white">
                                 <tr>
                                     <td colspan="10" class="p-10 text-center text-slate-400">Pilih menu Jadwal Libur untuk memuat data...</td>
                                 </tr>
@@ -2106,113 +2554,82 @@
                         </table>
                     </div>
                 </div>
-            </div>
 
-            <!-- VIEW: PERMINTAAN KOREKSI LUPA SCAN MASUK / PULANG -->
-            <div id="view-koreksi-scan" class="hidden space-y-3">
-                <div class="rounded-2xl bg-gradient-to-r from-amber-800 via-orange-700 to-emerald-900 text-white px-5 py-3 shadow-lg border border-amber-700/40 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2">
-                    <div>
-                        <h3 class="text-lg font-black tracking-tight flex flex-wrap items-center gap-2.5" style="color:#fff">
-                            <i class="fa-solid fa-fingerprint text-amber-300"></i>
-                            <span>KOREKSI LUPA SCAN MASUK / PULANG</span>
-                            <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/10 border border-white/15 text-[10px] font-bold uppercase tracking-wider text-amber-200">
-                                <i class="fa-solid fa-cloud-arrow-down"></i> Real-Time Portal &harr; Biometrik
+                <!-- Panel 2: Monitor Jatah Libur Mingguan (1x/Minggu • Tetap Dianggap Masuk) -->
+                <div id="panel-jl-mingguan" class="hidden bg-white rounded-2xl shadow-lg border border-slate-200/80 overflow-hidden">
+                    <div class="px-3.5 py-2.5 border-b border-slate-200 bg-slate-50/80 flex flex-wrap items-center justify-between gap-3">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button type="button" onclick="shiftWeeklyMonitor(-1)"
+                                class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-xs font-bold text-slate-700 transition-colors" title="Mundur 1 Minggu">
+                                <i class="fa-solid fa-chevron-left mr-1"></i>Minggu Lalu
+                            </button>
+                            <input type="date" id="jl-weekly-anchor" onchange="loadWeeklyLiburMonitor()"
+                                class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-mono font-bold text-slate-800 cursor-pointer">
+                            <button type="button" onclick="setWeeklyMonitorToday()"
+                                class="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-blue-900 text-white text-xs font-bold transition-colors">
+                                Minggu Ini
+                            </button>
+                            <button type="button" onclick="shiftWeeklyMonitor(1)"
+                                class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-xs font-bold text-slate-700 transition-colors" title="Maju 1 Minggu">
+                                Minggu Depan<i class="fa-solid fa-chevron-right ml-1"></i>
+                            </button>
+                            <span id="jl-weekly-range-label" class="px-2.5 py-1 rounded-md bg-blue-50 border border-blue-200 text-blue-800 font-mono text-[11px] font-bold">
+                                Pekan Aktif: -
                             </span>
-                        </h3>
-                        <p class="text-[11px] text-amber-100/90 mt-0.5 max-w-3xl leading-snug">
-                            Daftar pengajuan pegawai yang lupa melakukan scan masuk atau scan pulang. Klik <b>Setujui</b> untuk langsung memperbarui data absensi, atau klik baris / <b>Manual</b> untuk menyesuaikan jam sebelum simpan.
-                        </p>
-                    </div>
-                    <div class="flex flex-row lg:flex-col items-center lg:items-end gap-2">
-                        <button type="button" onclick="loadKoreksiScanRequests()"
-                            class="px-3 py-2 rounded-xl bg-white text-amber-900 hover:bg-amber-50 font-extrabold text-xs shadow-md transition-all flex items-center gap-2">
-                            <i class="fa-solid fa-arrows-rotate"></i>
-                            <span>Sinkronkan &amp; Refresh</span>
-                        </button>
-                        <span id="ks-last-sync" class="text-[11px] font-mono text-amber-200">Siap menyinkronkan...</span>
-                    </div>
-                </div>
-
-                <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
-                    <div class="rounded-2xl bg-white border border-amber-200 px-3 py-2 shadow-sm flex items-center justify-between">
-                        <div>
-                            <div class="text-[10px] font-extrabold uppercase tracking-wider text-amber-600">Menunggu Persetujuan</div>
-                            <div id="ks-stat-pending" class="text-base font-black text-slate-900 leading-tight">0 Permintaan</div>
-                        </div>
-                        <div class="w-8 h-8 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center text-sm"><i class="fa-solid fa-hourglass-half"></i></div>
-                    </div>
-                    <div class="rounded-2xl bg-white border border-orange-200 px-3 py-2 shadow-sm flex items-center justify-between">
-                        <div>
-                            <div class="text-[10px] font-extrabold uppercase tracking-wider text-orange-700">Lupa Scan Pulang</div>
-                            <div id="ks-stat-pulang" class="text-base font-black text-slate-900 leading-tight">0 Pengajuan</div>
-                        </div>
-                        <div class="w-8 h-8 rounded-lg bg-orange-100 text-orange-700 flex items-center justify-center text-sm"><i class="fa-solid fa-right-from-bracket"></i></div>
-                    </div>
-                    <div class="rounded-2xl bg-white border border-violet-200 px-3 py-2 shadow-sm flex items-center justify-between">
-                        <div>
-                            <div class="text-[10px] font-extrabold uppercase tracking-wider text-violet-700">Lupa Masuk / Keduanya</div>
-                            <div id="ks-stat-masuk" class="text-base font-black text-slate-900 leading-tight">0 Pengajuan</div>
-                        </div>
-                        <div class="w-8 h-8 rounded-lg bg-violet-100 text-violet-700 flex items-center justify-center text-sm"><i class="fa-solid fa-right-to-bracket"></i></div>
-                    </div>
-                    <div class="rounded-2xl bg-white border border-emerald-200 px-3 py-2 shadow-sm flex items-center justify-between">
-                        <div>
-                            <div class="text-[10px] font-extrabold uppercase tracking-wider text-emerald-700">Disetujui &amp; Terupdate</div>
-                            <div id="ks-stat-approved" class="text-base font-black text-slate-900 leading-tight">0 Disetujui</div>
-                        </div>
-                        <div class="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center text-sm"><i class="fa-solid fa-circle-check"></i></div>
-                    </div>
-                </div>
-
-                <div class="bg-white rounded-2xl shadow-lg border border-slate-200/80 overflow-hidden">
-                    <div class="p-3.5 border-b border-slate-200 bg-slate-50/70 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
-                        <div class="flex flex-wrap items-center gap-2">
-                            <button type="button" data-status="ALL" onclick="setKoreksiScanStatusFilter('ALL')"
-                                class="ks-status-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 text-white shadow-sm transition-all">Semua Status</button>
-                            <button type="button" data-status="pending" onclick="setKoreksiScanStatusFilter('pending')"
-                                class="ks-status-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-600 hover:bg-emerald-50 transition-all">Menunggu Admin</button>
-                            <button type="button" data-status="approved" onclick="setKoreksiScanStatusFilter('approved')"
-                                class="ks-status-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-600 hover:bg-emerald-50 transition-all">Disetujui</button>
-                            <button type="button" data-status="rejected" onclick="setKoreksiScanStatusFilter('rejected')"
-                                class="ks-status-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-600 hover:bg-emerald-50 transition-all">Ditolak</button>
+                            <span class="text-slate-300">|</span>
+                            <label class="flex items-center gap-1.5 text-xs font-bold text-slate-600">
+                                <i class="fa-solid fa-calendar-days text-blue-600"></i> Filter Bulan:
+                            </label>
+                            <input type="month" id="jl-month-filter" onchange="onWeeklyMonthFilterChange()"
+                                class="px-2.5 py-1.5 rounded-lg border border-blue-300 bg-blue-50 text-xs font-mono font-bold text-blue-800 cursor-pointer focus:ring-2 focus:ring-blue-500">
+                            <button type="button" onclick="clearWeeklyMonthFilter()"
+                                class="px-2 py-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-[10px] font-bold text-slate-500 transition-colors" title="Hapus filter bulan (tampilkan semua)">
+                                <i class="fa-solid fa-xmark"></i>
+                            </button>
                         </div>
 
                         <div class="flex flex-wrap items-center gap-2">
-                            <select onchange="setKoreksiScanJenisFilter(this.value)"
-                                class="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-700 focus:ring-2 focus:ring-amber-500">
-                                <option value="ALL">Semua Jenis Lupa Scan</option>
-                                <option value="LUPA_PULANG">Hanya Lupa Scan Pulang</option>
-                                <option value="LUPA_MASUK">Hanya Lupa Scan Masuk</option>
-                                <option value="LUPA_KEDUANYA">Lupa Masuk &amp; Pulang</option>
-                            </select>
                             <div class="relative">
                                 <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
-                                <input type="text" id="search-koreksi-scan" onkeyup="renderKoreksiScanTable()"
-                                    placeholder="Cari nama, ID, alasan..."
-                                    class="pl-8 pr-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-medium text-slate-800 w-56 focus:ring-2 focus:ring-amber-500">
+                                <input type="text" id="search-jatah-mingguan" onkeyup="filterTable('table-jatah-mingguan-body', 'search-jatah-mingguan')"
+                                    placeholder="Cari nama / jabatan..."
+                                    class="pl-8 pr-3 py-1.5 rounded-xl border border-slate-300 bg-white text-xs font-medium text-slate-800 w-52 focus:ring-2 focus:ring-blue-600 focus:border-blue-600">
                             </div>
+                            <button type="button" onclick="autoInputWeeklyLibur()"
+                                class="px-3 py-1.5 rounded-lg bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold transition-colors flex items-center gap-1.5"
+                                title="Otomatis isi jatah libur mingguan untuk pegawai yang belum ambil (kecuali hari Minggu)">
+                                <i class="fa-solid fa-wand-magic-sparkles"></i> Auto-Input Mingguan
+                            </button>
+                            <button type="button" onclick="exportWeeklyLiburCSV()"
+                                class="px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold transition-colors flex items-center gap-1.5">
+                                <i class="fa-solid fa-file-excel"></i> Export CSV
+                            </button>
+                            <button type="button" onclick="loadWeeklyLiburMonitor()"
+                                class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-xs font-bold transition-colors flex items-center gap-1.5">
+                                <i class="fa-solid fa-arrows-rotate"></i> Muat Ulang
+                            </button>
                         </div>
                     </div>
 
-                    <div class="overflow-x-auto">
-                        <table class="w-full text-left border-collapse text-xs">
-                            <thead>
-                                <tr class="bg-slate-800 text-white text-[11px] font-extrabold uppercase tracking-wider">
-                                    <th class="px-3 py-3 text-center w-12">No</th>
-                                    <th class="px-3 py-3">ID Pegawai</th>
-                                    <th class="px-4 py-3">Nama Pegawai</th>
-                                    <th class="px-3 py-3">Jabatan</th>
-                                    <th class="px-3 py-3">Jenis Koreksi</th>
-                                    <th class="px-4 py-3">Tanggal &amp; Hari</th>
-                                    <th class="px-3 py-3">Jam Mesin vs Ajuan</th>
-                                    <th class="px-3 py-3">Alasan Pegawai</th>
-                                    <th class="px-3 py-3">Tgl Kirim</th>
-                                    <th class="px-3 py-3 text-center">Status &amp; Aksi</th>
+                    <div class="overflow-x-auto overflow-y-auto max-h-[68vh] table-scroll-pro">
+                        <table class="w-full text-left border-collapse text-xs" style="min-width: 1080px !important;">
+                            <thead class="table-head-pro sticky top-0 z-20 shadow-sm">
+                                <tr>
+                                    <th class="px-2.5 py-2.5 text-center w-10">No</th>
+                                    <th class="px-3.5 py-2.5">Nama Pegawai &amp; Jabatan</th>
+                                    <th id="jl-wk-th-1" class="px-2 py-2.5 text-center">Senin</th>
+                                    <th id="jl-wk-th-2" class="px-2 py-2.5 text-center">Selasa</th>
+                                    <th id="jl-wk-th-3" class="px-2 py-2.5 text-center">Rabu</th>
+                                    <th id="jl-wk-th-4" class="px-2 py-2.5 text-center">Kamis</th>
+                                    <th id="jl-wk-th-5" class="px-2 py-2.5 text-center">Jumat</th>
+                                    <th id="jl-wk-th-6" class="px-2 py-2.5 text-center">Sabtu</th>
+                                    <th class="px-3 py-2.5 text-center">Status Jatah (1x/Mgg)</th>
+                                    <th class="px-3 py-2.5 text-center">Aksi Cepat</th>
                                 </tr>
                             </thead>
-                            <tbody id="table-koreksi-scan-body" class="divide-y divide-slate-100">
+                            <tbody id="table-jatah-mingguan-body" class="table-pro-body divide-y divide-slate-100 bg-white">
                                 <tr>
-                                    <td colspan="10" class="p-10 text-center text-slate-400">Pilih menu Koreksi Lupa Scan untuk memuat data...</td>
+                                    <td colspan="10" class="p-10 text-center text-slate-400">Klik tab "Monitor Jatah Libur Mingguan" untuk memuat pemantauan...</td>
                                 </tr>
                             </tbody>
                         </table>
@@ -2504,16 +2921,16 @@
                         <!-- Mode 1: Interactive Table -->
                         <div id="env-table-container" class="cursor-grab active:cursor-grabbing border-b border-slate-200 shadow-inner" style="overflow-x: auto !important; overflow-y: auto !important; max-height: calc(100vh - 225px) !important; min-height: 480px !important; width: 100% !important; max-width: 100% !important; display: block !important;">
                             <table class="w-full text-left border-collapse" style="min-width: 860px !important; width: 100% !important; table-layout: auto !important;">
-                                <thead class="sticky top-0 z-20 bg-slate-100 shadow-sm border-b border-slate-200">
-                                    <tr class="bg-slate-100 text-[11px] font-extrabold uppercase tracking-wider text-slate-700">
-                                        <th class="px-3 py-2.5 text-center bg-slate-100" style="width: 45px; min-width: 40px;">No</th>
-                                        <th class="px-4 py-2.5 bg-slate-100" style="width: 250px; min-width: 210px;">Variabel (Key) & Kategori</th>
-                                        <th class="px-4 py-2.5 bg-slate-100" style="width: 260px; min-width: 210px;">Nilai Konfigurasi (Value)</th>
-                                        <th class="px-4 py-2.5 bg-slate-100" style="min-width: 220px;">Keterangan & Petunjuk</th>
-                                        <th class="px-3 py-2.5 text-center bg-slate-100" style="width: 65px; min-width: 55px;">Aksi</th>
+                                <thead class="table-head-pro sticky top-0 z-20 shadow-sm">
+                                    <tr>
+                                        <th class="px-3 py-2.5 text-center" style="width: 45px; min-width: 40px;">No</th>
+                                        <th class="px-4 py-2.5" style="width: 250px; min-width: 210px;">Variabel (Key) &amp; Kategori</th>
+                                        <th class="px-4 py-2.5" style="width: 260px; min-width: 210px;">Nilai Konfigurasi (Value)</th>
+                                        <th class="px-4 py-2.5" style="min-width: 220px;">Keterangan &amp; Petunjuk</th>
+                                        <th class="px-3 py-2.5 text-center" style="width: 65px; min-width: 55px;">Aksi</th>
                                     </tr>
                                 </thead>
-                                <tbody id="env-table-body" class="divide-y divide-slate-100 text-slate-700 bg-white">
+                                <tbody id="env-table-body" class="table-pro-body divide-y divide-slate-100 text-slate-700 bg-white">
                                     <!-- Rendered dynamically by environment_manager.js -->
                                 </tbody>
                             </table>
@@ -2596,26 +3013,50 @@
                                 <p class="text-[11px] text-slate-400">Identitas resmi pada cetak PDF rekap &amp; slip gaji</p>
                             </div>
                         </div>
-                        <div class="space-y-3.5">
-                            <div>
-                                <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Kepala Puskesmas</label>
-                                <input type="text" id="conf-kepala-nama"
-                                    class="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg shadow-xs focus:outline-none focus:border-blue-600 focus:ring-1 focus:ring-blue-600">
+                        <div class="space-y-3">
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Kepala Puskesmas</label>
+                                    <input type="text" id="conf-kepala-nama"
+                                        class="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg shadow-xs focus:outline-none focus:border-blue-600 focus:ring-1 focus:ring-blue-600">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-700 mb-1">NIP Kepala</label>
+                                    <input type="text" id="conf-kepala-nip"
+                                        class="w-full px-3 py-2 text-sm font-mono bg-white border border-slate-300 rounded-lg shadow-xs focus:outline-none focus:border-blue-600 focus:ring-1 focus:ring-blue-600">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Bendahara JKN</label>
+                                    <input type="text" id="conf-bendahara-nama" placeholder="Nama Bendahara Kapitasi"
+                                        class="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg shadow-xs focus:outline-none focus:border-blue-600 focus:ring-1 focus:ring-blue-600">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-700 mb-1">NIP Bendahara</label>
+                                    <input type="text" id="conf-bendahara-nip" placeholder="NIP Bendahara"
+                                        class="w-full px-3 py-2 text-sm font-mono bg-white border border-slate-300 rounded-lg shadow-xs focus:outline-none focus:border-blue-600 focus:ring-1 focus:ring-blue-600">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Petugas Absensi</label>
+                                    <input type="text" id="conf-petugas-nama"
+                                        class="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg shadow-xs focus:outline-none focus:border-blue-600 focus:ring-1 focus:ring-blue-600">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-700 mb-1">NIP Petugas</label>
+                                    <input type="text" id="conf-petugas-nip"
+                                        class="w-full px-3 py-2 text-sm font-mono bg-white border border-slate-300 rounded-lg shadow-xs focus:outline-none focus:border-blue-600 focus:ring-1 focus:ring-blue-600">
+                                </div>
                             </div>
-                            <div>
-                                <label class="block text-xs font-semibold text-slate-700 mb-1">NIP Kepala</label>
-                                <input type="text" id="conf-kepala-nip"
-                                    class="w-full px-3 py-2 text-sm font-mono bg-white border border-slate-300 rounded-lg shadow-xs focus:outline-none focus:border-blue-600 focus:ring-1 focus:ring-blue-600">
-                            </div>
-                            <div>
-                                <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Petugas Absensi</label>
-                                <input type="text" id="conf-petugas-nama"
-                                    class="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg shadow-xs focus:outline-none focus:border-blue-600 focus:ring-1 focus:ring-blue-600">
-                            </div>
-                            <div>
-                                <label class="block text-xs font-semibold text-slate-700 mb-1">NIP Petugas</label>
-                                <input type="text" id="conf-petugas-nip"
-                                    class="w-full px-3 py-2 text-sm font-mono bg-white border border-slate-300 rounded-lg shadow-xs focus:outline-none focus:border-blue-600 focus:ring-1 focus:ring-blue-600">
+                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-700 mb-1">Kota Tanda Tangan</label>
+                                    <input type="text" id="conf-kota-ttd" placeholder="Melinting / Lampung Timur"
+                                        class="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-blue-600">
+                                </div>
+                                <div class="sm:col-span-2">
+                                    <label class="block text-xs font-semibold text-slate-700 mb-1">Alamat KOP Surat Slip Gaji</label>
+                                    <input type="text" id="conf-instansi-alamat" placeholder="Jl. Pengiran Iro Kusumo Wana Kecamatan Melinting"
+                                        class="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-blue-600">
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -2625,41 +3066,144 @@
                         <div class="flex items-center gap-2.5 pb-2.5 border-b border-slate-100">
                             <span class="settings-section-badge w-6 h-6 rounded-md bg-slate-800 text-white text-[10px] font-mono font-bold flex items-center justify-center shrink-0">02</span>
                             <div>
-                                <h4 class="font-bold text-slate-800 text-xs uppercase tracking-wider">Parameter Remunerasi &amp; Denda</h4>
-                                <p class="text-[11px] text-slate-400">Standar gaji pokok, tunjangan, dan potongan kedisiplinan</p>
+                                <h4 class="font-bold text-slate-800 text-xs uppercase tracking-wider">Parameter Remunerasi, Tunjangan &amp; Denda</h4>
+                                <p class="text-[11px] text-slate-400">Isi 0 pada Gaji Pokok jika slip hanya untuk pembagian Jaspel Kapitasi JKN</p>
                             </div>
                         </div>
-                        <div class="grid grid-cols-2 gap-3.5">
+                        <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
                             <div>
-                                <label class="block text-xs font-semibold text-slate-600 mb-1">Gaji Pokok (Default)</label>
-                                <input type="number" id="conf-gaji-pokok" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-sm font-mono focus:outline-none focus:border-blue-600 focus:ring-1 focus:ring-blue-600">
+                                <label class="block text-[11px] font-semibold text-slate-600 mb-1">Gaji Pokok (Default)</label>
+                                <input type="number" id="conf-gaji-pokok" placeholder="0" class="w-full px-2.5 py-2 bg-white border border-slate-300 rounded-lg text-xs font-mono focus:outline-none focus:border-blue-600">
                             </div>
                             <div>
-                                <label class="block text-xs font-semibold text-slate-600 mb-1">Tunjangan Jabatan</label>
-                                <input type="number" id="conf-tunjangan-jabatan" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-sm font-mono focus:outline-none focus:border-blue-600 focus:ring-1 focus:ring-blue-600">
+                                <label class="block text-[11px] font-semibold text-slate-600 mb-1">Tunjangan Jabatan</label>
+                                <input type="number" id="conf-tunjangan-jabatan" placeholder="0" class="w-full px-2.5 py-2 bg-white border border-slate-300 rounded-lg text-xs font-mono focus:outline-none focus:border-blue-600">
                             </div>
                             <div>
-                                <label class="block text-xs font-semibold text-slate-600 mb-1">Denda Telat (per kali)</label>
-                                <input type="number" id="conf-denda-telat" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-sm font-mono text-red-600 focus:outline-none focus:border-blue-600 focus:ring-1 focus:ring-blue-600">
+                                <label class="block text-[11px] font-semibold text-slate-600 mb-1">Uang Makan / Hari</label>
+                                <input type="number" id="conf-uang-makan" placeholder="0" class="w-full px-2.5 py-2 bg-white border border-slate-300 rounded-lg text-xs font-mono focus:outline-none focus:border-blue-600">
                             </div>
                             <div>
-                                <label class="block text-xs font-semibold text-slate-600 mb-1">Denda Alpa (per hari)</label>
-                                <input type="number" id="conf-denda-alpa" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-sm font-mono text-red-600 focus:outline-none focus:border-blue-600 focus:ring-1 focus:ring-blue-600">
+                                <label class="block text-[11px] font-semibold text-slate-600 mb-1">Uang Transport / Hari</label>
+                                <input type="number" id="conf-uang-transport" placeholder="0" class="w-full px-2.5 py-2 bg-white border border-slate-300 rounded-lg text-xs font-mono focus:outline-none focus:border-blue-600">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-semibold text-slate-600 mb-1">Potongan BPJS (Tetap)</label>
+                                <input type="number" id="conf-bpjs" placeholder="0" class="w-full px-2.5 py-2 bg-white border border-slate-300 rounded-lg text-xs font-mono focus:outline-none focus:border-blue-600">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-semibold text-slate-600 mb-1">Denda Telat (/kali)</label>
+                                <input type="number" id="conf-denda-telat" placeholder="0" class="w-full px-2.5 py-2 bg-white border border-slate-300 rounded-lg text-xs font-mono text-red-600 focus:outline-none focus:border-blue-600">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-semibold text-slate-600 mb-1">Denda PSW (/kali)</label>
+                                <input type="number" id="conf-denda-psw" placeholder="0" class="w-full px-2.5 py-2 bg-white border border-slate-300 rounded-lg text-xs font-mono text-red-600 focus:outline-none focus:border-blue-600">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-semibold text-slate-600 mb-1">Denda Alpa (/hari)</label>
+                                <input type="number" id="conf-denda-alpa" placeholder="0" class="w-full px-2.5 py-2 bg-white border border-slate-300 rounded-lg text-xs font-mono text-red-600 focus:outline-none focus:border-blue-600">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-semibold text-slate-600 mb-1">Denda Lupa Pulang (/x)</label>
+                                <input type="number" id="conf-denda-lupa" placeholder="0" class="w-full px-2.5 py-2 bg-white border border-slate-300 rounded-lg text-xs font-mono text-red-600 focus:outline-none focus:border-blue-600">
                             </div>
                         </div>
                         <div>
                             <label class="block text-xs font-semibold text-slate-600 mb-1">Override Gaji per Jabatan (Format: Jabatan=Nominal)</label>
-                            <textarea id="conf-gaji-jabatan" rows="4" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-sm font-mono focus:outline-none focus:border-blue-600 focus:ring-1 focus:ring-blue-600"
-                                placeholder="Dokter=7000000&#10;Perawat=4500000"></textarea>
+                            <textarea id="conf-gaji-jabatan" rows="3" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs font-mono focus:outline-none focus:border-blue-600 focus:ring-1 focus:ring-blue-600"
+                                placeholder="Dokter=0&#10;Perawat=0"></textarea>
                         </div>
                     </div>
                 </div>
 
-                <!-- 03. Lokasi Geofencing (GPS) -->
+                <!-- 04. Jaspel Kapitasi Resmi (Permenkes 6/2022), PPh 21 & Format Cetak Slip -->
                 <div class="card-academic p-5 space-y-4">
                     <div class="flex flex-wrap items-center justify-between gap-3 pb-2.5 border-b border-slate-100">
                         <div class="flex items-center gap-2.5">
-                            <span class="settings-section-badge w-6 h-6 rounded-md bg-slate-800 text-white text-[10px] font-mono font-bold flex items-center justify-center shrink-0">03</span>
+                            <span class="settings-section-badge w-6 h-6 rounded-md bg-emerald-700 text-white text-[10px] font-mono font-bold flex items-center justify-center shrink-0">03</span>
+                            <div>
+                                <h4 class="font-bold text-slate-800 text-xs uppercase tracking-wider">Mesin Jaspel Kapitasi (Permenkes 6/2022), PPh Pasal 21 &amp; Gaya Cetak Slip</h4>
+                                <p class="text-[11px] text-slate-400">Sesuai regulasi JKN Permenkes No. 6/2022, PP No. 80/2010 Pasal 4 &amp; TER PP No. 58/2023 (PMK 168/2023)</p>
+                            </div>
+                        </div>
+                        <span class="text-[10px] font-mono font-bold px-2.5 py-1 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">Lengkapi Profil Ketenagaan / Gol / PTKP / TMT tiap pegawai di Menu Data Pegawai -&gt; Edit</span>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Total Dana Kapitasi JKN Bulan Ini (Bruto Rp)</label>
+                            <input type="number" id="conf-jaspel-pool" placeholder="Contoh: 50000000"
+                                class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-sm font-mono font-bold text-emerald-700 focus:outline-none focus:border-blue-600">
+                            <p class="text-[10px] text-slate-400 mt-1">Sistem mengalokasikan persentase Jaspel (min. 60%) dari total kapitasi ini</p>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Porsi Alokasi Jaspel (%)</label>
+                            <input type="number" id="conf-jaspel-persen" min="0" max="100" value="60"
+                                class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-sm font-mono font-bold focus:outline-none focus:border-blue-600">
+                            <p class="text-[10px] text-slate-400 mt-1">Default resmi Permenkes 6/2022: minimal <strong>60%</strong> Jaspel (max 40% operasional)</p>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Status Instansi &amp; Skema PPh 21 Default</label>
+                            <select id="conf-instansi-mode"
+                                class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs font-bold text-slate-800 focus:outline-none focus:border-blue-600">
+                                <option value="non_blud">Puskesmas Non-BLUD (PNS Final PP 80/2010: 0%/5%/15% | PPPK &amp; Non-PNS: TER)</option>
+                                <option value="blud">Puskesmas BLUD (Remunerasi Gabungan TER PP 58/2023 A/B/C)</option>
+                            </select>
+                            <p class="text-[10px] text-slate-400 mt-1">Bukan Pegawai / Dokter Mitra otomatis pakai Psl 17 x 50% DPP</p>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Rumus Variabel Kehadiran Jaspel</label>
+                            <select id="conf-jaspel-formula-mode"
+                                class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs font-bold text-slate-800 focus:outline-none focus:border-blue-600">
+                                <option value="pmk_additive">Penjumlahan Poin Murni (Permenkes 6/2022)</option>
+                                <option value="perbup_multiplier">Pengali % Kehadiran (Variasi Perbup Daerah)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Aturan Sakit &amp; Dinas Luar (Pasal 7 ayat 2)</label>
+                            <select id="conf-sakit-dl-mode"
+                                class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs font-bold text-slate-800 focus:outline-none focus:border-blue-600">
+                                <option value="pasal7_combined_max3">Ketat PMK 6/2022: Sakit + DL Maks 3 Hari/Bln Diakui Hadir</option>
+                                <option value="all_dl_sakit3">Semua DL Diakui Hadir Penuh + Sakit Maks 3 Hari/Bln</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Gaya Cetak &amp; Huruf Slip Gaji Default</label>
+                            <div class="grid grid-cols-2 gap-2">
+                                <select id="conf-slip-style" class="px-2.5 py-2 bg-white border border-slate-300 rounded-lg text-xs font-bold text-slate-800">
+                                    <option value="resmi_kop">Resmi KOP Puskesmas</option>
+                                    <option value="struk_korporat">Struk Korporat / Dot-Matrix</option>
+                                </select>
+                                <select id="conf-slip-font" class="px-2.5 py-2 bg-white border border-slate-300 rounded-lg text-xs font-bold text-slate-800">
+                                    <option value="serif_ledger">Font Resmi (Times+Mono)</option>
+                                    <option value="corporate_sans">Font Korporat (Inter+Mono)</option>
+                                    <option value="mono">Font Struk (Monospace)</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2 border-t border-slate-100 items-center">
+                        <label class="flex items-center gap-2 text-xs text-slate-700 font-semibold cursor-pointer">
+                            <input type="checkbox" id="conf-telat-cut-lupa" class="rounded border-slate-300 text-blue-600">
+                            <span>Gabung potongan lupa pulang ke akumulasi 7 jam (-1 poin)</span>
+                        </label>
+                        <div class="md:col-span-2 flex flex-wrap items-center gap-3">
+                            <label class="flex items-center gap-2 text-xs text-slate-700 font-semibold cursor-pointer">
+                                <input type="checkbox" id="conf-use-custom-pajak" class="rounded border-slate-300 text-blue-600">
+                                <span>Override PPh 21 Manual (Rp flat):</span>
+                            </label>
+                            <input type="number" id="conf-pajak" placeholder="Otomatis jika tidak dicentang"
+                                class="px-3 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-mono w-48 focus:outline-none focus:border-blue-600">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 04. Lokasi Geofencing (GPS) -->
+                <div class="card-academic p-5 space-y-4">
+                    <div class="flex flex-wrap items-center justify-between gap-3 pb-2.5 border-b border-slate-100">
+                        <div class="flex items-center gap-2.5">
+                            <span class="settings-section-badge w-6 h-6 rounded-md bg-slate-800 text-white text-[10px] font-mono font-bold flex items-center justify-center shrink-0">04</span>
                             <div>
                                 <h4 class="font-bold text-slate-800 text-xs uppercase tracking-wider">Geofencing Lokasi Kantor (GPS)</h4>
                                 <p class="text-[11px] text-slate-400">Koordinat titik pusat dan batas jarak radius presensi portal online</p>
@@ -2693,7 +3237,7 @@
         </div>
         </main>
 <!-- TOAST CONTAINER -->
-<div id="toast-container" class="fixed top-5 right-5 z-50 flex flex-col gap-3 print:hidden"></div>
+<div id="toast-container" class="fixed top-5 right-5 z-[9999] flex flex-col gap-3 print:hidden max-w-md"></div>
 
     <!-- LOGIN OVERLAY (Ditampilkan jika belum login) -->
     <div id="login-overlay" class="fixed inset-0 z-[100] bg-gradient-to-br from-emerald-900 via-slate-900 to-emerald-950 overflow-hidden flex items-center justify-center p-4">
@@ -2779,6 +3323,7 @@
                     <option value="IZIN">Izin</option>
                     <option value="CUTI">Cuti</option>
                     <option value="ALPA">Alpa</option>
+                    <option value="TIDAK_APEL_3X">Dihapus: Tidak Apel 3x</option>
                 </select>
             </div>
     
@@ -2797,11 +3342,43 @@
         </div>
     </div>
 
+    <!-- Modal Hapus Absensi (Pilih Alasan) -->
+    <div id="modal-hapus-absensi"
+        class="fixed inset-0 bg-black/50 backdrop-blur-sm hidden z-[1000000] flex items-center justify-center opacity-0 transition-opacity">
+        <div id="modal-hapus-absensi-content"
+            class="bg-white p-6 rounded-2xl w-[440px] shadow-[0_25px_60px_rgba(0,0,0,0.3)] transform scale-95 transition-transform">
+            <h3 class="font-bold mb-4 text-lg text-slate-800 border-b pb-2">Hapus Data Absensi</h3>
+            <input type="hidden" id="hapus-absensi-mode">
+            <input type="hidden" id="hapus-absensi-id">
+            <input type="hidden" id="hapus-absensi-idk">
+            <input type="hidden" id="hapus-absensi-tanggal">
+            <p id="hapus-absensi-info" class="text-sm text-slate-600 mb-4 leading-relaxed"></p>
+
+            <div class="mb-3">
+                <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Alasan Dihapus</label>
+                <select id="hapus-absensi-alasan" class="w-full border border-slate-300 p-2 rounded text-sm bg-white"></select>
+            </div>
+
+            <div class="mb-4">
+                <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Catatan Tambahan (Opsional)</label>
+                <textarea id="hapus-absensi-catatan" rows="2" maxlength="200" class="w-full border border-slate-300 p-2 rounded text-sm"
+                    placeholder="Contoh: tidak ikut apel tanggal 2, 5, dan 9"></textarea>
+            </div>
+
+            <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                <button onclick="closeHapusAbsensiModal()"
+                    class="px-4 py-2 text-slate-500 hover:bg-slate-100 rounded text-sm font-medium transition-colors">Batal</button>
+                <button onclick="confirmHapusAbsensi()"
+                    class="px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded text-sm font-bold shadow-md transition-colors">Hapus</button>
+            </div>
+        </div>
+    </div>
+
     <!-- Modal Detail Pegawai -->
     <div id="modal-employee"
-        class="fixed inset-0 bg-black/50 hidden z-50 flex items-center justify-center opacity-0 transition-opacity duration-300">
+        class="fixed inset-0 bg-slate-900/50 hidden z-50 flex items-stretch justify-end opacity-0 transition-opacity duration-300 is-drawer drawer-closed">
         <div id="modal-content"
-            class="bg-white rounded-2xl shadow-[0_25px_60px_rgba(0,0,0,0.3)] w-full max-w-md transform scale-95 transition-transform duration-300 overflow-hidden">
+            class="bg-white shadow-[0_25px_60px_rgba(0,0,0,0.3)] w-full max-w-[460px] transform transition-transform duration-300 overflow-y-auto">
             <div class="relative h-24 bg-gradient-to-r from-emerald-700 to-emerald-900">
                 <button onclick="closeModal()" class="absolute top-3 right-3 text-white/70 hover:text-white"><i
                         class="fa-solid fa-xmark text-xl"></i></button>
@@ -2823,6 +3400,7 @@
                 <div id="modal-stats-grid" class="grid grid-cols-4 gap-2 mt-4 text-center divide-x divide-gray-100">
                     <!-- JS Injected -->
                 </div>
+                <div id="modal-jaspel-preview" class="mt-4 text-left"></div>
                 <div id="modal-print-btn-container"></div>
                 </div>
                 </div>
@@ -2836,6 +3414,7 @@
         <input type="text" id="search-manual-emp" onkeyup="filterManualEmp()" placeholder="Cari Nama Pegawai..." class="w-full border p-2 rounded mb-2 text-sm bg-gray-50 focus:bg-white transition-colors">
         <select id="manual-emp-select" class="w-full border p-2 rounded mb-2 text-sm"></select>
         <select id="manual-type" class="w-full border p-2 rounded mb-2 text-sm">
+            <option value="JATAH_LIBUR_HADIR">Jatah Libur Mingguan (Tetap Dianggap Masuk)</option>
             <option value="HADIR_MANUAL">Hadir Manual</option>
             <option value="DL">Dinas Luar</option>
             <option value="IZIN">Izin</option>
@@ -2990,26 +3569,140 @@
     </div>
 
     <div id="modal-edit-employee"
-        class="fixed inset-0 bg-black/50 hidden z-50 flex items-center justify-center opacity-0 transition-opacity">
-        <div id="modal-edit-content" class="bg-white p-6 rounded-2xl w-[420px] shadow-[0_25px_60px_rgba(0,0,0,0.3)]">
-            <h3 class="font-bold mb-4">Edit Pegawai</h3><input type="hidden" id="edit-id"><input type="text"
-                id="edit-id-display" disabled class="w-full border p-2 rounded mb-2 bg-gray-100"><input type="text"
-                id="edit-nama" class="w-full border p-2 rounded mb-2" placeholder="Nama"><input type="text"
-                id="edit-jabatan" class="w-full border p-2 rounded mb-4" placeholder="Jabatan">
-            
-            <!-- [NEW] Input Nomor Urut -->
-            <label class="block text-xs font-bold text-gray-500 uppercase mb-1">Urutan Tampilan (1 = Paling Atas)</label>
-            <input type="number" id="edit-no-urut" class="w-full border p-2 rounded mb-4" placeholder="Contoh: 1">
+        class="fixed inset-0 bg-black/50 hidden z-50 flex items-center justify-center opacity-0 transition-opacity p-3">
+        <div id="modal-edit-content" class="bg-white p-6 rounded-2xl w-full max-w-2xl max-h-[92vh] overflow-y-auto shadow-[0_25px_60px_rgba(0,0,0,0.3)]">
+            <div class="flex items-center justify-between border-b border-slate-200 pb-3 mb-4">
+                <div>
+                    <h3 class="font-bold text-base text-slate-800">Edit Data Pegawai, Profil Jaspel &amp; PPh 21</h3>
+                    <p class="text-[11px] text-slate-500">Atribut resmi Permenkes No. 6 Tahun 2022 &amp; Kategori PTKP TER PP 58/2023</p>
+                </div>
+                <button type="button" onclick="closeEditModal()" class="text-slate-400 hover:text-slate-700 text-lg">&times;</button>
+            </div>
+
+            <input type="hidden" id="edit-id">
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
+                <div>
+                    <label class="block text-[11px] font-bold text-gray-500 uppercase mb-1">ID Pegawai</label>
+                    <input type="text" id="edit-id-display" disabled class="w-full border border-slate-200 p-2 rounded-lg bg-gray-100 text-xs font-mono">
+                </div>
+                <div>
+                    <label class="block text-[11px] font-bold text-gray-500 uppercase mb-1">NIP / NRK (Opsional)</label>
+                    <input type="text" id="edit-nip" class="w-full border border-slate-300 p-2 rounded-lg text-xs font-mono" placeholder="19xxxxxxxxxxxxxx">
+                </div>
+                <div>
+                    <label class="block text-[11px] font-bold text-gray-500 uppercase mb-1">Nama Lengkap &amp; Gelar</label>
+                    <input type="text" id="edit-nama" class="w-full border border-slate-300 p-2 rounded-lg text-xs font-bold" placeholder="Nama">
+                </div>
+                <div>
+                    <label class="block text-[11px] font-bold text-gray-500 uppercase mb-1">Jabatan</label>
+                    <input type="text" id="edit-jabatan" class="w-full border border-slate-300 p-2 rounded-lg text-xs" placeholder="Jabatan">
+                </div>
+                <div>
+                    <label class="block text-[11px] font-bold text-gray-500 uppercase mb-1">Urutan Tampilan (1 = Paling Atas)</label>
+                    <input type="number" id="edit-no-urut" class="w-full border border-slate-300 p-2 rounded-lg text-xs font-mono" placeholder="Contoh: 1">
+                </div>
+                <div>
+                    <label class="block text-[11px] font-bold text-gray-500 uppercase mb-1">TMT Mulai Kerja (Masa Kerja)</label>
+                    <input type="date" id="edit-tmt-kerja" class="w-full border border-slate-300 p-2 rounded-lg text-xs font-mono">
+                </div>
+            </div>
+
+            <!-- Profil Kepegawaian & PPh 21 -->
+            <div class="mb-4 p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+                <div class="text-[11px] font-extrabold uppercase tracking-wider text-blue-800"><i class="fa-solid fa-landmark mr-1.5"></i>Profil Pajak (PPh 21) &amp; Jaspel Permenkes 6/2022</div>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                        <label class="block text-[11px] font-semibold text-slate-600 mb-1">Status Kepegawaian</label>
+                        <select id="edit-status-kepegawaian" class="w-full border border-slate-300 p-2 rounded-lg text-xs bg-white font-semibold">
+                            <option value="PNS">PNS</option>
+                            <option value="PPPK">PPPK (P3K)</option>
+                            <option value="NON_PNS_TETAP">Non-PNS / Kontrak Bulanan</option>
+                            <option value="NON_PNS_HARIAN">Non-PNS Tidak Tetap / Harian</option>
+                            <option value="BUKAN_PEGAWAI">Bukan Pegawai / Dokter Mitra</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-semibold text-slate-600 mb-1">Golongan (Khusus PNS)</label>
+                        <select id="edit-golongan" class="w-full border border-slate-300 p-2 rounded-lg text-xs bg-white font-mono font-bold">
+                            <option value="I">Golongan I (0% Final)</option>
+                            <option value="II">Golongan II (0% Final)</option>
+                            <option value="III">Golongan III (5% Final)</option>
+                            <option value="IV">Golongan IV (15% Final)</option>
+                            <option value="-">Non-Golongan (-)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-semibold text-slate-600 mb-1">Status PTKP (TER PP 58/2023)</label>
+                        <select id="edit-ptkp" class="w-full border border-slate-300 p-2 rounded-lg text-xs bg-white font-mono font-bold">
+                            <option value="TK/0">TK/0 (Kat. A)</option>
+                            <option value="TK/1">TK/1 (Kat. A)</option>
+                            <option value="K/0">K/0 (Kat. A)</option>
+                            <option value="TK/2">TK/2 (Kat. B)</option>
+                            <option value="TK/3">TK/3 (Kat. B)</option>
+                            <option value="K/1">K/1 (Kat. B)</option>
+                            <option value="K/2">K/2 (Kat. B)</option>
+                            <option value="K/3">K/3 (Kat. C)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-[11px] font-semibold text-slate-600 mb-1">Jenis Ketenagaan (PMK 6/2022)</label>
+                        <select id="edit-jenis-ketenagaan" class="w-full border border-slate-300 p-2 rounded-lg text-xs bg-white font-semibold">
+                            <option value="">Otomatis deteksi dari Jabatan</option>
+                            <option value="medis">Tenaga Medis: Dokter / Drg (150 Poin)</option>
+                            <option value="internsip">Dokter / Drg Internsip (75 Poin)</option>
+                            <option value="apoteker_ners_bidan">Apoteker / Profesi Ners / Profesi Bidan (100 Poin)</option>
+                            <option value="nakes_s1_d4">Nakes min. S1 / D4 (80 Poin)</option>
+                            <option value="nakes_d3">Nakes D3 (60 Poin)</option>
+                            <option value="asisten_nakes">Asisten Tenaga Kesehatan (50 Poin)</option>
+                            <option value="nonkes_s1_d4">Non-Kesehatan min. S1 / D4 (60 Poin)</option>
+                            <option value="nonkes_d3">Non-Kesehatan D3 (50 Poin)</option>
+                            <option value="nonkes_lt_d3">Non-Kesehatan &lt; D3 (25 Poin)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-semibold text-slate-600 mb-1">Rangkap Jabatan Administrasi</label>
+                        <select id="edit-tugas-admin" class="w-full border border-slate-300 p-2 rounded-lg text-xs bg-white font-semibold">
+                            <option value="">Otomatis deteksi dari Jabatan (KUPTD/Bendahara/KTU)</option>
+                            <option value="explicit_none">Tidak Ada Tugas Admin (Paksa 0 Poin)</option>
+                            <option value="kepala_fktp">Kepala FKTP / Puskesmas (+100 Poin)</option>
+                            <option value="bendahara_ktu">Bendahara Kapitasi JKN / Kepala TU / PJ Keuangan (+50 Poin)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
+                    <div>
+                        <label class="block text-[11px] font-semibold text-slate-600 mb-1">Jml Program PJ (@ +10)</label>
+                        <input type="number" id="edit-jml-program" min="0" value="0" class="w-full border border-slate-300 p-2 rounded-lg text-xs font-mono bg-white">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-semibold text-slate-600 mb-1">Gaji Pokok Khusus (Rp)</label>
+                        <input type="number" id="edit-gaji-custom" placeholder="Ikut default" class="w-full border border-slate-300 p-2 rounded-lg text-xs font-mono bg-white">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-semibold text-slate-600 mb-1">Tunjangan Khusus (Rp)</label>
+                        <input type="number" id="edit-tunjangan-custom" placeholder="Ikut default" class="w-full border border-slate-300 p-2 rounded-lg text-xs font-mono bg-white">
+                    </div>
+                    <label class="flex items-center gap-2 text-[11px] font-bold text-slate-700 pb-2 cursor-pointer">
+                        <input type="checkbox" id="edit-penugasan-khusus" class="rounded border-slate-300 text-emerald-600">
+                        <span>Nusantara Sehat / Penugasan Khusus (50%)</span>
+                    </label>
+                </div>
+            </div>
             
             <!-- [NEW] Upload Foto Manual -->
-            <div class="mb-4 bg-blue-50 p-3 rounded border border-blue-100">
+            <div class="mb-4 bg-blue-50 p-3 rounded-lg border border-blue-100">
                 <label class="block text-xs font-bold text-blue-800 uppercase mb-1">Ganti Foto Profil (Opsional)</label>
                 <input type="file" id="edit-foto-input" accept="image/*" class="block w-full text-sm text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-white file:text-blue-700 hover:file:bg-blue-50 cursor-pointer"/>
                 <p class="text-[10px] text-blue-400 mt-1">*Hanya mengganti tampilan foto, tidak mengubah data scan wajah.</p>
             </div>
 
             <!-- [NEW] Tombol Reset Biometrik -->
-            <div class="mb-4 pt-4 border-t border-gray-100">
+            <div class="mb-4 pt-3 border-t border-gray-100">
                 <label class="block text-xs font-bold text-gray-500 uppercase mb-2">Data Biometrik</label>
                 <button onclick="resetBiometricData()"
                     class="w-full flex items-center justify-center gap-2 bg-red-50 text-red-600 border border-red-200 hover:bg-red-100 p-2 rounded text-sm font-bold transition-colors">
@@ -3182,12 +3875,43 @@
         </div>
     </div>
 
+    <!-- Corporate Banking Confirmation Modal -->
+    <div id="modal-banking-confirm" class="fixed inset-0 bg-slate-900/55 backdrop-blur-xs hidden z-[80] flex items-center justify-center p-4 opacity-0 transition-opacity duration-200">
+        <div id="modal-banking-confirm-card" class="bg-white rounded-xl border border-slate-200 shadow-2xl w-full max-w-md overflow-hidden transform scale-95 transition-transform duration-200">
+            <div class="px-5 py-3.5 bg-slate-900 text-white flex items-center justify-between border-b border-amber-400/40">
+                <div class="flex items-center gap-2.5">
+                    <span id="confirm-icon-wrap" class="w-8 h-8 rounded-lg bg-amber-500/20 text-amber-300 border border-amber-400/30 flex items-center justify-center text-sm">
+                        <i id="confirm-icon" class="fa-solid fa-triangle-exclamation"></i>
+                    </span>
+                    <div>
+                        <h3 id="confirm-title" class="text-sm font-bold tracking-tight text-white">Konfirmasi Tindakan</h3>
+                        <p class="text-[10px] text-slate-300 uppercase tracking-wider">Verifikasi Sistem Keuangan</p>
+                    </div>
+                </div>
+                <button type="button" id="confirm-btn-x" class="text-slate-400 hover:text-white transition-colors p-1">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div class="p-5">
+                <p id="confirm-message" class="text-xs sm:text-sm text-slate-700 leading-relaxed"></p>
+            </div>
+            <div class="px-5 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-end gap-2.5">
+                <button type="button" id="confirm-btn-cancel" class="px-4 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-xs font-bold transition-colors">
+                    Batal
+                </button>
+                <button type="button" id="confirm-btn-ok" class="px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow-sm transition-colors">
+                    Ya, Lanjutkan
+                </button>
+            </div>
+        </div>
+    </div>
+
     <!-- Load Logic -->
+    <script src="jaspel_tax_engine.js?v=1.2"></script>
         <script src="catatan_kehadiran.js?v=1.0"></script>
-    <script src="jadwal_libur.js?v=1.1"></script>
-    <script src="koreksi_scan.js?v=1.0"></script>
-    <script src="dashboard.js?v=3.3"></script>
-    <script src="enterprise_features.js?v=1.6"></script>
+    <script src="jadwal_libur.js?v=1.2"></script>
+    <script src="dashboard.js?v=3.8"></script>
+    <script src="enterprise_features.js?v=2.2"></script>
     <script src="environment_manager.js?v=1.5"></script>
     <script src="pwa.js?v=2.0"></script>
     <script src="instansi_config.js"></script>
