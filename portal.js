@@ -1909,10 +1909,15 @@ async function loadDailyMetricsTable(idKaryawan, targetPeriode = null) {
                     const lowerKet = rawKet.toLowerCase();
                     let ketDisplay = '';
                     if (rawKet && !lowerKet.includes('otomatis') && !lowerKet.includes('tanpa absen pulang') && !lowerKet.includes('alpa tanpa keterangan')) {
-                        if (lowerKet.includes('jatah libur') || lowerKet.includes('jadwal libur') || lowerKet.includes('libur mingguan')) {
-                            ketDisplay = 'Libur Mingguan';
-                        } else {
-                            ketDisplay = rawKet;
+                        // Hapus info PSW dari keterangan karena sudah ada di kolom P
+                        let cleanKet = rawKet.replace(/\s*\[PSW: \d+ menit\]/g, '').trim();
+                        if (cleanKet) {
+                            const lowerClean = cleanKet.toLowerCase();
+                            if (lowerClean.includes('jatah libur') || lowerClean.includes('jadwal libur') || lowerClean.includes('libur mingguan')) {
+                                ketDisplay = 'Libur Mingguan';
+                            } else {
+                                ketDisplay = cleanKet;
+                            }
                         }
                     }
                     const ketHTML = ketDisplay
