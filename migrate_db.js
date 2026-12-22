@@ -112,9 +112,13 @@ async function migrate() {
                 k.nama,
                 k.jabatan,
                 m.periode,
-                COUNT(a.jam_masuk) AS total_masuk,
+                COALESCE(wd.total_hari_kerja, 0) AS total_hari_kerja,
+                COALESCE(SUM(CASE WHEN a.tanggal <= CURDATE() AND a.jam_masuk IS NOT NULL AND a.jam_masuk != '-' AND a.status NOT IN ('IZIN', 'SAKIT', 'CUTI', 'DL', 'DINAS_LUAR', 'LIBUR') THEN 1 ELSE 0 END), 0) AS total_masuk,
                 SUM(CASE WHEN a.status IN ('DL', 'DINAS_LUAR') THEN 1 ELSE 0 END) AS total_dl,
-                GREATEST(0, (SELECT COUNT(DISTINCT tanggal) FROM absensi WHERE DATE_FORMAT(tanggal, '%Y-%m') = m.periode AND (k.tanggal_registrasi IS NULL OR tanggal >= DATE(k.tanggal_registrasi))) - COUNT(a.jam_masuk) - SUM(CASE WHEN a.status IN ('IZIN', 'SAKIT', 'CUTI', 'LIBUR') THEN 1 ELSE 0 END)) AS alpa,
+                SUM(CASE WHEN a.status = 'SAKIT' THEN 1 ELSE 0 END) AS total_sakit,
+                SUM(CASE WHEN a.status = 'IZIN' THEN 1 ELSE 0 END) AS total_izin,
+                SUM(CASE WHEN a.status = 'CUTI' THEN 1 ELSE 0 END) AS total_cuti,
+                GREATEST(0, COALESCE(wd.total_hari_kerja, 0) - COALESCE(SUM(CASE WHEN a.tanggal <= CURDATE() AND DAYOFWEEK(a.tanggal) != 1 AND (k.tanggal_registrasi IS NULL OR a.tanggal >= DATE(k.tanggal_registrasi)) AND ((a.jam_masuk IS NOT NULL AND a.jam_masuk != '-') OR a.status IN ('HADIR', 'HADIR_MANUAL', 'IZIN', 'SAKIT', 'CUTI', 'LIBUR', 'DL', 'DINAS_LUAR')) THEN 1 ELSE 0 END), 0)) AS alpa,
                 SUM(CASE WHEN a.telat_menit > 0 THEN 1 ELSE 0 END) AS telat_kali,
                 COALESCE(SUM(a.telat_menit), 0) AS telat_menit,
                 SUM(CASE WHEN a.psw_menit > 0 THEN 1 ELSE 0 END) AS psw_kali,
@@ -132,12 +136,19 @@ async function migrate() {
                 )) AS total_jam_kerja
             FROM karyawan k
             CROSS JOIN (
-                SELECT DATE_FORMAT(tanggal, '%Y-%m') AS periode, COUNT(DISTINCT tanggal) AS total_hari_kerja
+                SELECT DISTINCT DATE_FORMAT(tanggal, '%Y-%m') AS periode
                 FROM absensi
-                GROUP BY DATE_FORMAT(tanggal, '%Y-%m')
             ) m
+            LEFT JOIN (
+                SELECT k_day.id_karyawan, DATE_FORMAT(a_day.tanggal, '%Y-%m') AS periode,
+                    COUNT(DISTINCT a_day.tanggal) AS total_hari_kerja
+                FROM karyawan k_day
+                JOIN absensi a_day ON (k_day.tanggal_registrasi IS NULL OR a_day.tanggal >= DATE(k_day.tanggal_registrasi))
+                WHERE a_day.tanggal <= CURDATE() AND DAYOFWEEK(a_day.tanggal) != 1
+                GROUP BY k_day.id_karyawan, DATE_FORMAT(a_day.tanggal, '%Y-%m')
+            ) wd ON wd.id_karyawan = k.id_karyawan AND wd.periode = m.periode
             LEFT JOIN absensi a ON k.id_karyawan = a.id_karyawan AND DATE_FORMAT(a.tanggal, '%Y-%m') = m.periode
-            GROUP BY k.id_karyawan, k.nama, k.jabatan, m.periode, m.total_hari_kerja;
+            GROUP BY k.id_karyawan, k.nama, k.jabatan, m.periode, wd.total_hari_kerja;
         `;
         await cloudDb.query(viewRekapBulanan);
 
