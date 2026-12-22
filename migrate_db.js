@@ -1,9 +1,10 @@
+require('dotenv').config();
 const mysql = require('mysql2/promise');
 const fs = require('fs');
 const path = require('path');
 
 async function migrate() {
-    console.log("=== MEMULAI MIGRASI DATABASE (XAMPP -> AIVEN) ===");
+    console.log("=== MEMULAI MIGRASI DATABASE (XAMPP -> TiDB Cloud) ===");
 
     // 1. Koneksi ke Lokal (XAMPP)
     const localDb = await mysql.createConnection({
@@ -16,31 +17,41 @@ async function migrate() {
     });
     console.log("✅ Terhubung ke Database Lokal (XAMPP)");
 
-    // 2. Koneksi ke Aiven
-    const aivenDb = await mysql.createConnection({
-        host: 'mysql-25c30b1e-portal-absen.d.aivencloud.com',
-        port: 15196,
-        user: 'avnadmin',
-        password: 'AVNS_Rwsb8USmPTv2lzku1R6',
-        database: 'defaultdb',
-        ssl: { rejectUnauthorized: false },
+    // 2. Koneksi ke TiDB Cloud
+    const requiredCloudEnv = ['CLOUD_DB_HOST', 'CLOUD_DB_USER', 'CLOUD_DB_PASS', 'CLOUD_DB_NAME'];
+    const missingCloudEnv = requiredCloudEnv.filter(key => !process.env[key]);
+    if (missingCloudEnv.length) {
+        throw new Error(`Konfigurasi TiDB belum lengkap: ${missingCloudEnv.join(', ')}`);
+    }
+
+    const cloudHost = process.env.CLOUD_DB_HOST;
+    const isTiDB = cloudHost.includes('tidbcloud');
+    const cloudDb = await mysql.createConnection({
+        host: cloudHost,
+        port: Number(process.env.CLOUD_DB_PORT || (isTiDB ? 4000 : 3306)),
+        user: process.env.CLOUD_DB_USER,
+        password: process.env.CLOUD_DB_PASS,
+        database: process.env.CLOUD_DB_NAME,
+        ssl: isTiDB
+            ? { minVersion: 'TLSv1.2', rejectUnauthorized: true }
+            : { rejectUnauthorized: false },
         dateStrings: true,
         timezone: '+07:00'
     });
-    console.log("✅ Terhubung ke Database Aiven (Cloud)");
+    console.log("✅ Terhubung ke Database TiDB Cloud");
 
     try {
-        console.log("Membangun struktur tabel di Aiven...");
+        console.log("Membangun struktur tabel di TiDB Cloud...");
         
-        // Buat tabel satu per satu di Aiven (sesuai struktur skema_final)
-        await aivenDb.query(`DROP VIEW IF EXISTS view_absensi_harian;`);
-        await aivenDb.query(`DROP VIEW IF EXISTS view_rekap_bulanan;`);
-        await aivenDb.query(`DROP TABLE IF EXISTS req_ubah_password;`);
-        await aivenDb.query(`DROP TABLE IF EXISTS akun_pegawai;`);
-        await aivenDb.query(`DROP TABLE IF EXISTS absensi;`);
-        await aivenDb.query(`DROP TABLE IF EXISTS karyawan;`);
+        // Buat tabel satu per satu di TiDB Cloud (sesuai struktur skema_final)
+        await cloudDb.query(`DROP VIEW IF EXISTS view_absensi_harian;`);
+        await cloudDb.query(`DROP VIEW IF EXISTS view_rekap_bulanan;`);
+        await cloudDb.query(`DROP TABLE IF EXISTS req_ubah_password;`);
+        await cloudDb.query(`DROP TABLE IF EXISTS akun_pegawai;`);
+        await cloudDb.query(`DROP TABLE IF EXISTS absensi;`);
+        await cloudDb.query(`DROP TABLE IF EXISTS karyawan;`);
 
-        await aivenDb.query(`
+        await cloudDb.query(`
             CREATE TABLE karyawan (
                 id_karyawan VARCHAR(50) NOT NULL PRIMARY KEY,
                 nama VARCHAR(100) NOT NULL,
@@ -50,9 +61,9 @@ async function migrate() {
                 tanggal_registrasi TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             );
         `);
-        console.log("✅ Tabel 'karyawan' terbuat di Aiven");
+        console.log("✅ Tabel 'karyawan' terbuat di TiDB Cloud");
 
-        await aivenDb.query(`
+        await cloudDb.query(`
             CREATE TABLE absensi (
                 id_absensi INT AUTO_INCREMENT PRIMARY KEY,
                 id_karyawan VARCHAR(50) NOT NULL,
@@ -67,9 +78,9 @@ async function migrate() {
                 FOREIGN KEY (id_karyawan) REFERENCES karyawan(id_karyawan) ON DELETE CASCADE
             );
         `);
-        console.log("✅ Tabel 'absensi' terbuat di Aiven");
+        console.log("✅ Tabel 'absensi' terbuat di TiDB Cloud");
 
-        await aivenDb.query(`
+        await cloudDb.query(`
             CREATE TABLE akun_pegawai (
                 id_akun INT AUTO_INCREMENT PRIMARY KEY,
                 id_karyawan VARCHAR(50) NOT NULL,
@@ -79,9 +90,9 @@ async function migrate() {
                 FOREIGN KEY (id_karyawan) REFERENCES karyawan(id_karyawan) ON DELETE CASCADE
             );
         `);
-        console.log("✅ Tabel 'akun_pegawai' terbuat di Aiven");
+        console.log("✅ Tabel 'akun_pegawai' terbuat di TiDB Cloud");
 
-        await aivenDb.query(`
+        await cloudDb.query(`
             CREATE TABLE req_ubah_password (
                 id_req INT AUTO_INCREMENT PRIMARY KEY,
                 id_karyawan VARCHAR(50) NOT NULL,
@@ -91,7 +102,7 @@ async function migrate() {
                 FOREIGN KEY (id_karyawan) REFERENCES karyawan(id_karyawan) ON DELETE CASCADE
             );
         `);
-        console.log("✅ Tabel 'req_ubah_password' terbuat di Aiven");
+        console.log("✅ Tabel 'req_ubah_password' terbuat di TiDB Cloud");
 
         // MEMBUAT VIEWS
         const viewRekapBulanan = `
@@ -128,7 +139,7 @@ async function migrate() {
             LEFT JOIN absensi a ON k.id_karyawan = a.id_karyawan AND DATE_FORMAT(a.tanggal, '%Y-%m') = m.periode
             GROUP BY k.id_karyawan, k.nama, k.jabatan, m.periode, m.total_hari_kerja;
         `;
-        await aivenDb.query(viewRekapBulanan);
+        await cloudDb.query(viewRekapBulanan);
 
         const viewAbsensiHarian = `
             CREATE OR REPLACE VIEW view_absensi_harian AS
@@ -148,14 +159,14 @@ async function migrate() {
             JOIN karyawan k ON a.id_karyawan = k.id_karyawan
             ORDER BY a.tanggal DESC, a.jam_masuk DESC;
         `;
-        await aivenDb.query(viewAbsensiHarian);
-        console.log("✅ Views terbuat di Aiven");
+        await cloudDb.query(viewAbsensiHarian);
+        console.log("✅ Views terbuat di TiDB Cloud");
 
         // === TRANSFER DATA KARYAWAN ===
         console.log("Memulai transfer data karyawan...");
         const [karyawanList] = await localDb.query('SELECT * FROM karyawan');
         for (const k of karyawanList) {
-            await aivenDb.query(
+            await cloudDb.query(
                 'INSERT IGNORE INTO karyawan (id_karyawan, nama, jabatan, face_descriptor, foto, tanggal_registrasi) VALUES (?, ?, ?, ?, ?, ?)',
                 [k.id_karyawan, k.nama, k.jabatan, k.face_descriptor, k.foto, k.tanggal_registrasi]
             );
@@ -166,7 +177,7 @@ async function migrate() {
         console.log("Memulai transfer data absensi...");
         const [absensiList] = await localDb.query('SELECT * FROM absensi');
         for (const a of absensiList) {
-            await aivenDb.query(
+            await cloudDb.query(
                 'INSERT IGNORE INTO absensi (id_absensi, id_karyawan, tanggal, jam_masuk, jam_keluar, status, keterangan, telat_menit, psw_menit) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
                 [a.id_absensi, a.id_karyawan, a.tanggal, a.jam_masuk, a.jam_keluar, a.status, a.keterangan, a.telat_menit, a.psw_menit]
             );
@@ -179,7 +190,7 @@ async function migrate() {
         try {
             const [akunList] = await localDb.query('SELECT * FROM akun_pegawai');
             for (const ak of akunList) {
-                await aivenDb.query(
+                await cloudDb.query(
                     'INSERT IGNORE INTO akun_pegawai (id_akun, id_karyawan, username, password, created_at) VALUES (?, ?, ?, ?, ?)',
                     [ak.id_akun, ak.id_karyawan, ak.username, ak.password, ak.created_at]
                 );
@@ -194,7 +205,7 @@ async function migrate() {
         try {
             const [reqList] = await localDb.query('SELECT * FROM req_ubah_password');
             for (const req of reqList) {
-                await aivenDb.query(
+                await cloudDb.query(
                     'INSERT IGNORE INTO req_ubah_password (id_req, id_karyawan, password_baru, status, created_at) VALUES (?, ?, ?, ?, ?)',
                     [req.id_req, req.id_karyawan, req.password_baru, req.status, req.created_at]
                 );
@@ -204,13 +215,13 @@ async function migrate() {
             console.log("⚠️ Tabel req_ubah_password kosong atau tidak ada di lokal, di-skip.");
         }
 
-        console.log("🎉 SEMUA DATA BERHASIL DIMIGRASI KE AIVEN!");
+        console.log("🎉 SEMUA DATA BERHASIL DIMIGRASI KE TiDB Cloud!");
 
     } catch (err) {
         console.error("❌ Terjadi Error saat migrasi:", err);
     } finally {
         await localDb.end();
-        await aivenDb.end();
+        await cloudDb.end();
     }
 }
 

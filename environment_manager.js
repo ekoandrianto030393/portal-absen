@@ -142,7 +142,7 @@
 
         if (statDb) {
             const dbHost = originalEnvMap['DB_HOST'] || '127.0.0.1';
-            const cloudHost = originalEnvMap['CLOUD_DB_HOST'] ? 'Aiven Cloud' : 'Lokal';
+            const cloudHost = originalEnvMap['CLOUD_DB_HOST'] ? 'TiDB Cloud' : 'Lokal';
             statDb.textContent = `${dbHost} (${cloudHost})`;
         }
 

@@ -39,6 +39,20 @@ function hashPassword(password) {
 const app = express();
 app.set('trust proxy', 1); // [FIX] Render/Cloud: Baca IP asli dari X-Forwarded-For header
 const port = process.env.PORT || 3001;
+const isCloudDatabaseHost = host => /(?:aivencloud|tidbcloud)/i.test(String(host || ''));
+const getDatabaseSsl = host => {
+    const normalizedHost = String(host || '').toLowerCase();
+    if (normalizedHost.includes('tidbcloud')) {
+        return { minVersion: 'TLSv1.2', rejectUnauthorized: true };
+    }
+    if (normalizedHost.includes('aivencloud')) return { rejectUnauthorized: false };
+    return undefined;
+};
+const DB_HOST = process.env.DB_HOST || '127.0.0.1';
+const DB_PORT = Number(process.env.DB_PORT || (String(DB_HOST).toLowerCase().includes('tidbcloud') ? 4000 : 3306));
+const CLOUD_DB_PORT = Number(process.env.CLOUD_DB_PORT || (
+    String(process.env.CLOUD_DB_HOST || '').toLowerCase().includes('tidbcloud') ? 4000 : 3306
+));
 const JWT_SECRET = process.env.JWT_SECRET || '12345-secret-key'; // [SECURITY] JWT Secret dari .env (fallback aman agar Render tidak crash jika env belum di-set)
 
 // Middleware Verifikasi JWT
@@ -165,13 +179,13 @@ app.use((req, res, next) => {
 // Konfigurasi Database menggunakan POOL (Lebih stabil daripada createConnection)
 // Pool akan otomatis menyambung ulang jika koneksi putus (wait_timeout)
 const pool = mysql.createPool({
-    host: process.env.DB_HOST || '127.0.0.1',
-    port: process.env.DB_PORT || 3306,
+    host: DB_HOST,
+    port: DB_PORT,
     user: process.env.DB_USER || 'root',
     password: process.env.DB_PASS || '',
     database: process.env.DB_NAME || 'biometrik_absensi_wajah_db',
     timezone: '+07:00',
-    ssl: process.env.DB_HOST && process.env.DB_HOST.includes('aivencloud') ? { rejectUnauthorized: false } : undefined,
+    ssl: getDatabaseSsl(DB_HOST),
     waitForConnections: true,
     connectionLimit: 10,
     queueLimit: 0,
@@ -283,13 +297,13 @@ pool.getConnection((err, connection) => {
                 k.nama,
                 k.jabatan,
                 m.periode,
-                (SELECT COUNT(*) FROM (SELECT DISTINCT tanggal FROM absensi WHERE DATE_FORMAT(tanggal, '%Y-%m') = m.periode AND tanggal <= CURDATE() AND DAYOFWEEK(tanggal) != 1) wd WHERE k.tanggal_registrasi IS NULL OR wd.tanggal >= DATE(k.tanggal_registrasi)) AS total_hari_kerja,
+                (SELECT COUNT(DISTINCT hari_kerja.tanggal) FROM absensi hari_kerja WHERE DATE_FORMAT(hari_kerja.tanggal, '%Y-%m') = m.periode AND hari_kerja.tanggal <= CURDATE() AND DAYOFWEEK(hari_kerja.tanggal) != 1 AND (k.tanggal_registrasi IS NULL OR hari_kerja.tanggal >= DATE(k.tanggal_registrasi))) AS total_hari_kerja,
                 COALESCE(SUM(CASE WHEN a.tanggal <= CURDATE() AND a.jam_masuk IS NOT NULL AND a.jam_masuk != '-' AND a.status NOT IN ('IZIN', 'SAKIT', 'CUTI', 'DL', 'DINAS_LUAR', 'LIBUR') THEN 1 ELSE 0 END), 0) AS total_masuk,
                 SUM(CASE WHEN a.tanggal <= CURDATE() AND a.status IN ('DL', 'DINAS_LUAR') THEN 1 ELSE 0 END) AS total_dl,
                 SUM(CASE WHEN a.tanggal <= CURDATE() AND a.status = 'SAKIT' THEN 1 ELSE 0 END) AS total_sakit,
                 SUM(CASE WHEN a.tanggal <= CURDATE() AND a.status = 'IZIN' THEN 1 ELSE 0 END) AS total_izin,
                 SUM(CASE WHEN a.tanggal <= CURDATE() AND a.status = 'CUTI' THEN 1 ELSE 0 END) AS total_cuti,
-                GREATEST(0, (SELECT COUNT(*) FROM (SELECT DISTINCT tanggal FROM absensi WHERE DATE_FORMAT(tanggal, '%Y-%m') = m.periode AND tanggal <= CURDATE() AND DAYOFWEEK(tanggal) != 1) wd2 WHERE k.tanggal_registrasi IS NULL OR wd2.tanggal >= DATE(k.tanggal_registrasi)) - COALESCE(SUM(CASE WHEN a.tanggal <= CURDATE() AND DAYOFWEEK(a.tanggal) != 1 AND (k.tanggal_registrasi IS NULL OR a.tanggal >= DATE(k.tanggal_registrasi)) AND ((a.jam_masuk IS NOT NULL AND a.jam_masuk != '-') OR a.status IN ('HADIR', 'HADIR_MANUAL', 'IZIN', 'SAKIT', 'CUTI', 'LIBUR', 'DL', 'DINAS_LUAR')) THEN 1 ELSE 0 END), 0)) AS alpa, -- [SYNC] Logika Alpa: Total Hari Aktif (<= CURDATE, Non-Minggu) - Hari Terisi Valid
+                GREATEST(0, (SELECT COUNT(DISTINCT hari_kerja.tanggal) FROM absensi hari_kerja WHERE DATE_FORMAT(hari_kerja.tanggal, '%Y-%m') = m.periode AND hari_kerja.tanggal <= CURDATE() AND DAYOFWEEK(hari_kerja.tanggal) != 1 AND (k.tanggal_registrasi IS NULL OR hari_kerja.tanggal >= DATE(k.tanggal_registrasi))) - COALESCE(SUM(CASE WHEN a.tanggal <= CURDATE() AND DAYOFWEEK(a.tanggal) != 1 AND (k.tanggal_registrasi IS NULL OR a.tanggal >= DATE(k.tanggal_registrasi)) AND ((a.jam_masuk IS NOT NULL AND a.jam_masuk != '-') OR a.status IN ('HADIR', 'HADIR_MANUAL', 'IZIN', 'SAKIT', 'CUTI', 'LIBUR', 'DL', 'DINAS_LUAR')) THEN 1 ELSE 0 END), 0)) AS alpa, -- [SYNC] Logika Alpa: Total Hari Aktif (<= CURDATE, Non-Minggu) - Hari Terisi Valid
                 SUM(CASE WHEN a.telat_menit > 0 THEN 1 ELSE 0 END) AS telat_kali,
                 
                 COALESCE(SUM(a.telat_menit), 0) AS telat_menit,
@@ -1081,16 +1095,16 @@ app.delete('/api/pegawai/akun/:id_karyawan', authenticateToken, (req, res) => {
         if (err) return res.status(500).json({ success: false, message: 'Terjadi kesalahan server.' });
         if (results.affectedRows === 0) return res.status(404).json({ success: false, message: 'Akun tidak ditemukan.' });
         cache.del("api_karyawan_descriptors");
-        if (process.env.CLOUD_DB_HOST && !(process.env.DB_HOST || '').includes('aivencloud')) {
+        if (process.env.CLOUD_DB_HOST && !isCloudDatabaseHost(process.env.DB_HOST)) {
             try {
                 const mysqlPromise = require('mysql2/promise');
                 const cloudDb = await mysqlPromise.createConnection({
                     host: process.env.CLOUD_DB_HOST,
-                    port: process.env.CLOUD_DB_PORT,
+                    port: CLOUD_DB_PORT,
                     user: process.env.CLOUD_DB_USER,
                     password: process.env.CLOUD_DB_PASS,
                     database: process.env.CLOUD_DB_NAME,
-                    ssl: { rejectUnauthorized: false }
+                    ssl: getDatabaseSsl(process.env.CLOUD_DB_HOST)
                 });
                 await cloudDb.query('DELETE FROM akun_pegawai WHERE LOWER(TRIM(id_karyawan)) = LOWER(TRIM(?))', [id]);
                 await cloudDb.end();
@@ -1205,16 +1219,16 @@ app.delete('/api/karyawan/:id', authenticateToken, (req, res) => {
         
         cache.del("api_karyawan_descriptors"); // [NEW] Invalidate cache
 
-        if (process.env.CLOUD_DB_HOST && !(process.env.DB_HOST || '').includes('aivencloud')) {
+        if (process.env.CLOUD_DB_HOST && !isCloudDatabaseHost(process.env.DB_HOST)) {
             try {
                 const mysqlPromise = require('mysql2/promise');
                 const cloudDb = await mysqlPromise.createConnection({
                     host: process.env.CLOUD_DB_HOST,
-                    port: process.env.CLOUD_DB_PORT,
+                    port: CLOUD_DB_PORT,
                     user: process.env.CLOUD_DB_USER,
                     password: process.env.CLOUD_DB_PASS,
                     database: process.env.CLOUD_DB_NAME,
-                    ssl: { rejectUnauthorized: false }
+                    ssl: getDatabaseSsl(process.env.CLOUD_DB_HOST)
                 });
                 await cloudDb.query('DELETE FROM karyawan WHERE id_karyawan = ?', [id]);
                 await cloudDb.end();
@@ -1260,16 +1274,16 @@ function isAksesScanAllowedToday(aksesRow, todayStr, dayName) {
 }
 
 async function replicateAksesScanToCloud(row) {
-    if (!process.env.CLOUD_DB_HOST || (process.env.DB_HOST || '').includes('aivencloud')) return;
+    if (!process.env.CLOUD_DB_HOST || isCloudDatabaseHost(process.env.DB_HOST)) return;
     try {
         const mysqlPromise = require('mysql2/promise');
         const cloudDb = await mysqlPromise.createConnection({
             host: process.env.CLOUD_DB_HOST,
-            port: process.env.CLOUD_DB_PORT,
+            port: CLOUD_DB_PORT,
             user: process.env.CLOUD_DB_USER,
             password: process.env.CLOUD_DB_PASS,
             database: process.env.CLOUD_DB_NAME,
-            ssl: { rejectUnauthorized: false },
+            ssl: getDatabaseSsl(process.env.CLOUD_DB_HOST),
             dateStrings: true,
             timezone: '+07:00'
         });
@@ -1309,16 +1323,16 @@ async function replicateAksesScanToCloud(row) {
 }
 
 async function replicateAbsensiRowToCloud(id_karyawan, tanggal, jam_masuk, jam_keluar, status, keterangan, telat_menit, psw_menit) {
-    if (!process.env.CLOUD_DB_HOST || (process.env.DB_HOST || '').includes('aivencloud')) return;
+    if (!process.env.CLOUD_DB_HOST || isCloudDatabaseHost(process.env.DB_HOST)) return;
     try {
         const mysqlPromise = require('mysql2/promise');
         const cloudDb = await mysqlPromise.createConnection({
             host: process.env.CLOUD_DB_HOST,
-            port: process.env.CLOUD_DB_PORT,
+            port: CLOUD_DB_PORT,
             user: process.env.CLOUD_DB_USER,
             password: process.env.CLOUD_DB_PASS,
             database: process.env.CLOUD_DB_NAME,
-            ssl: { rejectUnauthorized: false },
+            ssl: getDatabaseSsl(process.env.CLOUD_DB_HOST),
             dateStrings: true,
             timezone: '+07:00'
         });
@@ -2031,16 +2045,16 @@ app.delete('/api/absensi/:id', (req, res) => {
             if (row) recordAbsensiTombstone(pool, row.id_karyawan, row.tanggal_str);
 
             // [FIX] Sinkronkan penghapusan data absensi ke Cloud (Aiven)
-            if (row && process.env.CLOUD_DB_HOST && !(process.env.DB_HOST || '').includes('aivencloud')) {
+            if (row && process.env.CLOUD_DB_HOST && !isCloudDatabaseHost(process.env.DB_HOST)) {
                 try {
                     const mysqlPromise = require('mysql2/promise');
                     const cloudDb = await mysqlPromise.createConnection({
                         host: process.env.CLOUD_DB_HOST,
-                        port: process.env.CLOUD_DB_PORT,
+                        port: CLOUD_DB_PORT,
                         user: process.env.CLOUD_DB_USER,
                         password: process.env.CLOUD_DB_PASS,
                         database: process.env.CLOUD_DB_NAME,
-                        ssl: { rejectUnauthorized: false }
+                        ssl: getDatabaseSsl(process.env.CLOUD_DB_HOST)
                     });
                     await cloudDb.query('DELETE FROM absensi WHERE id_karyawan = ? AND tanggal = ?', [row.id_karyawan, row.tanggal]);
                     await cloudDb.query('CREATE TABLE IF NOT EXISTS absensi_deleted (id_karyawan VARCHAR(50) NOT NULL, tanggal DATE NOT NULL, deleted_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (id_karyawan, tanggal)) ENGINE=InnoDB');
@@ -2153,11 +2167,11 @@ async function pushToAiven(id_absensi) {
         });
         const cloudDb = await mysqlPromise.createConnection({
             host: process.env.CLOUD_DB_HOST,
-            port: process.env.CLOUD_DB_PORT,
+            port: CLOUD_DB_PORT,
             user: process.env.CLOUD_DB_USER,
             password: process.env.CLOUD_DB_PASS,
             database: process.env.CLOUD_DB_NAME,
-            ssl: { rejectUnauthorized: false },
+            ssl: getDatabaseSsl(process.env.CLOUD_DB_HOST),
             dateStrings: true, timezone: '+07:00'
         });
         const [absensiList] = await localDb.query("SELECT *, UNIX_TIMESTAMP(updated_at) AS ts_unix, DATE_FORMAT(tanggal, '%Y-%m-%d') AS tanggal_str FROM absensi WHERE id_absensi = ?", [id_absensi]);
@@ -2830,11 +2844,11 @@ app.put('/api/pegawai/reset_password/:id', authenticateToken, (req, res) => {
                     const mysqlPromise = require('mysql2/promise');
                     const cloudDb = await mysqlPromise.createConnection({
                         host: process.env.CLOUD_DB_HOST,
-                        port: process.env.CLOUD_DB_PORT,
+                        port: CLOUD_DB_PORT,
                         user: process.env.CLOUD_DB_USER,
                         password: process.env.CLOUD_DB_PASS,
                         database: process.env.CLOUD_DB_NAME,
-                        ssl: { rejectUnauthorized: false }
+                        ssl: getDatabaseSsl(process.env.CLOUD_DB_HOST)
                     });
                     await cloudDb.query('UPDATE akun_pegawai SET password = ? WHERE LOWER(TRIM(id_karyawan)) = LOWER(TRIM(?))', [hashedPassword, id_karyawan]);
                     await cloudDb.end();
@@ -2947,7 +2961,7 @@ app.post('/api/admin/lupa-password/approve/:id_req', authenticateToken, async (r
         // ====================================================================
         try {
             const mysqlPromise = require('mysql2/promise');
-            const isPoolCloud = (process.env.DB_HOST || '').includes('aivencloud');
+            const isPoolCloud = isCloudDatabaseHost(process.env.DB_HOST);
             let otherDbConfig;
             
             if (isPoolCloud) {
@@ -2956,11 +2970,11 @@ app.post('/api/admin/lupa-password/approve/:id_req', authenticateToken, async (r
                 if (process.env.CLOUD_DB_HOST) {
                     otherDbConfig = {
                         host: process.env.CLOUD_DB_HOST,
-                        port: process.env.CLOUD_DB_PORT,
+                        port: CLOUD_DB_PORT,
                         user: process.env.CLOUD_DB_USER,
                         password: process.env.CLOUD_DB_PASS,
                         database: process.env.CLOUD_DB_NAME,
-                        ssl: { rejectUnauthorized: false },
+                        ssl: getDatabaseSsl(process.env.CLOUD_DB_HOST),
                         dateStrings: true,
                         timezone: '+07:00'
                     };
@@ -3078,7 +3092,7 @@ async function ensureLocalJadwalLiburReady() {
 
 function getLocalCloudSyncConfig() {
     const dbHost = String(process.env.DB_HOST || '').toLowerCase();
-    const runningInCloud = dbHost.includes('aivencloud') || dbHost.includes('tidbcloud');
+    const runningInCloud = isCloudDatabaseHost(dbHost);
     if (runningInCloud || !process.env.CLOUD_DB_HOST) return null;
     const cloudHost = String(process.env.CLOUD_DB_HOST || '');
     const cloudSsl = cloudHost.includes('tidbcloud')
@@ -3086,9 +3100,9 @@ function getLocalCloudSyncConfig() {
         : { rejectUnauthorized: false };
     return {
         host: process.env.CLOUD_DB_HOST,
-        port: Number(process.env.CLOUD_DB_PORT || 3306),
+        port: CLOUD_DB_PORT,
         user: process.env.CLOUD_DB_USER,
-        password: process.env.CLOUD_DB_PASSWORD,
+        password: process.env.CLOUD_DB_PASS,
         database: process.env.CLOUD_DB_NAME,
         ssl: cloudSsl,
         connectTimeout: 4500,
@@ -4444,11 +4458,11 @@ const ENV_DICTIONARY = {
     'DB_PASS': { label: 'Password Database Lokal', category: 'Database Lokal', type: 'password', isSecret: true, desc: 'Password MySQL lokal (kosongkan jika tanpa password)' },
     'DB_NAME': { label: 'Nama Database Lokal', category: 'Database Lokal', type: 'text', desc: 'Nama database MySQL lokal sistem absensi' },
 
-    'CLOUD_DB_HOST': { label: 'Host Cloud Database (Aiven)', category: 'Database Cloud', type: 'text', desc: 'Host database cloud Aiven untuk sinkronisasi portal online' },
-    'CLOUD_DB_PORT': { label: 'Port Cloud Database (Aiven)', category: 'Database Cloud', type: 'number', desc: 'Port koneksi database cloud Aiven' },
-    'CLOUD_DB_USER': { label: 'User Cloud Database (Aiven)', category: 'Database Cloud', type: 'text', desc: 'Username admin database cloud Aiven' },
-    'CLOUD_DB_PASS': { label: 'Password Cloud Database (Aiven)', category: 'Database Cloud', type: 'password', isSecret: true, desc: 'Password akses database cloud Aiven' },
-    'CLOUD_DB_NAME': { label: 'Nama Cloud Database (Aiven)', category: 'Database Cloud', type: 'text', desc: 'Nama database default di cloud Aiven' },
+    'CLOUD_DB_HOST': { label: 'Host Cloud Database (TiDB)', category: 'Database Cloud', type: 'text', desc: 'Host TiDB Cloud untuk sinkronisasi data' },
+    'CLOUD_DB_PORT': { label: 'Port Cloud Database (TiDB)', category: 'Database Cloud', type: 'number', desc: 'Port TiDB Cloud (umumnya 4000)' },
+    'CLOUD_DB_USER': { label: 'User Cloud Database (TiDB)', category: 'Database Cloud', type: 'text', desc: 'Username koneksi TiDB Cloud' },
+    'CLOUD_DB_PASS': { label: 'Password Cloud Database (TiDB)', category: 'Database Cloud', type: 'password', isSecret: true, desc: 'Password koneksi TiDB Cloud' },
+    'CLOUD_DB_NAME': { label: 'Nama Cloud Database (TiDB)', category: 'Database Cloud', type: 'text', desc: 'Nama database/schema yang tersedia di TiDB Cloud' },
 
     'JAM_MASUK_START': { label: 'Jam Mulai Absen Masuk', category: 'Jam Operasional', type: 'time', desc: 'Waktu paling awal presensi masuk dibuka' },
     'JAM_MASUK_END': { label: 'Batas Akhir Absen Masuk', category: 'Jam Operasional', type: 'time', desc: 'Batas paling akhir presensi masuk diperbolehkan' },
