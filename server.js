@@ -16,6 +16,7 @@ process.on('unhandledRejection', (reason, promise) => {
 
 const express = require('express');
 const mysql = require('mysql2');
+const { createPgCallbackPool, ensurePostgresSchemas } = require('./pg_cloud_adapter');
 const bodyParser = require('body-parser');
 const path = require('path');
 const NodeCache = require('node-cache'); // [NEW] In-memory cache
@@ -178,25 +179,42 @@ app.use((req, res, next) => {
 
 // Konfigurasi Database menggunakan POOL (Lebih stabil daripada createConnection)
 // Pool akan otomatis menyambung ulang jika koneksi putus (wait_timeout)
-const pool = mysql.createPool({
-    host: DB_HOST,
-    port: DB_PORT,
-    user: process.env.DB_USER || 'root',
-    password: process.env.DB_PASS || '',
-    database: process.env.DB_NAME || 'biometrik_absensi_wajah_db',
-    timezone: '+07:00',
-    ssl: getDatabaseSsl(DB_HOST),
-    waitForConnections: true,
-    connectionLimit: 10,
-    queueLimit: 0,
-    // [FIX] Mencegah driver mengubah DATE/TIME menjadi JavaScript Date object
-    // Tanpa ini, DATE '2026-06-02' → JS Date → JSON "2026-06-01T17:00:00Z" (mundur 1 hari di UTC+7)
-    dateStrings: ['DATE', 'DATETIME']
-});
+const isPostgresDb = (process.env.DB_TYPE || '').toLowerCase() === 'postgres'
+    || (process.env.DB_HOST || '').includes('portal-absen')
+    || String(process.env.DB_PORT) === '15196'
+    || String(process.env.DB_PORT) === '5432';
 
-pool.on('connection', function (connection) {
-    connection.query("SET time_zone = '+07:00'");
-});
+const pool = isPostgresDb
+    ? createPgCallbackPool({
+        host: process.env.DB_HOST,
+        port: process.env.DB_PORT || 5432,
+        user: process.env.DB_USER,
+        password: process.env.DB_PASS,
+        database: process.env.DB_NAME || 'defaultdb',
+        ssl: process.env.CLOUD_DB_SSL !== 'false',
+        connectionLimit: 10
+    })
+    : mysql.createPool({
+        host: DB_HOST,
+        port: DB_PORT,
+        user: process.env.DB_USER || 'root',
+        password: process.env.DB_PASS || '',
+        database: process.env.DB_NAME || 'biometrik_absensi_wajah_db',
+        timezone: '+07:00',
+        ssl: getDatabaseSsl(DB_HOST),
+        waitForConnections: true,
+        connectionLimit: 10,
+        queueLimit: 0,
+        // [FIX] Mencegah driver mengubah DATE/TIME menjadi JavaScript Date object
+        // Tanpa ini, DATE '2026-06-02' → JS Date → JSON "2026-06-01T17:00:00Z" (mundur 1 hari di UTC+7)
+        dateStrings: ['DATE', 'DATETIME']
+    });
+
+if (!isPostgresDb) {
+    pool.on('connection', function (connection) {
+        connection.query("SET time_zone = '+07:00'");
+    });
+}
 
 // Cek Koneksi Database saat Startup
 pool.getConnection((err, connection) => {
@@ -231,6 +249,13 @@ pool.getConnection((err, connection) => {
         console.log(`   ℹ️  Logika Manual Absen: Status 'HADIR', Hitung Telat & PSW Otomatis (FIX)`);
         
         // --- SINKRONISASI SKEMA DATABASE (Berdasarkan skema_final.sql) ---
+        if (connection.isPostgres) {
+            connection.release();
+            ensurePostgresSchemas(pool.promise())
+                .then(() => console.log('✅ Database Cloud PostgreSQL: Skema & View Siap.'))
+                .catch((pgErr) => console.error('⚠️ Init Skema PostgreSQL:', pgErr.message));
+            return;
+        }
         
         // 0. Bersihkan View Lama (Sesuai skema_final.sql untuk mencegah error #1356)
         const cleanUpSql = `DROP VIEW IF EXISTS absensi_harian_hitung, rekap_gaji_bulanan, rekap_bulanan, view_rekap_bulanan;`;
